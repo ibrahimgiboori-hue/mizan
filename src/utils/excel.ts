@@ -1,0 +1,1195 @@
+import * as XLSX from 'xlsx';
+import {
+  AuditLogEntry,
+  BoqItem,
+  LaborSplit,
+  Language,
+  MaterialRecipeItem,
+  PartnerEntityType,
+  PartnerProfile,
+  PartnerRole,
+  PaymentInstallment,
+  PettyCashCustody,
+  PettyCashExpense,
+  ProgressMeasurement,
+  ProjectInfo,
+  ProjectMode,
+  ProjectState,
+  ReportFilter,
+  ScopeType,
+  SubcontractorPayment,
+  SupplyDelivery,
+} from '../types';
+import {
+  computeAllBoqMetrics,
+  computeMaterialVariances,
+  computePettyCashSummary,
+  computeSupplyMetrics,
+  getExpenseAmounts,
+  getMeasurementPayable,
+  getEffectiveLaborUnitRate,
+  getSubcontractorRateForItem,
+  round2,
+} from './calculations';
+import { todayLocal } from './date';
+import { buildDynamicReportTitle, matchesDateFilter } from './reportUtils';
+export { buildDynamicReportTitle, matchesDateFilter };
+
+function autoFitColumns(rows: Array<Record<string, unknown>>, extraMin = 12): XLSX.ColInfo[] {
+  if (rows.length === 0) return [];
+  const keys = Object.keys(rows[0]);
+  return keys.map((key) => {
+    const maxLen = rows.reduce((max, row) => {
+      const val = row[key];
+      const len = val !== null && val !== undefined ? String(val).length : 0;
+      return Math.max(max, len);
+    }, key.length);
+    return { wch: Math.min(48, Math.max(extraMin, maxLen + 4)) };
+  });
+}
+
+function sheetFromRows(rows: Record<string, unknown>[], rtl = false): XLSX.WorkSheet {
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = autoFitColumns(rows);
+  if (rtl) {
+    ws['!views'] = [{ rightToLeft: true }];
+  }
+  return ws;
+}
+
+function executiveReportSheet(
+  title: string,
+  subtitle: string,
+  rows: Record<string, unknown>[],
+  lang: Language
+): XLSX.WorkSheet {
+  const ws = XLSX.utils.aoa_to_sheet([[title], [subtitle], []]);
+  if (rows.length > 0) {
+    XLSX.utils.sheet_add_json(ws, rows, { origin: 'A4' });
+    const colCount = Object.keys(rows[0]).length;
+    if (colCount > 1) {
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } },
+      ];
+    }
+    ws['!cols'] = autoFitColumns(rows, 14);
+  } else {
+    XLSX.utils.sheet_add_aoa(
+      ws,
+      [[lang === 'ar' ? 'لا توجد بيانات مطابقة' : 'No matching records']],
+      { origin: 'A4' }
+    );
+  }
+  if (lang === 'ar') {
+    ws['!views'] = [{ rightToLeft: true }];
+  }
+  return ws;
+}
+
+export function exportFullProjectWorkbook(
+  state: ProjectState,
+  auditLogs: AuditLogEntry[] = []
+): void {
+  const wb = XLSX.utils.book_new();
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  const boqMetrics = computeAllBoqMetrics(state);
+  const supplyMetrics = computeSupplyMetrics(state);
+  const pettySummary = computePettyCashSummary(state);
+  const variances = computeMaterialVariances(state);
+
+  const totalSellExcl = round2(boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0));
+  const totalSellIncl = round2(boqMetrics.reduce((s, m) => s + m.totalSellInclVat, 0));
+  const totalCostExcl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
+  const totalCostIncl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0));
+  const totalProfitExcl = round2(totalSellExcl - totalCostExcl);
+  // Profit is reported before VAT (VAT is collected for ZATCA, it is not profit)
+  const totalProfitIncl = round2(boqMetricsForProfit(state));
+
+  // Sheet 1: 1_Project_Info
+  const sheet1Rows = [
+    { Field: 'quotationRef', Label: 'Quotation Reference', Value: state.projectInfo.quotationRef },
+    { Field: 'projectNameAr', Label: 'Project Name (AR)', Value: state.projectInfo.projectNameAr },
+    { Field: 'projectNameEn', Label: 'Project Name (EN)', Value: state.projectInfo.projectNameEn },
+    { Field: 'clientName', Label: 'Client Name', Value: state.projectInfo.clientName },
+    { Field: 'location', Label: 'Location', Value: state.projectInfo.location },
+    { Field: 'projectMode', Label: 'Project Mode', Value: state.projectInfo.projectMode },
+    { Field: 'currency', Label: 'Currency', Value: state.projectInfo.currency },
+    { Field: 'vatRate', Label: 'VAT Rate', Value: vatRate },
+    { Field: 'siteSupervisor', Label: 'Site Supervisor', Value: state.projectInfo.siteSupervisor },
+    { Field: 'startDate', Label: 'Start Date', Value: state.projectInfo.startDate },
+    { Field: 'summary_totalSellExclVat', Label: 'Total Contract Value (Excl. VAT)', Value: totalSellExcl },
+    { Field: 'summary_totalSellInclVat', Label: 'Total Contract Value (Incl. 15% VAT)', Value: totalSellIncl },
+    { Field: 'summary_totalCostExclVat', Label: 'Total Estimated Direct Cost (Excl. VAT)', Value: totalCostExcl },
+    { Field: 'summary_totalCostInclVat', Label: 'Total Estimated Direct Cost (Incl. 15% VAT)', Value: totalCostIncl },
+    { Field: 'summary_expectedProfitExclVat', Label: 'Expected Profit (Excl. VAT)', Value: totalProfitExcl },
+    { Field: 'summary_expectedProfitInclVat', Label: 'Expected Profit (excl. VAT)', Value: totalProfitIncl },
+    { Field: 'summary_maxPhasePettyCashInclVat', Label: 'Max Allowed Phase Petty Cash (Incl. 15% VAT)', Value: pettySummary.maxPhaseInclVat },
+  ];
+  XLSX.utils.book_append_sheet(wb, sheetFromRows(sheet1Rows), '1_Project_Info');
+
+  // Sheet 2: 2_BOQ_Master
+  const sheet2Rows = boqMetrics.map((m) => ({
+    id: m.boqItem.id,
+    itemCode: m.boqItem.itemCode,
+    descriptionAr: m.boqItem.descriptionAr,
+    descriptionEn: m.boqItem.descriptionEn,
+    scopeType: m.boqItem.scopeType,
+    unit: m.boqItem.unit,
+    contractQty: m.boqItem.contractQty,
+    executedQty: m.cumulativeExecutedQty,
+    sellRateExclVat: m.boqItem.sellRateExclVat,
+    laborSubcontractorName: m.boqItem.laborSubcontractorName,
+    laborUnitRate: getEffectiveLaborUnitRate(m.boqItem),
+    laborSplitsJson:
+      m.boqItem.laborSplits && m.boqItem.laborSplits.length > 0
+        ? JSON.stringify(m.boqItem.laborSplits)
+        : '',
+    primarySupplierName: m.boqItem.primarySupplierName,
+    pettyCashUnitAllowance: m.boqItem.pettyCashUnitAllowance,
+    materialUnitCostExclVat: m.materialUnitCost,
+    totalDirectUnitCostExclVat: m.totalDirectUnitCost,
+    costRatioPct: m.costRatioPct,
+    riskLevel: m.riskLevel,
+    totalSellExclVat: m.totalSellExclVat,
+    totalSellInclVat: m.totalSellInclVat,
+    expectedProfitExclVat: m.expectedProfitExclVat,
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet2Rows.length > 0
+        ? sheet2Rows
+        : [{ id: '', itemCode: '', descriptionAr: '', descriptionEn: '' }]
+    ),
+    '2_BOQ_Master'
+  );
+
+  // Sheet 3: 3_BOQ_Materials_Recipe
+  const sheet3Rows = state.materialRecipes.map((mat) => {
+    const boq = state.boqItems.find((b) => b.id === mat.boqItemId);
+    return {
+      id: mat.id,
+      boqItemId: mat.boqItemId,
+      itemCode: boq?.itemCode ?? '',
+      materialName: mat.materialName,
+      unit: mat.unit,
+      qtyPerBoqUnit: mat.qtyPerBoqUnit,
+      approvedUnitPriceExclVat: mat.approvedUnitPriceExclVat,
+      assignedSupplierName: mat.assignedSupplierName ?? boq?.primarySupplierName ?? '',
+      lineCostPerBoqUnit: round2(mat.qtyPerBoqUnit * mat.approvedUnitPriceExclVat),
+      totalRequiredContractQty: round2((boq?.contractQty ?? 0) * mat.qtyPerBoqUnit),
+    };
+  });
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet3Rows.length > 0
+        ? sheet3Rows
+        : [{ id: '', boqItemId: '', itemCode: '', materialName: '' }]
+    ),
+    '3_BOQ_Materials_Recipe'
+  );
+
+  // Sheet 4: 4_Supply_Deliveries
+  const sheet4Rows = supplyMetrics.map((sm) => ({
+    id: sm.delivery.id,
+    date: sm.delivery.date,
+    boqItemId: sm.delivery.boqItemId,
+    itemCode: sm.boqItem?.itemCode ?? '',
+    materialId: sm.delivery.materialId,
+    materialName: sm.material?.materialName ?? '',
+    deliveredQty: sm.delivery.deliveredQty,
+    actualUnitPriceExclVat: sm.delivery.actualUnitPriceExclVat,
+    totalExclVat: sm.totalExclVat,
+    vat15Amount: sm.vatAmount,
+    totalInclVat: sm.totalInclVat,
+    supplierName: sm.delivery.supplierName,
+    isAlternativeSupplier: sm.delivery.isAlternativeSupplier ? 'TRUE' : 'FALSE',
+    paymentMethod: sm.delivery.paymentMethod,
+    paymentStatus: sm.paymentStatus,
+    paidAmountInclVat: sm.paidAmountInclVat,
+    remainingBalanceInclVat: sm.remainingBalanceInclVat,
+    paymentDatesSummary: sm.delivery.payments
+      .map((p) => `${p.date}: ${p.amountInclVat} (${p.note})`)
+      .join(' | '),
+    paymentsJson: JSON.stringify(sm.delivery.payments),
+    notes: sm.delivery.notes,
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet4Rows.length > 0
+        ? sheet4Rows
+        : [{ id: '', date: '', boqItemId: '', materialId: '' }]
+    ),
+    '4_Supply_Deliveries'
+  );
+
+  // Sheet 5: 5_Progress_Measurements
+  const sheet5Rows = state.progressMeasurements.map((pm) => {
+    const boq = state.boqItems.find((b) => b.id === pm.boqItemId);
+    const rate = boq ? getSubcontractorRateForItem(boq, pm.subcontractorName) : 0;
+    const payableExcl = round2(pm.newlyExecutedQty * rate);
+    const vat = round2(getMeasurementPayable(state, pm).incl - payableExcl);
+    return {
+      id: pm.id,
+      date: pm.date,
+      boqItemId: pm.boqItemId,
+      itemCode: boq?.itemCode ?? '',
+      phaseName: pm.phaseName,
+      subcontractorName: pm.subcontractorName,
+      newlyExecutedQty: pm.newlyExecutedQty,
+      laborUnitRate: rate,
+      payableExclVat: payableExcl,
+      vat15Amount: vat,
+      payableInclVat: round2(payableExcl + vat),
+      notes: pm.notes,
+    };
+  });
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet5Rows.length > 0
+        ? sheet5Rows
+        : [{ id: '', date: '', boqItemId: '', newlyExecutedQty: 0 }]
+    ),
+    '5_Progress_Measurements'
+  );
+
+  // Sheet 6: 6_Petty_Cash_Custody
+  const sheet6Rows = [
+    ...state.pettyCashCustodies.map((c) => ({
+      recordType: 'CUSTODY',
+      id: c.id,
+      custodyId: c.id,
+      custodyRef: c.custodyRef,
+      date: c.date,
+      supervisorName: c.supervisorName,
+      description: c.notes,
+      category: 'Custody Advance',
+      receiptRef: c.custodyRef,
+      amountExclVat: round2(c.issuedAmountInclVat / (1 + vatRate)),
+      vat15Amount: round2(c.issuedAmountInclVat - c.issuedAmountInclVat / (1 + vatRate)),
+      amountInclVat: c.issuedAmountInclVat,
+      status: c.status,
+      settledAmountInclVat: c.settledAmountInclVat,
+      carriedForwardAmountInclVat: c.carriedForwardAmountInclVat,
+      settlementDate: c.settlementDate ?? '',
+      notes: c.notes,
+    })),
+    ...state.pettyCashExpenses.map((e) => {
+      const cust = state.pettyCashCustodies.find((c) => c.id === e.custodyId);
+      const amounts = getExpenseAmounts(e, vatRate);
+      const vat = amounts.vat;
+      return {
+        recordType: 'EXPENSE',
+        id: e.id,
+        custodyId: e.custodyId,
+        custodyRef: cust?.custodyRef ?? '',
+        date: e.date,
+        supervisorName: cust?.supervisorName ?? state.projectInfo.siteSupervisor,
+        description: e.description,
+        category: e.category,
+        receiptRef: e.receiptRef,
+        amountExclVat: e.amountExclVat,
+        vat15Amount: vat,
+        amountInclVat: amounts.incl,
+        vatMode: e.vatMode ?? 'excl',
+        status: 'Expense',
+        settledAmountInclVat: 0,
+        carriedForwardAmountInclVat: 0,
+        settlementDate: '',
+        notes: e.notes,
+      };
+    }),
+  ];
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet6Rows.length > 0
+        ? sheet6Rows
+        : [{ recordType: 'CUSTODY', id: '', custodyRef: '', date: '' }]
+    ),
+    '6_Petty_Cash_Custody'
+  );
+
+  // Sheet 7: 7_Profitability_Risk
+  const sheet7Rows = boqMetrics.map((m) => {
+    const itemAlerts = variances.filter((v) => v.boqItemId === m.boqItem.id);
+    const hasOverConsumption = itemAlerts.some((a) => a.isOverConsumed);
+    const actualSuppliedExcl = round2(
+      supplyMetrics
+        .filter((s) => s.delivery.boqItemId === m.boqItem.id)
+        .reduce((sum, s) => sum + s.totalExclVat, 0)
+    );
+    return {
+      itemCode: m.boqItem.itemCode,
+      descriptionEn: m.boqItem.descriptionEn,
+      descriptionAr: m.boqItem.descriptionAr,
+      scopeType: m.boqItem.scopeType,
+      contractValueExclVat: m.totalSellExclVat,
+      contractValueInclVat: m.totalSellInclVat,
+      materialCostExclVat: round2(m.materialUnitCost * m.boqItem.contractQty),
+      laborCostExclVat: round2(getEffectiveLaborUnitRate(m.boqItem) * m.boqItem.contractQty),
+      pettyCashAllowanceExclVat: round2(m.boqItem.pettyCashUnitAllowance * m.boqItem.contractQty),
+      totalDirectCostExclVat: m.totalDirectCostExclVat,
+      totalDirectCostInclVat: m.totalDirectCostInclVat,
+      expectedProfitExclVat: m.expectedProfitExclVat,
+      expectedProfitInclVat: m.expectedProfitExclVat,
+      costRatioPct: m.costRatioPct,
+      riskRating: m.riskLevel.toUpperCase(),
+      workCompletionPct: m.completionPct,
+      actualSuppliedSpendExclVat: actualSuppliedExcl,
+      overConsumptionFlag: hasOverConsumption ? 'WARNING' : 'OK',
+    };
+  });
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet7Rows.length > 0
+        ? sheet7Rows
+        : [{ itemCode: '', contractValueExclVat: 0 }]
+    ),
+    '7_Profitability_Risk'
+  );
+
+  // Sheet 8: 8_Activity_Log
+  const sheet8Rows = auditLogs.map((log) => ({
+    id: log.id,
+    timestamp: log.timestamp,
+    category: log.category,
+    entityRef: log.entityRef ?? '',
+    amountFormatted: log.amountFormatted ?? '',
+    summaryEn: log.summaryEn,
+    summaryAr: log.summaryAr,
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet8Rows.length > 0
+        ? sheet8Rows
+        : [{ id: '', timestamp: '', category: '', summaryEn: 'No activity recorded yet', summaryAr: 'لا يوجد نشاط مسجل بعد' }]
+    ),
+    '8_Activity_Log'
+  );
+
+  // Sheet 9: 9_Subcontractor_Payments
+  const sheet9Rows = (state.subcontractorPayments ?? []).map((sp) => {
+    const boq = sp.boqItemId ? state.boqItems.find((b) => b.id === sp.boqItemId) : undefined;
+    return {
+      id: sp.id,
+      date: sp.date,
+      subcontractorName: sp.subcontractorName,
+      boqItemId: sp.boqItemId ?? '',
+      itemCode: boq?.itemCode ?? '',
+      amountInclVat: sp.amountInclVat,
+      note: sp.note,
+    };
+  });
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet9Rows.length > 0
+        ? sheet9Rows
+        : [{ id: '', date: '', subcontractorName: '', boqItemId: '', amountInclVat: 0, note: '' }]
+    ),
+    '9_Subcontractor_Payments'
+  );
+
+  // Sheet 10: 10_Partners_Directory
+  const sheet10Rows = (state.partners ?? []).map((p) => ({
+    id: p.id,
+    role: p.role,
+    entityType: p.entityType,
+    name: p.name,
+    nationalId: p.nationalId ?? '',
+    mobile: p.mobile ?? '',
+    crNumber: p.crNumber ?? '',
+    contactPersonName: p.contactPersonName ?? '',
+    contactPersonPhone: p.contactPersonPhone ?? '',
+    vatRegistered: p.vatRegistered === undefined ? '' : p.vatRegistered ? 'yes' : 'no',
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet10Rows.length > 0
+        ? sheet10Rows
+        : [
+            {
+              id: '',
+              role: '',
+              entityType: '',
+              name: '',
+              nationalId: '',
+              mobile: '',
+              crNumber: '',
+              contactPersonName: '',
+              contactPersonPhone: '',
+            },
+          ]
+    ),
+    '10_Partners_Directory'
+  );
+
+  const safeRef = state.projectInfo.quotationRef.replace(/[^a-zA-Z0-9_-]/g, '_') || 'Project';
+  XLSX.writeFile(wb, `${safeRef}_Full_Database.xlsx`);
+}
+
+function num(val: unknown, fallback = 0): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function str(val: unknown, fallback = ''): string {
+  if (val === null || val === undefined) return fallback;
+  return String(val).trim();
+}
+
+export async function importFullProjectWorkbook(
+  file: File
+): Promise<{ state: ProjectState; importedAuditLogs: AuditLogEntry[] }> {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+
+  const s1 = wb.Sheets['1_Project_Info'];
+  const s2 = wb.Sheets['2_BOQ_Master'];
+  const s3 = wb.Sheets['3_BOQ_Materials_Recipe'];
+  const s4 = wb.Sheets['4_Supply_Deliveries'];
+  const s5 = wb.Sheets['5_Progress_Measurements'];
+  const s6 = wb.Sheets['6_Petty_Cash_Custody'];
+  const s8 = wb.Sheets['8_Activity_Log'];
+  const s9 = wb.Sheets['9_Subcontractor_Payments'];
+  const s10 = wb.Sheets['10_Partners_Directory'];
+
+  if (!s1 || !s2) {
+    throw new Error('Missing required sheets 1_Project_Info or 2_BOQ_Master');
+  }
+
+  // Parse 1_Project_Info
+  const infoRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(s1);
+  const infoMap = new Map<string, unknown>();
+  for (const r of infoRows) {
+    if (r.Field) infoMap.set(String(r.Field), r.Value);
+  }
+
+  const projectModeRaw = str(infoMap.get('projectMode'), 'Mixed');
+  const projectMode: ProjectMode =
+    projectModeRaw === 'Supply & Install' || projectModeRaw === 'Labor Only'
+      ? projectModeRaw
+      : 'Mixed';
+
+  const projectInfo: ProjectInfo = {
+    quotationRef: str(infoMap.get('quotationRef'), 'QT-IMPORTED'),
+    projectNameAr: str(infoMap.get('projectNameAr'), 'مشروع مستورد'),
+    projectNameEn: str(infoMap.get('projectNameEn'), 'Imported Project'),
+    clientName: str(infoMap.get('clientName'), ''),
+    location: str(infoMap.get('location'), ''),
+    projectMode,
+    currency: str(infoMap.get('currency'), 'SAR'),
+    vatRate: num(infoMap.get('vatRate'), 0.15),
+    siteSupervisor: str(infoMap.get('siteSupervisor'), ''),
+    startDate: str(infoMap.get('startDate'), todayLocal()),
+  };
+
+  // Parse 2_BOQ_Master
+  const boqRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(s2);
+  const boqItems: BoqItem[] = boqRows
+    .filter((r) => str(r.itemCode) !== '' || str(r.id) !== '')
+    .map((r, idx) => {
+      const scopeRaw = str(r.scopeType, 'Supply & Install');
+      const scopeType: ScopeType = scopeRaw === 'Labor Only' ? 'Labor Only' : 'Supply & Install';
+      let laborSplits: LaborSplit[] | undefined;
+      const splitsJson = str(r.laborSplitsJson);
+      if (splitsJson) {
+        try {
+          const parsed = JSON.parse(splitsJson);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            laborSplits = parsed.map((sp, spIdx) => ({
+              id: str(sp.id, `split-imp-${idx + 1}-${spIdx + 1}`),
+              subcontractorName: str(sp.subcontractorName),
+              allocatedQty: num(sp.allocatedQty),
+              laborUnitRate: num(sp.laborUnitRate),
+            }));
+          }
+        } catch {
+          laborSplits = undefined;
+        }
+      }
+      return {
+        id: str(r.id, `boq-imp-${idx + 1}`),
+        itemCode: str(r.itemCode, `ITEM-${idx + 1}`),
+        descriptionAr: str(r.descriptionAr, str(r.descriptionEn)),
+        descriptionEn: str(r.descriptionEn, str(r.descriptionAr)),
+        scopeType,
+        unit: str(r.unit, 'Unit'),
+        contractQty: num(r.contractQty),
+        currentPhaseQty: num(r.currentPhaseQty),
+        sellRateExclVat: num(r.sellRateExclVat),
+        laborSubcontractorName: str(r.laborSubcontractorName),
+        laborUnitRate: num(r.laborUnitRate),
+        laborSplits,
+        primarySupplierName: str(r.primarySupplierName),
+        pettyCashUnitAllowance: num(r.pettyCashUnitAllowance),
+      };
+    });
+
+  // Parse 3_BOQ_Materials_Recipe
+  const matRows = s3 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s3) : [];
+  const materialRecipes: MaterialRecipeItem[] = matRows
+    .filter((r) => str(r.materialName) !== '')
+    .map((r, idx) => {
+      let boqItemId = str(r.boqItemId);
+      if (!boqItemId && str(r.itemCode)) {
+        boqItemId = boqItems.find((b) => b.itemCode === str(r.itemCode))?.id ?? '';
+      }
+      return {
+        id: str(r.id, `mat-imp-${idx + 1}`),
+        boqItemId,
+        materialName: str(r.materialName),
+        unit: str(r.unit, 'Unit'),
+        qtyPerBoqUnit: num(r.qtyPerBoqUnit),
+        approvedUnitPriceExclVat: num(r.approvedUnitPriceExclVat),
+        assignedSupplierName: str(r.assignedSupplierName) || undefined,
+      };
+    });
+
+  // Parse 4_Supply_Deliveries
+  const supRows = s4 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s4) : [];
+  const supplyDeliveries: SupplyDelivery[] = supRows
+    .filter((r) => str(r.boqItemId) !== '' && num(r.deliveredQty) > 0)
+    .map((r, idx) => {
+      let payments: PaymentInstallment[] = [];
+      const rawJson = str(r.paymentsJson);
+      if (rawJson) {
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (Array.isArray(parsed)) payments = parsed;
+        } catch {
+          payments = [];
+        }
+      } else if (num(r.paidAmountInclVat) > 0) {
+        payments = [
+          {
+            id: `pay-imp-${idx + 1}`,
+            date: str(r.date, todayLocal()),
+            amountInclVat: num(r.paidAmountInclVat),
+            note: 'Imported payment',
+          },
+        ];
+      }
+      const pmRaw = str(r.paymentMethod, 'Single Payment');
+      return {
+        id: str(r.id, `sup-imp-${idx + 1}`),
+        date: str(r.date, todayLocal()),
+        boqItemId: str(r.boqItemId),
+        materialId: str(r.materialId),
+        deliveredQty: num(r.deliveredQty),
+        actualUnitPriceExclVat: num(r.actualUnitPriceExclVat),
+        supplierName: str(r.supplierName),
+        isAlternativeSupplier: str(r.isAlternativeSupplier).toUpperCase() === 'TRUE',
+        paymentMethod: pmRaw === 'Installments' ? 'Installments' : 'Single Payment',
+        payments,
+        notes: str(r.notes),
+      };
+    });
+
+  // Parse 5_Progress_Measurements
+  const progRows = s5 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s5) : [];
+  const progressMeasurements: ProgressMeasurement[] = progRows
+    .filter((r) => str(r.boqItemId) !== '' && num(r.newlyExecutedQty) > 0)
+    .map((r, idx) => ({
+      id: str(r.id, `prog-imp-${idx + 1}`),
+      date: str(r.date, todayLocal()),
+      boqItemId: str(r.boqItemId),
+      phaseName: str(r.phaseName, 'Phase 1'),
+      subcontractorName: str(r.subcontractorName),
+      newlyExecutedQty: num(r.newlyExecutedQty),
+      notes: str(r.notes),
+    }));
+
+  // Parse 6_Petty_Cash_Custody
+  const pcRows = s6 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s6) : [];
+  const pettyCashCustodies: PettyCashCustody[] = [];
+  const pettyCashExpenses: PettyCashExpense[] = [];
+
+  pcRows.forEach((r, idx) => {
+    const recType = str(r.recordType).toUpperCase();
+    if (recType === 'CUSTODY' && str(r.custodyRef) !== '') {
+      const statusRaw = str(r.status, 'Active');
+      const status =
+        statusRaw === 'Settled' || statusRaw === 'Carried Forward' ? statusRaw : 'Active';
+      pettyCashCustodies.push({
+        id: str(r.id, `cust-imp-${idx + 1}`),
+        custodyRef: str(r.custodyRef),
+        date: str(r.date, todayLocal()),
+        supervisorName: str(r.supervisorName, projectInfo.siteSupervisor),
+        issuedAmountInclVat: num(r.amountInclVat),
+        status,
+        settledAmountInclVat: num(r.settledAmountInclVat),
+        carriedForwardAmountInclVat: num(r.carriedForwardAmountInclVat),
+        settlementDate: str(r.settlementDate) || undefined,
+        notes: str(r.notes, str(r.description)),
+      });
+    } else if (recType === 'EXPENSE' && str(r.description) !== '') {
+      pettyCashExpenses.push({
+        id: str(r.id, `exp-imp-${idx + 1}`),
+        custodyId: str(r.custodyId),
+        date: str(r.date, todayLocal()),
+        description: str(r.description),
+        category: str(r.category, 'General'),
+        receiptRef: str(r.receiptRef),
+        amountExclVat: num(r.amountExclVat),
+        notes: str(r.notes),
+        ...(['incl', 'excl', 'none'].includes(str(r.vatMode))
+          ? {
+              vatMode: str(r.vatMode) as 'incl' | 'excl' | 'none',
+              amountInclVat: str(r.vatMode) === 'incl' ? num(r.amountInclVat) : undefined,
+            }
+          : {}),
+      });
+    }
+  });
+
+  const logRows = s8 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s8) : [];
+  const validCategories = new Set([
+    'project',
+    'boq',
+    'supply',
+    'payment',
+    'progress',
+    'petty_cash',
+    'snapshot',
+    'excel',
+  ]);
+  const importedAuditLogs: AuditLogEntry[] = logRows
+    .filter((r) => str(r.id) !== '' && (str(r.summaryEn) !== '' || str(r.summaryAr) !== ''))
+    .map((r, idx) => {
+      const cat = str(r.category, 'project');
+      return {
+        id: str(r.id, `log-imp-${idx + 1}`),
+        timestamp: str(r.timestamp, new Date().toISOString()),
+        category: (validCategories.has(cat) ? cat : 'project') as AuditLogEntry['category'],
+        entityRef: str(r.entityRef) || undefined,
+        amountFormatted: str(r.amountFormatted) || undefined,
+        summaryEn: str(r.summaryEn, str(r.summaryAr)),
+        summaryAr: str(r.summaryAr, str(r.summaryEn)),
+      };
+    });
+
+  const subPayRows = s9 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s9) : [];
+  const subcontractorPayments: SubcontractorPayment[] = subPayRows
+    .filter((r) => str(r.subcontractorName) !== '' && num(r.amountInclVat) > 0)
+    .map((r, idx) => ({
+      id: str(r.id, `subpay-imp-${idx + 1}`),
+      date: str(r.date, todayLocal()),
+      subcontractorName: str(r.subcontractorName),
+      boqItemId: str(r.boqItemId) || undefined,
+      amountInclVat: num(r.amountInclVat),
+      note: str(r.note),
+    }));
+
+  const partnerRows = s10 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s10) : [];
+  const partners: PartnerProfile[] = partnerRows
+    .filter((r) => str(r.name) !== '')
+    .map((r, idx) => {
+      const roleRaw = str(r.role, 'subcontractor');
+      const role: PartnerRole = roleRaw === 'supplier' ? 'supplier' : 'subcontractor';
+      const entityRaw = str(r.entityType, 'company');
+      const entityType: PartnerEntityType =
+        entityRaw === 'individual' ? 'individual' : 'company';
+      return {
+        id: str(r.id, `partner-imp-${idx + 1}`),
+        role,
+        entityType,
+        name: str(r.name),
+        nationalId: str(r.nationalId) || undefined,
+        mobile: str(r.mobile) || undefined,
+        crNumber: str(r.crNumber) || undefined,
+        contactPersonName: str(r.contactPersonName) || undefined,
+        contactPersonPhone: str(r.contactPersonPhone) || undefined,
+        vatRegistered:
+          str(r.vatRegistered) === 'yes' ? true : str(r.vatRegistered) === 'no' ? false : undefined,
+      };
+    });
+
+  return {
+    state: {
+      projectInfo,
+      boqItems,
+      materialRecipes,
+      supplyDeliveries,
+      progressMeasurements,
+      pettyCashCustodies,
+      pettyCashExpenses,
+      subcontractorPayments,
+      partners,
+    },
+    importedAuditLogs,
+  };
+}
+
+export function exportCustomReport(
+  reportNumber: 1 | 2 | 3 | 4,
+  state: ProjectState,
+  filter: ReportFilter,
+  lang: Language
+): void {
+  const wb = XLSX.utils.book_new();
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  const dynamicTitle = buildDynamicReportTitle(reportNumber, state, filter, lang);
+  const subtitle = `${state.projectInfo.quotationRef} · ${state.projectInfo.clientName} · ${
+    lang === 'ar' ? 'تاريخ الإصدار:' : 'Issued:'
+  } ${todayLocal()}`;
+  const safeFileTitle =
+    dynamicTitle
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .replace(/\s+/g, '_')
+      .slice(0, 90) || `Report_${reportNumber}`;
+
+  const boqMetrics = computeAllBoqMetrics(state).filter((m) => {
+    if (filter.boqItemId && m.boqItem.id !== filter.boqItemId) return false;
+    if (filter.supplierName && m.boqItem.primarySupplierName !== filter.supplierName)
+      return false;
+    if (filter.subcontractorName) {
+      const matchesMain = m.boqItem.laborSubcontractorName === filter.subcontractorName;
+      const matchesSplit = m.boqItem.laborSplits?.some(
+        (sp) => sp.subcontractorName === filter.subcontractorName
+      );
+      if (!matchesMain && !matchesSplit) return false;
+    }
+    return true;
+  });
+
+  if (reportNumber === 1) {
+    const kCode = lang === 'ar' ? 'رمز البند' : 'Item Code';
+    const kDesc = lang === 'ar' ? 'الوصف' : 'Description';
+    const kUnit = lang === 'ar' ? 'الوحدة' : 'Unit';
+    const kQty = lang === 'ar' ? 'كمية العقد' : 'Contract Qty';
+    const kSell = lang === 'ar' ? 'سعر البيع (بدون ضريبة)' : 'Sell Rate Excl. VAT';
+    const kUnitCost = lang === 'ar' ? 'التكلفة للوحدة' : 'Direct Unit Cost';
+    const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
+    const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل 15%)' : 'Contract Value Incl. 15% VAT';
+    const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل 15%)' : 'Total Cost Incl. 15% VAT';
+    const kProfit = lang === 'ar' ? 'الربح المتوقع (قبل الضريبة)' : 'Expected Profit (excl. VAT)';
+
+    const masterRows: Record<string, unknown>[] = boqMetrics.map((m) => ({
+      [kCode]: m.boqItem.itemCode,
+      [kDesc]: lang === 'ar' ? m.boqItem.descriptionAr : m.boqItem.descriptionEn,
+      [kUnit]: m.boqItem.unit,
+      [kQty]: m.boqItem.contractQty,
+      [kSell]: m.boqItem.sellRateExclVat,
+      [kUnitCost]: m.totalDirectUnitCost,
+      [kRatio]: m.costRatioPct,
+      [kTotalSell]: m.totalSellInclVat,
+      [kTotalCost]: m.totalDirectCostInclVat,
+      [kProfit]: m.expectedProfitExclVat,
+    }));
+
+    if (masterRows.length > 0) {
+      masterRows.push({
+        [kCode]: lang === 'ar' ? 'الإجمالي' : 'TOTAL',
+        [kDesc]: '',
+        [kUnit]: '',
+        [kQty]: '',
+        [kSell]: '',
+        [kUnitCost]: '',
+        [kRatio]: '',
+        [kTotalSell]: round2(boqMetrics.reduce((s, m) => s + m.totalSellInclVat, 0)),
+        [kTotalCost]: round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0)),
+        [kProfit]: round2(boqMetrics.reduce((s, m) => s + m.expectedProfitExclVat, 0)),
+      });
+    }
+
+    const filteredIds = new Set(boqMetrics.map((m) => m.boqItem.id));
+    const recipeRows = state.materialRecipes
+      .filter((r) => filteredIds.has(r.boqItemId))
+      .map((r) => {
+        const boq = state.boqItems.find((b) => b.id === r.boqItemId);
+        return {
+          [kCode]: boq?.itemCode ?? '',
+          [lang === 'ar' ? 'المادة' : 'Material']: r.materialName,
+          [kUnit]: r.unit,
+          [lang === 'ar' ? 'الكمية لكل وحدة بند' : 'Qty / BOQ Unit']: r.qtyPerBoqUnit,
+          [lang === 'ar' ? 'السعر المعتمد (بدون ضريبة)' : 'Approved Price Excl. VAT']:
+            r.approvedUnitPriceExclVat,
+          [lang === 'ar' ? 'التكلفة لوحدة البند' : 'Cost / BOQ Unit']: round2(
+            r.qtyPerBoqUnit * r.approvedUnitPriceExclVat
+          ),
+        };
+      });
+
+    XLSX.utils.book_append_sheet(
+      wb,
+      executiveReportSheet(dynamicTitle, subtitle, masterRows, lang),
+      lang === 'ar' ? 'جدول_الكميات_والربحية' : 'BOQ_Profitability'
+    );
+    if (recipeRows.length > 0) {
+      XLSX.utils.book_append_sheet(
+        wb,
+        executiveReportSheet(dynamicTitle, subtitle, recipeRows, lang),
+        lang === 'ar' ? 'مكونات_المواد' : 'Materials_Breakdown'
+      );
+    }
+    XLSX.writeFile(wb, `${safeFileTitle}.xlsx`);
+    return;
+  }
+
+  if (reportNumber === 2) {
+    const filteredMeasurements = state.progressMeasurements.filter((p) => {
+      if (!matchesDateFilter(p.date, filter)) return false;
+      if (filter.boqItemId && p.boqItemId !== filter.boqItemId) return false;
+      if (filter.subcontractorName && p.subcontractorName !== filter.subcontractorName)
+        return false;
+      return true;
+    });
+
+    const kCode = lang === 'ar' ? 'رمز البند' : 'Item Code';
+    const kDesc = lang === 'ar' ? 'الوصف' : 'Description';
+    const kSub = lang === 'ar' ? 'المقاول' : 'Subcontractor';
+    const kContract = lang === 'ar' ? 'كمية العقد' : 'Contract Qty';
+    const kExec = lang === 'ar' ? 'المنفذ' : 'Executed Qty';
+    const kRem = lang === 'ar' ? 'المتبقي' : 'Remaining Qty';
+    const kPct = lang === 'ar' ? 'الإنجاز %' : 'Completion %';
+    const kExcl = lang === 'ar' ? 'المستحق (بدون ضريبة)' : 'Payable Excl. VAT';
+    const kIncl = lang === 'ar' ? 'المستحق (شامل 15%)' : 'Payable Incl. 15% VAT';
+
+    const summaryRows: Record<string, unknown>[] = boqMetrics.map((m) => {
+      const itemMeasurements = filteredMeasurements.filter(
+        (p) => p.boqItemId === m.boqItem.id
+      );
+      const filteredExec = round2(
+        itemMeasurements.reduce((s, p) => s + p.newlyExecutedQty, 0)
+      );
+      const payableExcl = round2(
+        itemMeasurements.reduce(
+          (s, p) =>
+            s +
+            p.newlyExecutedQty * getSubcontractorRateForItem(m.boqItem, p.subcontractorName),
+          0
+        )
+      );
+      const contractorDisplay =
+        filter.subcontractorName ||
+        (m.boqItem.laborSplits && m.boqItem.laborSplits.length > 0
+          ? m.boqItem.laborSplits.map((sp) => sp.subcontractorName).join(' / ')
+          : m.boqItem.laborSubcontractorName);
+      return {
+        [kCode]: m.boqItem.itemCode,
+        [kDesc]: lang === 'ar' ? m.boqItem.descriptionAr : m.boqItem.descriptionEn,
+        [kSub]: contractorDisplay,
+        [kContract]: m.boqItem.contractQty,
+        [kExec]: filteredExec,
+        [kRem]: m.remainingQty,
+        [kPct]: m.completionPct,
+        [kExcl]: payableExcl,
+        [kIncl]: round2(itemMeasurements.reduce((s, p) => s + getMeasurementPayable(state, p).incl, 0)),
+      };
+    });
+
+    if (summaryRows.length > 0) {
+      const sumExcl = round2(
+        summaryRows.reduce((s, r) => s + Number(r[kExcl] || 0), 0)
+      );
+      const sumIncl = round2(
+        summaryRows.reduce((s, r) => s + Number(r[kIncl] || 0), 0)
+      );
+      summaryRows.push({
+        [kCode]: lang === 'ar' ? 'الإجمالي' : 'TOTAL',
+        [kDesc]: '',
+        [kSub]: '',
+        [kContract]: '',
+        [kExec]: '',
+        [kRem]: '',
+        [kPct]: '',
+        [kExcl]: sumExcl,
+        [kIncl]: sumIncl,
+      });
+    }
+
+    const kDate = lang === 'ar' ? 'التاريخ' : 'Date';
+    const kPhase = lang === 'ar' ? 'المرحلة' : 'Phase';
+    const kRate = lang === 'ar' ? 'سعر الوحدة' : 'Unit Rate';
+    const kNotes = lang === 'ar' ? 'ملاحظات' : 'Notes';
+
+    const logRows: Record<string, unknown>[] = filteredMeasurements.map((p) => {
+      const boq = state.boqItems.find((b) => b.id === p.boqItemId);
+      const rate = boq ? getSubcontractorRateForItem(boq, p.subcontractorName) : 0;
+      const payableExcl = round2(p.newlyExecutedQty * rate);
+      return {
+        [kDate]: p.date,
+        [kCode]: boq?.itemCode ?? '',
+        [kPhase]: p.phaseName,
+        [kSub]: p.subcontractorName,
+        [kExec]: p.newlyExecutedQty,
+        [kRate]: rate,
+        [kExcl]: payableExcl,
+        [kIncl]: getMeasurementPayable(state, p).incl,
+        [kNotes]: p.notes,
+      };
+    });
+
+    if (logRows.length > 0) {
+      logRows.push({
+        [kDate]: lang === 'ar' ? 'الإجمالي' : 'TOTAL',
+        [kCode]: '',
+        [kPhase]: '',
+        [kSub]: '',
+        [kExec]: round2(logRows.reduce((s, r) => s + Number(r[kExec] || 0), 0)),
+        [kRate]: '',
+        [kExcl]: round2(logRows.reduce((s, r) => s + Number(r[kExcl] || 0), 0)),
+        [kIncl]: round2(logRows.reduce((s, r) => s + Number(r[kIncl] || 0), 0)),
+        [kNotes]: '',
+      });
+    }
+
+    XLSX.utils.book_append_sheet(
+      wb,
+      executiveReportSheet(dynamicTitle, subtitle, logRows, lang),
+      lang === 'ar' ? 'سجل_القياسات' : 'Measurement_Log'
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      executiveReportSheet(dynamicTitle, subtitle, summaryRows, lang),
+      lang === 'ar' ? 'ملخص_الإنجاز' : 'Progress_Summary'
+    );
+    XLSX.writeFile(wb, `${safeFileTitle}.xlsx`);
+    return;
+  }
+
+  if (reportNumber === 3) {
+    const supplies = computeSupplyMetrics(state).filter((s) => {
+      if (!matchesDateFilter(s.delivery.date, filter)) return false;
+      if (filter.boqItemId && s.delivery.boqItemId !== filter.boqItemId) return false;
+      if (filter.supplierName && s.delivery.supplierName !== filter.supplierName) return false;
+      return true;
+    });
+
+    const kDate = lang === 'ar' ? 'التاريخ' : 'Date';
+    const kCode = lang === 'ar' ? 'البند' : 'BOQ Code';
+    const kMat = lang === 'ar' ? 'المادة' : 'Material';
+    const kSup = lang === 'ar' ? 'المورد' : 'Supplier';
+    const kQty = lang === 'ar' ? 'الكمية' : 'Qty';
+    const kExcl = lang === 'ar' ? 'الصافي (بدون ضريبة)' : 'Excl. VAT';
+    const kIncl = lang === 'ar' ? 'الإجمالي (شامل 15%)' : 'Incl. 15% VAT';
+    const kPaid = lang === 'ar' ? 'المدفوع' : 'Paid';
+    const kRem = lang === 'ar' ? 'المتبقي' : 'Balance Due';
+
+    const ledgerRows: Record<string, unknown>[] = supplies.map((s) => ({
+      [kDate]: s.delivery.date,
+      [kCode]: s.boqItem?.itemCode ?? '',
+      [kMat]: s.material?.materialName ?? '',
+      [kSup]: s.delivery.supplierName,
+      [kQty]: s.delivery.deliveredQty,
+      [kExcl]: s.totalExclVat,
+      [kIncl]: s.totalInclVat,
+      [kPaid]: s.paidAmountInclVat,
+      [kRem]: s.remainingBalanceInclVat,
+    }));
+
+    if (ledgerRows.length > 0) {
+      ledgerRows.push({
+        [kDate]: lang === 'ar' ? 'الإجمالي' : 'TOTAL',
+        [kCode]: '',
+        [kMat]: '',
+        [kSup]: '',
+        [kQty]: '',
+        [kExcl]: round2(supplies.reduce((s, r) => s + r.totalExclVat, 0)),
+        [kIncl]: round2(supplies.reduce((s, r) => s + r.totalInclVat, 0)),
+        [kPaid]: round2(supplies.reduce((s, r) => s + r.paidAmountInclVat, 0)),
+        [kRem]: round2(supplies.reduce((s, r) => s + r.remainingBalanceInclVat, 0)),
+      });
+    }
+
+    const varianceRows = computeMaterialVariances(state)
+      .filter((v) => !filter.boqItemId || v.boqItemId === filter.boqItemId)
+      .map((v) => ({
+        [kCode]: v.itemCode,
+        [kMat]: v.materialName,
+        [lang === 'ar' ? 'احتياج العقد' : 'Contract Req.']: v.totalRequiredContractQty,
+        [lang === 'ar' ? 'المورد التراكمي' : 'Delivered']: v.cumulativeDeliveredQty,
+        [lang === 'ar' ? 'التوريد %' : 'Supply %']: v.materialSupplyPct,
+        [lang === 'ar' ? 'الإنجاز %' : 'Progress %']: v.itemWorkProgressPct,
+        [lang === 'ar' ? 'الفارق %' : 'Variance %']: v.variancePct,
+        [lang === 'ar' ? 'الحالة' : 'Status']: v.isOverConsumed
+          ? lang === 'ar'
+            ? 'يتطلب مراجعة'
+            : 'Needs Review'
+          : lang === 'ar'
+          ? 'متوازن'
+          : 'Balanced',
+      }));
+
+    XLSX.utils.book_append_sheet(
+      wb,
+      executiveReportSheet(dynamicTitle, subtitle, ledgerRows, lang),
+      lang === 'ar' ? 'كشف_التوريد_والسداد' : 'Supply_Payment_Ledger'
+    );
+    if (varianceRows.length > 0) {
+      XLSX.utils.book_append_sheet(
+        wb,
+        executiveReportSheet(dynamicTitle, subtitle, varianceRows, lang),
+        lang === 'ar' ? 'مقارنة_الاستهلاك' : 'Consumption_Variance'
+      );
+    }
+    XLSX.writeFile(wb, `${safeFileTitle}.xlsx`);
+    return;
+  }
+
+  // Report 4: Petty Cash
+  const summary = computePettyCashSummary(state);
+  const filteredCustodies = state.pettyCashCustodies.filter((c) =>
+    matchesDateFilter(c.date, filter)
+  );
+  const filteredExpenses = state.pettyCashExpenses.filter((e) =>
+    matchesDateFilter(e.date, filter)
+  );
+
+  const kDate = lang === 'ar' ? 'التاريخ' : 'Date';
+  const kRef = lang === 'ar' ? 'مرجع العهدة' : 'Custody Ref';
+  const kDesc = lang === 'ar' ? 'البيان' : 'Description';
+  const kCat = lang === 'ar' ? 'التصنيف' : 'Category';
+  const kReceipt = lang === 'ar' ? 'رقم الإيصال' : 'Receipt Ref';
+  const kExcl = lang === 'ar' ? 'الصافي (بدون ضريبة)' : 'Excl. VAT';
+  const kIncl = lang === 'ar' ? 'الإجمالي (شامل 15%)' : 'Incl. 15% VAT';
+
+  const expenseRows: Record<string, unknown>[] = filteredExpenses.map((e) => {
+    const c = state.pettyCashCustodies.find((cu) => cu.id === e.custodyId);
+    const amounts = getExpenseAmounts(e, vatRate);
+    return {
+      [kDate]: e.date,
+      [kRef]: c?.custodyRef ?? '',
+      [kDesc]: e.description,
+      [kCat]: e.category,
+      [kReceipt]: e.receiptRef,
+      [kExcl]: e.amountExclVat,
+      [kIncl]: amounts.incl,
+    };
+  });
+
+  if (expenseRows.length > 0) {
+    expenseRows.push({
+      [kDate]: lang === 'ar' ? 'الإجمالي' : 'TOTAL',
+      [kRef]: '',
+      [kDesc]: '',
+      [kCat]: '',
+      [kReceipt]: '',
+      [kExcl]: round2(filteredExpenses.reduce((s, e) => s + e.amountExclVat, 0)),
+      [kIncl]: round2(
+        filteredExpenses.reduce((s, e) => s + getExpenseAmounts(e, vatRate).incl, 0)
+      ),
+    });
+  }
+
+  const custodyRows = filteredCustodies.map((c) => ({
+    [kRef]: c.custodyRef,
+    [kDate]: c.date,
+    [lang === 'ar' ? 'المشرف' : 'Supervisor']: c.supervisorName,
+    [lang === 'ar' ? 'قيمة العهدة (شامل 15%)' : 'Issued (Incl. VAT)']: c.issuedAmountInclVat,
+    [lang === 'ar' ? 'المصفى' : 'Settled']: c.settledAmountInclVat,
+    [lang === 'ar' ? 'المرحل على الذمة' : 'Carried Forward']: c.carriedForwardAmountInclVat,
+    [lang === 'ar' ? 'الحالة' : 'Status']: c.status,
+  }));
+
+  const summarySheet = [
+    {
+      [lang === 'ar' ? 'البند' : 'Metric']:
+        lang === 'ar'
+          ? 'الحد الأقصى لعهدة المرحلة (شامل 15%)'
+          : 'Max Phase Petty Cash (Incl. 15% VAT)',
+      [lang === 'ar' ? 'القيمة' : 'Amount']: summary.maxPhaseInclVat,
+    },
+    {
+      [lang === 'ar' ? 'البند' : 'Metric']:
+        lang === 'ar'
+          ? 'إجمالي العهد المصدرة (شامل 15%)'
+          : 'Total Issued Custody (Incl. 15% VAT)',
+      [lang === 'ar' ? 'القيمة' : 'Amount']: summary.totalIssuedInclVat,
+    },
+    {
+      [lang === 'ar' ? 'البند' : 'Metric']:
+        lang === 'ar'
+          ? 'إجمالي المصروف الفعلي (شامل 15%)'
+          : 'Total Spent Expenses (Incl. 15% VAT)',
+      [lang === 'ar' ? 'القيمة' : 'Amount']: summary.totalSpentInclVat,
+    },
+    {
+      [lang === 'ar' ? 'البند' : 'Metric']:
+        lang === 'ar' ? 'المرحل على ذمة المشرف' : 'Carried Forward on Supervisor',
+      [lang === 'ar' ? 'القيمة' : 'Amount']: summary.totalCarriedForwardInclVat,
+    },
+  ];
+
+  XLSX.utils.book_append_sheet(
+    wb,
+    executiveReportSheet(dynamicTitle, subtitle, expenseRows, lang),
+    lang === 'ar' ? 'المصروفات' : 'Expenses'
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    executiveReportSheet(dynamicTitle, subtitle, custodyRows, lang),
+    lang === 'ar' ? 'العهد' : 'Custodies'
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    executiveReportSheet(dynamicTitle, subtitle, summarySheet, lang),
+    lang === 'ar' ? 'ملخص_السقف' : 'Summary'
+  );
+  XLSX.writeFile(wb, `${safeFileTitle}.xlsx`);
+}
+
+export function exportAccountStatementExcel(payload: {
+  type: 'subcontractor' | 'supplier';
+  partyName: string;
+  quotationRef: string;
+  lang: Language;
+  summaryRows: Array<{ label: string; value: string | number }>;
+  detailRows: Record<string, unknown>[];
+  detailSheetName: string;
+  transactionRows: Record<string, unknown>[];
+  transactionSheetName: string;
+}): void {
+  const wb = XLSX.utils.book_new();
+  const title =
+    payload.lang === 'ar'
+      ? `${payload.type === 'subcontractor' ? 'كشف حساب المقاول' : 'كشف حساب المورد'}: ${
+          payload.partyName
+        } - ${payload.quotationRef}`
+      : `${payload.type === 'subcontractor' ? 'Subcontractor Statement' : 'Supplier Statement'}: ${
+          payload.partyName
+        } - ${payload.quotationRef}`;
+  const subtitle = `${
+    payload.lang === 'ar' ? 'تاريخ الإصدار:' : 'Issued:'
+  } ${todayLocal()}`;
+
+  const summarySheetRows = payload.summaryRows.map((r) => ({
+    [payload.lang === 'ar' ? 'البيان' : 'Item']: r.label,
+    [payload.lang === 'ar' ? 'القيمة' : 'Value']: r.value,
+  }));
+
+  XLSX.utils.book_append_sheet(
+    wb,
+    executiveReportSheet(title, subtitle, summarySheetRows, payload.lang),
+    payload.lang === 'ar' ? 'ملخص_الحساب' : 'Statement_Summary'
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    executiveReportSheet(title, subtitle, payload.detailRows, payload.lang),
+    payload.detailSheetName.slice(0, 31)
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    executiveReportSheet(title, subtitle, payload.transactionRows, payload.lang),
+    payload.transactionSheetName.slice(0, 31)
+  );
+
+  const safeTitle = title
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, '_')
+    .slice(0, 80);
+  XLSX.writeFile(wb, `${safeTitle}.xlsx`);
+}
+
+function boqMetricsForProfit(state: ProjectState): number {
+  return computeAllBoqMetrics(state).reduce((s, m) => s + m.expectedProfitExclVat, 0);
+}

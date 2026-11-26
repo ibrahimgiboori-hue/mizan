@@ -1,0 +1,953 @@
+import { ArrowRightLeft, CheckCircle2, Plus, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { SubView } from '../App';
+import { t } from '../i18n';
+import {
+  AlertActionTarget,
+  ExpenseVatMode,
+  Language,
+  PettyCashCustody,
+  PettyCashExpense,
+  ProjectState,
+} from '../types';
+import {
+  buildExpenseAmountFields,
+  computePettyCashSummary,
+  expenseInclVat,
+  formatCurrency,
+  getExpenseAmounts,
+  round2,
+} from '../utils/calculations';
+import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
+import { loadExcel } from '../utils/excelLazy';
+import { computeCustodyImpactPreview, computeExpenseImpactPreview } from '../utils/impactPreview';
+import {
+  DetailsViewHeader,
+  FocusedEntryView,
+  INPUT_CLS,
+  LABEL_CLS,
+  LedgerStatStrip,
+  PriorSummaryCard,
+  SectionHeader,
+  ViewDetailsButton,
+} from './ui/ArchitecturalKit';
+import {
+  DateRangeFilter,
+  ExportPrintButtons,
+  FieldError,
+  inDateRange,
+  PrintHeader,
+  RowActions,
+  SearchBox,
+  TD,
+  TH,
+} from './ui/DataBits';
+import { useFeedback } from './ui/Feedback';
+import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+
+interface PettyCashModuleProps {
+  state: ProjectState;
+  lang: Language;
+  subView: SubView;
+  onSubViewChange: (v: SubView) => void;
+  onIssueCustody: (custody: PettyCashCustody) => void;
+  onUpdateCustody: (custody: PettyCashCustody) => void;
+  onSettleCustody: (custodyId: string, mode: 'Settled' | 'Carried Forward') => void;
+  onAddExpense: (expense: PettyCashExpense) => void;
+  onUpdateExpense: (expense: PettyCashExpense) => void;
+  onDeleteExpense: (id: string) => void;
+  onExportReport?: () => void;
+  initialAction?: (AlertActionTarget & { nonce: number }) | null;
+  onConsumeAction?: () => void;
+}
+
+const CATEGORIES_AR = ['مستهلكات موقع', 'نقل ومواصلات', 'وقود', 'إعاشة وضيافة', 'أدوات وعدد', 'صيانة', 'رسوم حكومية', 'أخرى'];
+const CATEGORIES_EN = ['Site consumables', 'Transport', 'Fuel', 'Meals & hospitality', 'Tools', 'Maintenance', 'Government fees', 'Other'];
+
+type EntryState =
+  | { kind: 'custody'; id?: string }
+  | { kind: 'expense'; id?: string }
+  | null;
+
+export function PettyCashModule({
+  state,
+  lang,
+  subView,
+  onSubViewChange,
+  onIssueCustody,
+  onUpdateCustody,
+  onSettleCustody,
+  onAddExpense,
+  onUpdateExpense,
+  onDeleteExpense,
+  onExportReport,
+  initialAction,
+  onConsumeAction,
+}: PettyCashModuleProps) {
+  const { confirm, toast } = useFeedback();
+  const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const currency = state.projectInfo.currency || 'SAR';
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  const summary = computePettyCashSummary(state);
+
+  const custodySpent = (custodyId: string) =>
+    round2(state.pettyCashExpenses.filter((e) => e.custodyId === custodyId).reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
+
+  const activeCustodies = state.pettyCashCustodies.filter((c) => c.status === 'Active');
+
+  // filters (details)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [custodyFilter, setCustodyFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [highlightedCustodyId, setHighlightedCustodyId] = useState<string | null>(null);
+
+  // entry
+  const [entry, setEntry] = useState<EntryState>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // custody fields
+  const [custodyRef, setCustodyRef] = useState('');
+  const [custodyDate, setCustodyDate] = useState(todayLocal());
+  const [supervisorName, setSupervisorName] = useState('');
+  const [issuedAmount, setIssuedAmount] = useState('');
+  const [custodyNotes, setCustodyNotes] = useState('');
+
+  // expense fields
+  const [expCustodyId, setExpCustodyId] = useState('');
+  const [expDate, setExpDate] = useState(todayLocal());
+  const [expDesc, setExpDesc] = useState('');
+  const [expCat, setExpCat] = useState('');
+  const [expReceipt, setExpReceipt] = useState('');
+  const [expAmount, setExpAmount] = useState('');
+  const [expVatMode, setExpVatMode] = useState<ExpenseVatMode>('incl');
+  const [expNotes, setExpNotes] = useState('');
+
+  const usedCategories = useMemo(
+    () =>
+      Array.from(
+        new Set([...(lang === 'ar' ? CATEGORIES_AR : CATEGORIES_EN), ...state.pettyCashExpenses.map((e) => e.category).filter(Boolean)])
+      ),
+    [state.pettyCashExpenses, lang]
+  );
+
+  const nextCustodyRef = () => {
+    const year = new Date().getFullYear();
+    const used = new Set(state.pettyCashCustodies.map((c) => c.custodyRef));
+    let n = state.pettyCashCustodies.length + 1;
+    let ref = `PC-${year}-${String(n).padStart(3, '0')}`;
+    while (used.has(ref)) {
+      n += 1;
+      ref = `PC-${year}-${String(n).padStart(3, '0')}`;
+    }
+    return ref;
+  };
+
+  const openNewCustody = () => {
+    setCustodyRef(nextCustodyRef());
+    setCustodyDate(todayLocal());
+    setSupervisorName(state.projectInfo.siteSupervisor);
+    setIssuedAmount('');
+    setCustodyNotes('');
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'custody' });
+  };
+
+  const openEditCustody = (c: PettyCashCustody) => {
+    setCustodyRef(c.custodyRef);
+    setCustodyDate(c.date);
+    setSupervisorName(c.supervisorName);
+    setIssuedAmount(String(c.issuedAmountInclVat));
+    setCustodyNotes(c.notes);
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'custody', id: c.id });
+  };
+
+  const openNewExpense = (custodyId?: string) => {
+    const remembered = recallChoice('petty_custody');
+    setExpCustodyId(
+      custodyId ?? (activeCustodies.some((c) => c.id === remembered) ? remembered : activeCustodies[0]?.id ?? '')
+    );
+    setExpDate(todayLocal());
+    setExpDesc('');
+    setExpCat(recallChoice('petty_cat'));
+    setExpReceipt('');
+    setExpAmount('');
+    setExpVatMode((recallChoice('petty_vat') as ExpenseVatMode) || 'incl');
+    setExpNotes('');
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'expense' });
+  };
+
+  const openEditExpense = (e: PettyCashExpense) => {
+    const amounts = getExpenseAmounts(e, vatRate);
+    const mode: ExpenseVatMode = e.vatMode ?? 'excl';
+    setExpCustodyId(e.custodyId);
+    setExpDate(e.date);
+    setExpDesc(e.description);
+    setExpCat(e.category);
+    setExpReceipt(e.receiptRef);
+    setExpAmount(String(mode === 'incl' ? amounts.incl : amounts.excl));
+    setExpVatMode(mode);
+    setExpNotes(e.notes);
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'expense', id: e.id });
+  };
+
+  const askSettle = async (c: PettyCashCustody, mode: 'Settled' | 'Carried Forward') => {
+    const spent = custodySpent(c.id);
+    const remaining = round2(Math.max(0, c.issuedAmountInclVat - spent));
+    const ok = await confirm({
+      title:
+        mode === 'Settled'
+          ? L(`إغلاق العهدة ${c.custodyRef}؟`, `Settle custody ${c.custodyRef}?`)
+          : L(`ترحيل رصيد العهدة ${c.custodyRef}؟`, `Carry forward ${c.custodyRef}?`),
+      message:
+        mode === 'Settled'
+          ? L(
+              `المصروف ${formatCurrency(spent, currency)} من ${formatCurrency(c.issuedAmountInclVat, currency)}. بعد الإغلاق لا يمكن تسجيل مصروفات عليها.`,
+              `Spent ${formatCurrency(spent, currency)} of ${formatCurrency(c.issuedAmountInclVat, currency)}. No more expenses after settling.`
+            )
+          : L(
+              `سيُرحّل المتبقي ${formatCurrency(remaining, currency)} على ذمة المشرف.`,
+              `${formatCurrency(remaining, currency)} will be carried forward on the supervisor.`
+            ),
+      confirmLabel: mode === 'Settled' ? t(lang, 'settleCustody') : t(lang, 'carryForwardCustody'),
+    });
+    if (ok) onSettleCustody(c.id, mode);
+  };
+
+  useEffect(() => {
+    if (!initialAction) return;
+    if (initialAction.intent === 'petty_cash_manage') {
+      setHighlightedCustodyId(initialAction.custodyId ?? null);
+      if (initialAction.custodyId) onSubViewChange('details');
+    }
+    onConsumeAction?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAction?.nonce]);
+
+  const capPct = summary.maxPhaseInclVat > 0 ? Math.round((summary.totalExposureAgainstPhase / summary.maxPhaseInclVat) * 100) : 0;
+  const close = () => {
+    setEntry(null);
+    setSavedNotice(null);
+  };
+
+  // =====================================================================
+  // ENTRY: custody
+  // =====================================================================
+  if (entry?.kind === 'custody') {
+    const isEdit = !!entry.id;
+    const editing = isEdit ? state.pettyCashCustodies.find((c) => c.id === entry.id) : undefined;
+    const amt = Number(issuedAmount) || 0;
+    const supervisorActive = activeCustodies.filter((c) => c.supervisorName === supervisorName && c.id !== entry.id);
+    const supervisorBalance = round2(
+      supervisorActive.reduce((s, c) => s + Math.max(0, c.issuedAmountInclVat - custodySpent(c.id)), 0)
+    );
+
+    const submit = (e: React.FormEvent) => {
+      e.preventDefault();
+      setFormError(null);
+      if (amt <= 0) return setFormError(L('أدخل مبلغ العهدة.', 'Enter the custody amount.'));
+      if (!supervisorName.trim()) return setFormError(L('أدخل اسم المشرف.', 'Enter the supervisor.'));
+      const ref = custodyRef.trim() || nextCustodyRef();
+      if (state.pettyCashCustodies.some((c) => c.custodyRef === ref && c.id !== entry.id)) {
+        return setFormError(L('رقم العهدة مستخدم من قبل.', 'This custody number is already used.'));
+      }
+      if (isEdit && editing) {
+        const spent = custodySpent(editing.id);
+        if (amt + 0.005 < spent) {
+          return setFormError(
+            L(`المصروف على العهدة (${formatCurrency(spent, currency)}) أكبر من المبلغ الجديد.`, `Expenses (${formatCurrency(spent, currency)}) exceed the new amount.`)
+          );
+        }
+        onUpdateCustody({ ...editing, custodyRef: ref, date: custodyDate, supervisorName: supervisorName.trim(), issuedAmountInclVat: round2(amt), notes: custodyNotes.trim() });
+        toast(L('تم حفظ تعديل العهدة.', 'Custody updated.'));
+        close();
+        return;
+      }
+      onIssueCustody({
+        id: `cust-${Date.now()}`,
+        custodyRef: ref,
+        date: custodyDate,
+        supervisorName: supervisorName.trim(),
+        issuedAmountInclVat: round2(amt),
+        status: 'Active',
+        settledAmountInclVat: 0,
+        carriedForwardAmountInclVat: 0,
+        notes: custodyNotes.trim(),
+      });
+      setSavedNotice(
+        L(`تم إصدار العهدة ${ref} بقيمة ${formatCurrency(amt, currency)} للمشرف ${supervisorName.trim()}.`, `Issued ${ref} (${formatCurrency(amt, currency)}) to ${supervisorName.trim()}.`)
+      );
+      setCustodyRef(nextCustodyRef().replace(/\d+$/, (m) => String(Number(m) + 1).padStart(m.length, '0')));
+      setIssuedAmount('');
+      setCustodyNotes('');
+    };
+
+    return (
+      <FocusedEntryView
+        lang={lang}
+        isEdit={isEdit}
+        title={isEdit ? L('تعديل عهدة', 'Edit custody') : t(lang, 'issueCustody')}
+        subtitle={custodyRef}
+        onBack={close}
+        savedNotice={savedNotice}
+        onDismissSavedNotice={() => setSavedNotice(null)}
+        preview={
+          <div className="space-y-4">
+            <ImpactPreviewCard
+              preview={computeCustodyImpactPreview(
+                isEdit ? { ...state, pettyCashCustodies: state.pettyCashCustodies.filter((c) => c.id !== entry.id) } : state,
+                lang,
+                { issuedAmountInclVat: amt, supervisorName }
+              )}
+              lang={lang}
+            />
+            <PriorSummaryCard
+              lang={lang}
+              title={L('عهد مفتوحة لدى هذا المشرف', 'Open custodies with this supervisor')}
+              isEmpty={supervisorActive.length === 0}
+              emptyText={L('لا توجد عهد مفتوحة لديه.', 'No open custodies.')}
+              items={[
+                { label: L('عدد العهد المفتوحة', 'Open custodies'), value: String(supervisorActive.length) },
+                { label: L('الرصيد غير المصروف', 'Unspent balance'), value: formatCurrency(supervisorBalance, currency), tone: 'amber' },
+              ]}
+              onViewDetails={() => {
+                close();
+                onSubViewChange('details');
+              }}
+            />
+          </div>
+        }
+      >
+        <form onSubmit={submit} className="p-6 space-y-5" noValidate>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'issuedAmount')}</label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                autoFocus
+                value={issuedAmount}
+                onChange={(e) => setIssuedAmount(e.target.value)}
+                onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                placeholder="0"
+                className={`${INPUT_CLS} font-mono-num`}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'siteSupervisor')}</label>
+              <input type="text" value={supervisorName} onChange={(e) => setSupervisorName(e.target.value)} className={INPUT_CLS} />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'date')}</label>
+              <input type="date" value={custodyDate} onChange={(e) => setCustodyDate(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'custodyRef')}</label>
+              <input type="text" value={custodyRef} onChange={(e) => setCustodyRef(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
+            </div>
+          </div>
+          <div>
+            <label className={LABEL_CLS}>{t(lang, 'notes')}</label>
+            <input type="text" value={custodyNotes} onChange={(e) => setCustodyNotes(e.target.value)} className={INPUT_CLS} />
+          </div>
+          <FieldError message={formError} />
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+            <button type="button" onClick={close} className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">
+              {t(lang, 'cancel')}
+            </button>
+            <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg">
+              {isEdit ? L('حفظ التعديل', 'Save changes') : t(lang, 'saveEntryBtn')}
+            </button>
+          </div>
+        </form>
+      </FocusedEntryView>
+    );
+  }
+
+  // =====================================================================
+  // ENTRY: expense
+  // =====================================================================
+  if (entry?.kind === 'expense') {
+    const isEdit = !!entry.id;
+    const editing = isEdit ? state.pettyCashExpenses.find((e) => e.id === entry.id) : undefined;
+    const fields = buildExpenseAmountFields(Number(expAmount) || 0, expVatMode, vatRate);
+    const amounts = getExpenseAmounts(fields, vatRate);
+    const baseState: ProjectState = isEdit
+      ? { ...state, pettyCashExpenses: state.pettyCashExpenses.filter((e) => e.id !== entry.id) }
+      : state;
+    const selectable = state.pettyCashCustodies.filter((c) => c.status === 'Active' || c.id === editing?.custodyId);
+    const cust = state.pettyCashCustodies.find((c) => c.id === expCustodyId);
+    const custPrior = baseState.pettyCashExpenses.filter((e) => e.custodyId === expCustodyId);
+    const custSpentPrior = round2(custPrior.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
+    const custRemaining = cust ? round2(cust.issuedAmountInclVat - custSpentPrior) : 0;
+    const overBalance = cust && amounts.incl > custRemaining + 0.005;
+
+    const submit = (e: React.FormEvent) => {
+      e.preventDefault();
+      setFormError(null);
+      if (!expCustodyId) return setFormError(L('اختر العهدة.', 'Choose a custody.'));
+      if (!expDesc.trim()) return setFormError(L('اكتب بيان المصروف.', 'Enter a description.'));
+      if (amounts.incl <= 0) return setFormError(L('أدخل المبلغ.', 'Enter the amount.'));
+      const record: PettyCashExpense = {
+        id: editing?.id ?? `exp-${Date.now()}`,
+        custodyId: expCustodyId,
+        date: expDate,
+        description: expDesc.trim(),
+        category: expCat.trim() || (lang === 'ar' ? 'أخرى' : 'Other'),
+        receiptRef: expReceipt.trim(),
+        notes: expNotes.trim(),
+        ...fields,
+      };
+      if (isEdit) {
+        onUpdateExpense(record);
+        toast(L('تم حفظ تعديل المصروف.', 'Expense updated.'));
+        close();
+        return;
+      }
+      onAddExpense(record);
+      rememberChoice('petty_custody', expCustodyId);
+      rememberChoice('petty_cat', record.category);
+      rememberChoice('petty_vat', expVatMode);
+      setSavedNotice(
+        L(`تم تسجيل "${record.description}" بمبلغ ${formatCurrency(amounts.incl, currency)}.`, `Recorded "${record.description}" (${formatCurrency(amounts.incl, currency)}).`)
+      );
+      setExpDesc('');
+      setExpReceipt('');
+      setExpAmount('');
+      setExpNotes('');
+    };
+
+    const vatOptions: Array<{ id: ExpenseVatMode; ar: string; en: string }> = [
+      { id: 'incl', ar: 'المبلغ شامل الضريبة', en: 'Amount incl. VAT' },
+      { id: 'excl', ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' },
+      { id: 'none', ar: 'بدون ضريبة', en: 'No VAT' },
+    ];
+
+    return (
+      <FocusedEntryView
+        lang={lang}
+        isEdit={isEdit}
+        title={isEdit ? L('تعديل مصروف', 'Edit expense') : t(lang, 'recordExpense')}
+        subtitle={cust ? `${cust.custodyRef} · ${cust.supervisorName}` : undefined}
+        onBack={close}
+        savedNotice={savedNotice}
+        onDismissSavedNotice={() => setSavedNotice(null)}
+        preview={
+          <div className="space-y-4">
+            <ImpactPreviewCard
+              preview={computeExpenseImpactPreview(baseState, lang, {
+                custodyId: expCustodyId,
+                amountExclVat: amounts.excl,
+                amountInclVat: amounts.incl,
+              })}
+              lang={lang}
+            />
+            {cust && (
+              <PriorSummaryCard
+                lang={lang}
+                title={L(`ملخص العهدة ${cust.custodyRef}`, `Custody ${cust.custodyRef}`)}
+                items={[
+                  { label: L('مبلغ العهدة', 'Issued'), value: formatCurrency(cust.issuedAmountInclVat, currency) },
+                  { label: L('مصروفات سابقة', 'Previous expenses'), value: `${custPrior.length} · ${formatCurrency(custSpentPrior, currency)}` },
+                  {
+                    label: L('المتبقي قبل هذا المصروف', 'Remaining before this'),
+                    value: formatCurrency(custRemaining, currency),
+                    tone: custRemaining > 0 ? 'teal' : 'red',
+                  },
+                ]}
+                onViewDetails={() => {
+                  setCustodyFilter(cust.id);
+                  close();
+                  onSubViewChange('details');
+                }}
+              />
+            )}
+          </div>
+        }
+      >
+        {selectable.length === 0 ? (
+          <div className="p-6 space-y-3 text-sm text-slate-700">
+            <p>{L('لا توجد عهدة مفتوحة. أصدر عهدة أولاً ثم سجّل المصروفات عليها.', 'No open custody. Issue one first.')}</p>
+            <button type="button" onClick={openNewCustody} className="px-4 py-2 text-sm font-semibold text-white bg-teal-700 rounded-lg">
+              {t(lang, 'issueCustody')}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="p-6 space-y-5" noValidate>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={LABEL_CLS}>{t(lang, 'custodyRef')}</label>
+                <select value={expCustodyId} onChange={(e) => setExpCustodyId(e.target.value)} className={INPUT_CLS}>
+                  {selectable.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.custodyRef} — {c.supervisorName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{t(lang, 'date')}</label>
+                <input type="date" value={expDate} onChange={(e) => setExpDate(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
+              </div>
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'expenseDescription')}</label>
+              <input
+                type="text"
+                autoFocus
+                value={expDesc}
+                onChange={(e) => setExpDesc(e.target.value)}
+                placeholder={L('مثال: شراء أكياس إسمنت', 'e.g. Cement bags')}
+                className={INPUT_CLS}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL_CLS}>{L('المبلغ', 'Amount')}</label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  value={expAmount}
+                  onChange={(e) => setExpAmount(e.target.value)}
+                  onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                  placeholder="0"
+                  className={`${INPUT_CLS} sm:max-w-[180px] font-mono-num`}
+                />
+                <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg" role="radiogroup">
+                  {vatOptions.map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={expVatMode === o.id}
+                      onClick={() => setExpVatMode(o.id)}
+                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
+                        expVatMode === o.id ? 'bg-white text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {lang === 'ar' ? o.ar : o.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500 font-mono-num">
+                {L('الصافي', 'Net')} {formatCurrency(amounts.excl, currency)} · {L('الضريبة', 'VAT')} {formatCurrency(amounts.vat, currency)} ·{' '}
+                <strong className="text-slate-800">
+                  {L('الإجمالي', 'Total')} {formatCurrency(amounts.incl, currency)}
+                </strong>
+              </p>
+              {overBalance && (
+                <p className="mt-1 text-xs text-amber-800">
+                  {L(`أكبر من المتبقي في العهدة (${formatCurrency(custRemaining, currency)}).`, `Exceeds the custody balance (${formatCurrency(custRemaining, currency)}).`)}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={LABEL_CLS}>{t(lang, 'expenseCategory')}</label>
+                <input type="text" list="mizan-exp-cats" value={expCat} onChange={(e) => setExpCat(e.target.value)} placeholder={L('اختر أو اكتب', 'Pick or type')} className={INPUT_CLS} />
+                <datalist id="mizan-exp-cats">
+                  {usedCategories.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{t(lang, 'receiptRef')}</label>
+                <input type="text" value={expReceipt} onChange={(e) => setExpReceipt(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'notes')}</label>
+              <input type="text" value={expNotes} onChange={(e) => setExpNotes(e.target.value)} className={INPUT_CLS} />
+            </div>
+
+            <FieldError message={formError} />
+
+            <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+              <button type="button" onClick={close} className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">
+                {t(lang, 'cancel')}
+              </button>
+              <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg">
+                {isEdit ? L('حفظ التعديل', 'Save changes') : t(lang, 'saveEntryBtn')}
+              </button>
+            </div>
+          </form>
+        )}
+      </FocusedEntryView>
+    );
+  }
+
+  const actionButtons = (
+    <>
+      <button
+        onClick={() => openNewExpense()}
+        disabled={activeCustodies.length === 0}
+        title={activeCustodies.length === 0 ? L('أصدر عهدة أولاً', 'Issue a custody first') : undefined}
+        className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg whitespace-nowrap"
+      >
+        <Plus className="w-4 h-4" />
+        <span>{t(lang, 'recordExpense')}</span>
+      </button>
+      <button
+        onClick={openNewCustody}
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap"
+      >
+        <Plus className="w-4 h-4" />
+        <span>{t(lang, 'issueCustody')}</span>
+      </button>
+    </>
+  );
+
+  const statusBadge = (c: PettyCashCustody) => {
+    const style =
+      c.status === 'Active'
+        ? 'bg-teal-50 text-teal-800 border-teal-200'
+        : c.status === 'Settled'
+        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        : 'bg-amber-50 text-amber-800 border-amber-200';
+    const label = c.status === 'Active' ? t(lang, 'statusActive') : c.status === 'Settled' ? t(lang, 'statusSettled') : t(lang, 'statusCarriedForward');
+    return <span className={`inline-flex items-center px-2 py-0.5 text-xs font-semibold border rounded-md ${style}`}>{label}</span>;
+  };
+
+  // =====================================================================
+  // DETAILS
+  // =====================================================================
+  if (subView === 'details') {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = state.pettyCashExpenses
+      .filter((e) => {
+        if (custodyFilter && e.custodyId !== custodyFilter) return false;
+        if (!inDateRange(e.date, dateFrom, dateTo)) return false;
+        if (q && !`${e.description} ${e.category} ${e.receiptRef} ${e.notes}`.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const fIncl = round2(filtered.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
+    const fVat = round2(filtered.reduce((s, e) => s + getExpenseAmounts(e, vatRate).vat, 0));
+
+    const handleExport = async () => {
+      const { exportCustomReport } = await loadExcel();
+      exportCustomReport(4, state, { specificDate: '', dateFrom, dateTo, boqItemId: '', supplierName: '', subcontractorName: '' }, lang);
+      onExportReport?.();
+    };
+
+    return (
+      <div className="space-y-5">
+        <PrintHeader
+          title={`${t(lang, 'pettyCashTitle')} — ${lang === 'ar' ? state.projectInfo.projectNameAr : state.projectInfo.projectNameEn}`}
+          subtitle={`${state.projectInfo.quotationRef}${dateFrom || dateTo ? ` · ${dateFrom || '…'} → ${dateTo || '…'}` : ''}`}
+        />
+        <DetailsViewHeader
+          lang={lang}
+          title={L('سجل العهد والمصروفات', 'Custody & expense records')}
+          onBack={() => onSubViewChange('home')}
+          actions={
+            <>
+              <ExportPrintButtons lang={lang} onExport={handleExport} />
+              {actionButtons}
+            </>
+          }
+        />
+
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
+            {L('العهد الممنوحة', 'Custody advances')} ({state.pettyCashCustodies.length})
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-start border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className={`${TH} text-start`}>{t(lang, 'custodyRef')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'date')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'siteSupervisor')}</th>
+                  <th className={`${TH} text-end`}>{t(lang, 'issuedAmount')}</th>
+                  <th className={`${TH} text-end`}>{t(lang, 'spentAmount')}</th>
+                  <th className={`${TH} text-end`}>{t(lang, 'remainingCustody')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'custodyStatus')}</th>
+                  <th className={`${TH} text-end no-print sticky end-0 bg-slate-50`}>{t(lang, 'actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {state.pettyCashCustodies.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-xs text-slate-500">
+                      {t(lang, 'noData')}
+                    </td>
+                  </tr>
+                ) : (
+                  state.pettyCashCustodies.map((c) => {
+                    const spent = custodySpent(c.id);
+                    const remaining =
+                      c.status === 'Settled' ? 0 : c.status === 'Carried Forward' ? c.carriedForwardAmountInclVat : round2(Math.max(0, c.issuedAmountInclVat - spent));
+                    return (
+                      <tr key={c.id} className={c.id === highlightedCustodyId ? 'bg-amber-50/70 ring-1 ring-inset ring-amber-300' : 'hover:bg-slate-50/70'}>
+                        <td className={`${TD} font-mono-num font-semibold whitespace-nowrap`}>{c.custodyRef}</td>
+                        <td className={`${TD} font-mono-num text-xs text-slate-600 whitespace-nowrap`}>{c.date}</td>
+                        <td className={`${TD} text-slate-800 min-w-[140px]`}>{c.supervisorName}</td>
+                        <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{formatCurrency(c.issuedAmountInclVat, currency)}</td>
+                        <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{formatCurrency(spent, currency)}</td>
+                        <td className={`${TD} text-end font-mono-num font-bold whitespace-nowrap`}>{formatCurrency(remaining, currency)}</td>
+                        <td className={`${TD} whitespace-nowrap`}>{statusBadge(c)}</td>
+                        <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
+                          <RowActions lang={lang} onEdit={c.status === 'Active' ? () => openEditCustody(c) : undefined}>
+                            {c.status === 'Active' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => askSettle(c, 'Settled')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-md"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  {t(lang, 'settleCustody')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => askSettle(c, 'Carried Forward')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-md"
+                                >
+                                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                                  {t(lang, 'carryForwardCustody')}
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-xs text-slate-400 font-mono-num">{c.settlementDate || '—'}</span>
+                            )}
+                          </RowActions>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث في البيان أو التصنيف أو رقم الإيصال', 'Search description, category, receipt')} />
+            <select value={custodyFilter} onChange={(e) => setCustodyFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg">
+              <option value="">{L('كل العهد', 'All custodies')}</option>
+              {state.pettyCashCustodies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.custodyRef}
+                </option>
+              ))}
+            </select>
+          </div>
+          <DateRangeFilter
+            lang={lang}
+            from={dateFrom}
+            to={dateTo}
+            onChange={(f, tt) => {
+              setDateFrom(f);
+              setDateTo(tt);
+            }}
+          />
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-slate-900">
+              {L('المصروفات', 'Expenses')} ({filtered.length})
+            </span>
+            <span className="text-xs text-slate-600">
+              {L('الإجمالي', 'Total')} <strong className="font-mono-num text-slate-900">{formatCurrency(fIncl, currency)}</strong> ·{' '}
+              {L('منها ضريبة', 'of which VAT')} <span className="font-mono-num">{formatCurrency(fVat, currency)}</span>
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-start border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className={`${TH} text-start`}>{t(lang, 'date')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'expenseDescription')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'expenseCategory')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'custodyRef')}</th>
+                  <th className={`${TH} text-end`}>{L('الضريبة', 'VAT')}</th>
+                  <th className={`${TH} text-end`}>{t(lang, 'amountInclVat')}</th>
+                  <th className={`${TH} text-end no-print sticky end-0 bg-slate-50`}>{t(lang, 'actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
+                      {t(lang, 'noData')}
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((exp) => {
+                    const a = getExpenseAmounts(exp, vatRate);
+                    const cust = state.pettyCashCustodies.find((c) => c.id === exp.custodyId);
+                    return (
+                      <tr key={exp.id} className="hover:bg-slate-50/70">
+                        <td className={`${TD} font-mono-num text-xs text-slate-600 whitespace-nowrap`}>{exp.date}</td>
+                        <td className={`${TD} min-w-[180px]`}>
+                          <div className="font-medium text-slate-900">{exp.description}</div>
+                          {exp.receiptRef && <div className="text-[11px] text-slate-500 font-mono-num">#{exp.receiptRef}</div>}
+                        </td>
+                        <td className={`${TD} text-xs text-slate-600 whitespace-nowrap`}>{exp.category}</td>
+                        <td className={`${TD} font-mono-num text-xs whitespace-nowrap`}>{cust?.custodyRef ?? '—'}</td>
+                        <td className={`${TD} text-end font-mono-num text-xs text-slate-500 whitespace-nowrap`}>
+                          {exp.vatMode === 'none' ? L('بدون', 'None') : formatCurrency(a.vat, currency)}
+                        </td>
+                        <td className={`${TD} text-end font-mono-num font-semibold whitespace-nowrap`}>{formatCurrency(a.incl, currency)}</td>
+                        <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
+                          <RowActions
+                            lang={lang}
+                            onEdit={cust?.status === 'Active' ? () => openEditExpense(exp) : undefined}
+                            onDelete={
+                              cust?.status === 'Active'
+                                ? async () => {
+                                    const ok = await confirm({
+                                      title: L('حذف هذا المصروف؟', 'Delete this expense?'),
+                                      message: `${exp.description} · ${formatCurrency(a.incl, currency)}`,
+                                      confirmLabel: L('حذف', 'Delete'),
+                                      danger: true,
+                                    });
+                                    if (ok) onDeleteExpense(exp.id);
+                                  }
+                                : undefined
+                            }
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="no-print px-5 py-2.5 text-[11px] text-slate-500 border-t border-slate-100">
+            {L('مصروفات العهد المغلقة لا يمكن تعديلها.', 'Expenses on settled custodies are locked.')}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =====================================================================
+  // HOME
+  // =====================================================================
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title={t(lang, 'pettyCashTitle')}
+        subtitle={L('اصرف عهدة للمشرف وسجّل مصروفاته أولاً بأول.', 'Issue custody to the supervisor and record expenses as they happen.')}
+        actions={actionButtons}
+      />
+
+      <LedgerStatStrip
+        items={[
+          { label: t(lang, 'activeCustodyBalance'), value: formatCurrency(summary.activeCustodyRemaining, currency), tone: 'teal' },
+          {
+            label: t(lang, 'issuedAmount'),
+            value: formatCurrency(summary.totalIssuedInclVat, currency),
+            subValue: `${t(lang, 'spentAmount')}: ${formatCurrency(summary.totalSpentInclVat, currency)}`,
+          },
+          {
+            label: t(lang, 'statusCarriedForward'),
+            value: formatCurrency(summary.totalCarriedForwardInclVat, currency),
+            tone: summary.totalCarriedForwardInclVat > 0 ? 'amber' : 'default',
+          },
+        ]}
+        footer={
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-700">{t(lang, 'phaseCapUsage')}</span>
+              <span className="font-mono-num font-bold text-slate-900">
+                {formatCurrency(summary.totalExposureAgainstPhase, currency)} / {formatCurrency(summary.maxPhaseInclVat, currency)} ({capPct}%)
+              </span>
+            </div>
+            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div
+                className={`h-full ${summary.isOverPhaseLimit ? 'bg-red-600' : capPct > 80 ? 'bg-amber-500' : 'bg-teal-700'}`}
+                style={{ width: `${Math.min(100, capPct)}%` }}
+              />
+            </div>
+            {summary.isOverPhaseLimit && (
+              <div className="pt-1 flex items-center gap-2 text-xs text-red-700 font-semibold">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{t(lang, 'policyWarningExceeded')}</span>
+              </div>
+            )}
+          </div>
+        }
+      />
+
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
+          {L('العهد المفتوحة', 'Open custodies')} ({activeCustodies.length})
+        </div>
+        {activeCustodies.length === 0 ? (
+          <div className="px-5 py-6 text-xs text-slate-500">{L('لا توجد عهد مفتوحة حالياً.', 'No open custodies.')}</div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {activeCustodies.map((c) => {
+              const spent = custodySpent(c.id);
+              const remaining = round2(Math.max(0, c.issuedAmountInclVat - spent));
+              const pct = c.issuedAmountInclVat > 0 ? Math.min(100, (spent / c.issuedAmountInclVat) * 100) : 0;
+              return (
+                <li key={c.id} className="px-5 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-slate-900">
+                      <span className="font-mono-num">{c.custodyRef}</span> · {c.supervisorName}
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <span className="flex-1 max-w-[220px] h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <span className="block h-full bg-teal-600" style={{ width: `${pct}%` }} />
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-mono-num">
+                        {L('المتبقي', 'Left')} {formatCurrency(remaining, currency)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openNewExpense(c.id)}
+                      className="px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg"
+                    >
+                      {t(lang, 'recordExpense')}
+                    </button>
+                    <button type="button" onClick={() => askSettle(c, 'Settled')} className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg">
+                      {t(lang, 'settleCustody')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <ViewDetailsButton
+        lang={lang}
+        count={state.pettyCashExpenses.length + state.pettyCashCustodies.length}
+        onClick={() => {
+          setCustodyFilter('');
+          onSubViewChange('details');
+        }}
+      />
+    </div>
+  );
+}

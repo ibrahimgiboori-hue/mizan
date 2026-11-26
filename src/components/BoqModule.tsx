@@ -1,0 +1,2221 @@
+import {
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Edit3,
+  Plus,
+  Save,
+  Search,
+  Settings2,
+  Trash2,
+  User,
+  UserCheck,
+} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { t } from '../i18n';
+import {
+  AlertActionTarget,
+  BoqItem,
+  LaborSplit,
+  Language,
+  MaterialRecipeItem,
+  PartnerEntityType,
+  PartnerProfile,
+  ProjectInfo,
+  ProjectMode,
+  ProjectState,
+  ScopeType,
+} from '../types';
+import {
+  computeAllBoqMetrics,
+  formatCurrency,
+  formatNumber,
+  getEffectiveLaborUnitRate,
+  round2,
+} from '../utils/calculations';
+import {
+  computeBoqItemImpactPreview,
+  computeMaterialRecipeImpactPreview,
+} from '../utils/impactPreview';
+import { findPartnerProfile, getKnownPartnerNames } from '../utils/partners';
+import { PartnerPicker } from './PartnerPicker';
+import { RiskBadge } from './RiskBadge';
+import { FocusedEntryView, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
+import { useFeedback } from './ui/Feedback';
+import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+
+interface BoqModuleProps {
+  state: ProjectState;
+  lang: Language;
+  onUpdateProjectInfo: (info: ProjectInfo) => void;
+  onSaveBoqItem: (item: BoqItem) => void;
+  onDeleteBoqItem: (id: string) => void;
+  onSaveMaterial: (mat: MaterialRecipeItem) => void;
+  onDeleteMaterial: (id: string) => void;
+  onSavePartner: (partner: PartnerProfile) => void;
+  onBulkAssign: (payload: {
+    boqItemIds: string[];
+    subcontractorName?: string;
+    laborUnitRate?: number;
+    laborSplits?: LaborSplit[];
+    clearSplits?: boolean;
+    supplierName?: string;
+    applyToMaterials: boolean;
+    newSubcontractorProfile?: PartnerProfile;
+    newSupplierProfile?: PartnerProfile;
+  }) => void;
+  initialAction?: (AlertActionTarget & { nonce: number }) | null;
+  onConsumeAction?: () => void;
+}
+
+const EMPTY_BOQ_ITEM: Omit<BoqItem, 'id'> = {
+  itemCode: '',
+  descriptionAr: '',
+  descriptionEn: '',
+  scopeType: 'Supply & Install',
+  unit: 'm²',
+  contractQty: 100,
+  sellRateExclVat: 100,
+  laborSubcontractorName: '',
+  laborUnitRate: 20,
+  primarySupplierName: '',
+  pettyCashUnitAllowance: 5,
+};
+
+export function BoqModule({
+  state,
+  lang,
+  onUpdateProjectInfo,
+  onSaveBoqItem,
+  onDeleteBoqItem,
+  onSaveMaterial,
+  onDeleteMaterial,
+  onSavePartner,
+  onBulkAssign,
+  initialAction,
+  onConsumeAction,
+}: BoqModuleProps) {
+  const { confirm } = useFeedback();
+  const [infoForm, setInfoForm] = useState<ProjectInfo>(state.projectInfo);
+  const [infoSavedNotice, setInfoSavedNotice] = useState(false);
+  const [showProjectSettings, setShowProjectSettings] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [boqFilter, setBoqFilter] = useState<'all' | 'attention' | 'labor'>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
+    'boq-2': true,
+  });
+
+  const [boqModalOpen, setBoqModalOpen] = useState(false);
+  const [editingBoq, setEditingBoq] = useState<BoqItem | null>(null);
+  const [boqForm, setBoqForm] = useState<Omit<BoqItem, 'id'>>(EMPTY_BOQ_ITEM);
+
+  // Quick Assignment Modal State
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [assignTargetIds, setAssignTargetIds] = useState<string[]>([]);
+  const [assignSubMode, setAssignSubMode] = useState<'existing' | 'new'>('new');
+  const [assignSubcontractor, setAssignSubcontractor] = useState('');
+  const [newSubEntityType, setNewSubEntityType] = useState<PartnerEntityType>('individual');
+  const [newSubName, setNewSubName] = useState('');
+  const [newSubNationalId, setNewSubNationalId] = useState('');
+  const [newSubMobile, setNewSubMobile] = useState('');
+  const [newSubCrNumber, setNewSubCrNumber] = useState('');
+  const [newSubContactName, setNewSubContactName] = useState('');
+  const [newSubContactPhone, setNewSubContactPhone] = useState('');
+
+  const [assignLaborRate, setAssignLaborRate] = useState('');
+  const [assignUseSplits, setAssignUseSplits] = useState(false);
+  const [assignSplits, setAssignSplits] = useState<LaborSplit[]>([]);
+
+  const [assignSupMode, setAssignSupMode] = useState<'existing' | 'new'>('new');
+  const [assignSupplier, setAssignSupplier] = useState('');
+  const [newSupEntityType, setNewSupEntityType] = useState<PartnerEntityType>('company');
+  const [newSupName, setNewSupName] = useState('');
+  const [newSupNationalId, setNewSupNationalId] = useState('');
+  const [newSupMobile, setNewSupMobile] = useState('');
+  const [newSupCrNumber, setNewSupCrNumber] = useState('');
+  const [newSupContactName, setNewSupContactName] = useState('');
+  const [newSupContactPhone, setNewSupContactPhone] = useState('');
+
+  const [assignError, setAssignError] = useState<string | null>(null);
+  const [assignToMaterials, setAssignToMaterials] = useState(true);
+
+  const [materialDrawerState, setMaterialDrawerState] = useState<{
+    open: boolean;
+    boqItemId: string;
+    editingMatId: string | null;
+  }>({ open: false, boqItemId: '', editingMatId: null });
+  const [matDrawerForm, setMatDrawerForm] = useState({
+    materialName: '',
+    unit: 'Kg',
+    qtyPerBoqUnit: 1,
+    approvedUnitPriceExclVat: 0,
+    assignedSupplierName: '',
+  });
+
+  React.useEffect(() => {
+    setInfoForm(state.projectInfo);
+  }, [state.projectInfo]);
+
+  const currency = state.projectInfo.currency || 'SAR';
+  const allMetrics = computeAllBoqMetrics(state);
+
+  const knownContractors = useMemo(
+    () => getKnownPartnerNames(state, 'subcontractor'),
+    [state]
+  );
+
+  const knownSuppliers = useMemo(
+    () => getKnownPartnerNames(state, 'supplier'),
+    [state]
+  );
+
+  const filteredMetrics = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allMetrics.filter((m) => {
+      if (boqFilter === 'attention' && m.riskLevel !== 'high' && m.riskLevel !== 'loss') {
+        return false;
+      }
+      if (boqFilter === 'labor' && m.boqItem.scopeType !== 'Labor Only') {
+        return false;
+      }
+      if (q) {
+        const splitNames = (m.boqItem.laborSplits ?? [])
+          .map((sp) => sp.subcontractorName)
+          .join(' ');
+        const hay = `${m.boqItem.itemCode} ${m.boqItem.descriptionAr} ${m.boqItem.descriptionEn} ${m.boqItem.primarySupplierName} ${m.boqItem.laborSubcontractorName} ${splitNames}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allMetrics, boqFilter, searchQuery]);
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const filteredIds = filteredMetrics.map((m) => m.boqItem.id);
+    const allSelected =
+      filteredIds.length > 0 && filteredIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds(Array.from(new Set([...selectedIds, ...filteredIds])));
+    }
+  };
+
+  const openAssignModal = (ids: string[]) => {
+    const targetIds = ids.length > 0 ? ids : state.boqItems.map((b) => b.id);
+    if (targetIds.length === 0) return;
+    setAssignTargetIds(targetIds);
+    setAssignError(null);
+
+    // Reset inline new partner forms
+    setNewSubEntityType('individual');
+    setNewSubName('');
+    setNewSubNationalId('');
+    setNewSubMobile('');
+    setNewSubCrNumber('');
+    setNewSubContactName('');
+    setNewSubContactPhone('');
+
+    setNewSupEntityType('company');
+    setNewSupName('');
+    setNewSupNationalId('');
+    setNewSupMobile('');
+    setNewSupCrNumber('');
+    setNewSupContactName('');
+    setNewSupContactPhone('');
+
+    if (targetIds.length === 1) {
+      const single = state.boqItems.find((b) => b.id === targetIds[0]);
+      setAssignSubcontractor(single?.laborSubcontractorName ?? '');
+      setAssignSubMode(
+        single?.laborSubcontractorName && knownContractors.length > 0 ? 'existing' : 'new'
+      );
+      setAssignLaborRate(single ? String(single.laborUnitRate) : '');
+      const existingSplits = single?.laborSplits ?? [];
+      setAssignUseSplits(existingSplits.length > 0);
+      setAssignSplits(
+        existingSplits.length > 0
+          ? existingSplits.map((sp) => ({ ...sp }))
+          : single
+          ? [
+              {
+                id: `split-${Date.now()}-1`,
+                subcontractorName: single.laborSubcontractorName,
+                allocatedQty: single.contractQty,
+                laborUnitRate: single.laborUnitRate,
+              },
+            ]
+          : []
+      );
+      const existingSup =
+        single && single.scopeType !== 'Labor Only' ? single.primarySupplierName : '';
+      setAssignSupplier(existingSup);
+      setAssignSupMode(existingSup && knownSuppliers.length > 0 ? 'existing' : 'new');
+    } else {
+      setAssignSubcontractor('');
+      setAssignSubMode(knownContractors.length > 0 ? 'existing' : 'new');
+      setAssignLaborRate('');
+      setAssignUseSplits(false);
+      setAssignSplits([]);
+      setAssignSupplier('');
+      setAssignSupMode(knownSuppliers.length > 0 ? 'existing' : 'new');
+    }
+    setAssignToMaterials(true);
+    setAssignModalOpen(true);
+  };
+
+  const handleAssignSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAssignError(null);
+    const isSingle = assignTargetIds.length === 1;
+    const validSplits = assignSplits.filter((sp) => sp.subcontractorName.trim() !== '');
+
+    let resolvedSubName: string | undefined;
+    let newSubProfile: PartnerProfile | undefined;
+
+    if (!assignUseSplits || !isSingle) {
+      if (assignSubMode === 'new') {
+        const hasOptionalSub =
+          newSubNationalId.trim() ||
+          newSubMobile.trim() ||
+          newSubCrNumber.trim() ||
+          newSubContactName.trim() ||
+          newSubContactPhone.trim();
+        if (hasOptionalSub && !newSubName.trim()) {
+          setAssignError(
+            lang === 'ar'
+              ? 'يرجى إدخال اسم المقاول الجديد (حقل إلزامي).'
+              : 'Please enter the new contractor name (required).'
+          );
+          return;
+        }
+        if (newSubName.trim()) {
+          resolvedSubName = newSubName.trim();
+          newSubProfile = {
+            id: `partner-sub-${Date.now()}`,
+            role: 'subcontractor',
+            entityType: newSubEntityType,
+            name: resolvedSubName,
+            ...(newSubEntityType === 'individual'
+              ? {
+                  nationalId: newSubNationalId.trim() || undefined,
+                  mobile: newSubMobile.trim() || undefined,
+                }
+              : {
+                  crNumber: newSubCrNumber.trim() || undefined,
+                  contactPersonName: newSubContactName.trim() || undefined,
+                  contactPersonPhone: newSubContactPhone.trim() || undefined,
+                }),
+          };
+        }
+      } else {
+        resolvedSubName = assignSubcontractor.trim() || undefined;
+      }
+    } else {
+      resolvedSubName = validSplits[0]?.subcontractorName.trim() || undefined;
+    }
+
+    let resolvedSupName: string | undefined;
+    let newSupProfile: PartnerProfile | undefined;
+
+    if (assignSupMode === 'new') {
+      const hasOptionalSup =
+        newSupNationalId.trim() ||
+        newSupMobile.trim() ||
+        newSupCrNumber.trim() ||
+        newSupContactName.trim() ||
+        newSupContactPhone.trim();
+      if (hasOptionalSup && !newSupName.trim()) {
+        setAssignError(
+          lang === 'ar'
+            ? 'يرجى إدخال اسم المورد الجديد (حقل إلزامي).'
+            : 'Please enter the new supplier name (required).'
+        );
+        return;
+      }
+      if (newSupName.trim()) {
+        resolvedSupName = newSupName.trim();
+        newSupProfile = {
+          id: `partner-sup-${Date.now() + 1}`,
+          role: 'supplier',
+          entityType: newSupEntityType,
+          name: resolvedSupName,
+          ...(newSupEntityType === 'individual'
+            ? {
+                nationalId: newSupNationalId.trim() || undefined,
+                mobile: newSupMobile.trim() || undefined,
+              }
+            : {
+                crNumber: newSupCrNumber.trim() || undefined,
+                contactPersonName: newSupContactName.trim() || undefined,
+                contactPersonPhone: newSupContactPhone.trim() || undefined,
+              }),
+        };
+      }
+    } else {
+      resolvedSupName = assignSupplier.trim() || undefined;
+    }
+
+    onBulkAssign({
+      boqItemIds: assignTargetIds,
+      subcontractorName: resolvedSubName,
+      laborUnitRate:
+        !assignUseSplits && assignLaborRate.trim() !== ''
+          ? Math.max(0, Number(assignLaborRate) || 0)
+          : undefined,
+      laborSplits: isSingle && assignUseSplits && validSplits.length > 0 ? validSplits : undefined,
+      clearSplits: isSingle && !assignUseSplits,
+      supplierName: resolvedSupName,
+      applyToMaterials: assignToMaterials,
+      newSubcontractorProfile: newSubProfile,
+      newSupplierProfile: newSupProfile,
+    });
+    setAssignModalOpen(false);
+    setSelectedIds([]);
+  };
+
+  const handleSaveInfo = (e: React.FormEvent) => {
+    e.preventDefault();
+    onUpdateProjectInfo(infoForm);
+    setInfoSavedNotice(true);
+    setTimeout(() => setInfoSavedNotice(false), 2000);
+  };
+
+  const openAddBoq = () => {
+    setEditingBoq(null);
+    setBoqForm({
+      ...EMPTY_BOQ_ITEM,
+      itemCode: `ARK-0${state.boqItems.length + 1}`,
+      scopeType: state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : 'Supply & Install',
+      laborSplits: undefined,
+    });
+    setBoqModalOpen(true);
+  };
+
+  const openEditBoq = (item: BoqItem) => {
+    setEditingBoq(item);
+    setBoqForm({
+      itemCode: item.itemCode,
+      descriptionAr: item.descriptionAr,
+      descriptionEn: item.descriptionEn,
+      scopeType: item.scopeType,
+      unit: item.unit,
+      contractQty: item.contractQty,
+      sellRateExclVat: item.sellRateExclVat,
+      laborSubcontractorName: item.laborSubcontractorName,
+      laborUnitRate: item.laborUnitRate,
+      laborSplits: item.laborSplits ? item.laborSplits.map((sp) => ({ ...sp })) : undefined,
+      primarySupplierName: item.primarySupplierName,
+      pettyCashUnitAllowance: item.pettyCashUnitAllowance,
+    });
+    setBoqModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!initialAction) return;
+    if (initialAction.intent === 'assign_boq' && initialAction.boqItemId) {
+      openAssignModal([initialAction.boqItemId]);
+    } else if (initialAction.intent === 'edit_boq' && initialAction.boqItemId) {
+      const target = state.boqItems.find((b) => b.id === initialAction.boqItemId);
+      if (target) openEditBoq(target);
+    } else if (initialAction.intent === 'inspect_boq' && initialAction.boqItemId) {
+      const target = state.boqItems.find((b) => b.id === initialAction.boqItemId);
+      if (target) {
+        setExpandedIds((prev) => ({ ...prev, [target.id]: true }));
+        setSearchQuery(target.itemCode);
+      }
+    }
+    onConsumeAction?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAction?.nonce]);
+
+  const submitBoqForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = editingBoq ? editingBoq.id : `boq-${Date.now()}`;
+    const cleanSplits = (boqForm.laborSplits ?? []).filter(
+      (sp) => sp.subcontractorName.trim() !== ''
+    );
+    const nextItem: BoqItem = {
+      id,
+      ...boqForm,
+      laborSplits: cleanSplits.length > 0 ? cleanSplits : undefined,
+      laborSubcontractorName:
+        cleanSplits.length > 0 ? cleanSplits[0].subcontractorName.trim() : boqForm.laborSubcontractorName,
+      laborUnitRate:
+        cleanSplits.length > 0
+          ? getEffectiveLaborUnitRate({
+              id,
+              ...boqForm,
+              laborSplits: cleanSplits,
+            })
+          : boqForm.laborUnitRate,
+    };
+    onSaveBoqItem(nextItem);
+    setBoqModalOpen(false);
+    setExpandedIds((prev) => ({ ...prev, [id]: true }));
+  };
+
+  const openAddMaterialDrawer = (boqItemId: string) => {
+    setMatDrawerForm({
+      materialName: '',
+      unit: 'Kg',
+      qtyPerBoqUnit: 1,
+      approvedUnitPriceExclVat: 0,
+      assignedSupplierName: '',
+    });
+    setMaterialDrawerState({ open: true, boqItemId, editingMatId: null });
+  };
+
+  const openEditMaterialDrawer = (mat: MaterialRecipeItem) => {
+    setMatDrawerForm({
+      materialName: mat.materialName,
+      unit: mat.unit,
+      qtyPerBoqUnit: mat.qtyPerBoqUnit,
+      approvedUnitPriceExclVat: mat.approvedUnitPriceExclVat,
+      assignedSupplierName: mat.assignedSupplierName ?? '',
+    });
+    setMaterialDrawerState({
+      open: true,
+      boqItemId: mat.boqItemId,
+      editingMatId: mat.id,
+    });
+  };
+
+  const submitMaterialDrawer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!matDrawerForm.materialName.trim() || !materialDrawerState.boqItemId) return;
+    onSaveMaterial({
+      id: materialDrawerState.editingMatId ?? `mat-${Date.now()}`,
+      boqItemId: materialDrawerState.boqItemId,
+      materialName: matDrawerForm.materialName.trim(),
+      unit: matDrawerForm.unit.trim() || 'Unit',
+      qtyPerBoqUnit: Math.max(0, Number(matDrawerForm.qtyPerBoqUnit) || 0),
+      approvedUnitPriceExclVat: Math.max(
+        0,
+        Number(matDrawerForm.approvedUnitPriceExclVat) || 0
+      ),
+      assignedSupplierName: matDrawerForm.assignedSupplierName.trim() || undefined,
+    });
+    setMaterialDrawerState({ open: false, boqItemId: '', editingMatId: null });
+  };
+
+  const totalSellExcl = round2(allMetrics.reduce((s, m) => s + m.totalSellExclVat, 0));
+  const totalSellIncl = round2(allMetrics.reduce((s, m) => s + m.totalSellInclVat, 0));
+  const totalCostExcl = round2(allMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
+  const totalProfitExcl = round2(totalSellExcl - totalCostExcl);
+
+  const allFilteredSelected =
+    filteredMetrics.length > 0 &&
+    filteredMetrics.every((m) => selectedIds.includes(m.boqItem.id));
+
+  // Focused, distraction-free Add / Edit BOQ Item View
+  if (boqModalOpen) {
+    const effectiveLaborRate =
+      boqForm.laborSplits && boqForm.laborSplits.length > 0
+        ? getEffectiveLaborUnitRate({ id: 'preview', ...boqForm })
+        : boqForm.laborUnitRate;
+
+    const preview = computeBoqItemImpactPreview(state, lang, {
+      editingBoqId: editingBoq?.id ?? null,
+      itemCode: boqForm.itemCode,
+      scopeType: boqForm.scopeType,
+      contractQty: boqForm.contractQty,
+      sellRateExclVat: boqForm.sellRateExclVat,
+      laborUnitRate: effectiveLaborRate,
+      pettyCashUnitAllowance: boqForm.pettyCashUnitAllowance,
+    });
+
+    return (
+      <FocusedEntryView
+        lang={lang}
+        title={editingBoq ? t(lang, 'editBoqItem') : t(lang, 'addBoqItem')}
+        subtitle={
+          editingBoq
+            ? `${editingBoq.itemCode} · ${lang === 'ar' ? editingBoq.descriptionAr : editingBoq.descriptionEn}`
+            : undefined
+        }
+        onBack={() => setBoqModalOpen(false)}
+        preview={<ImpactPreviewCard preview={preview} lang={lang} />}
+      >
+        <form onSubmit={submitBoqForm} className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'itemCode')}
+              </label>
+              <input
+                type="text"
+                required
+                value={boqForm.itemCode}
+                onChange={(e) => setBoqForm({ ...boqForm, itemCode: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'scopeType')}
+              </label>
+              <select
+                value={boqForm.scopeType}
+                onChange={(e) =>
+                  setBoqForm({ ...boqForm, scopeType: e.target.value as ScopeType })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
+                <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'unit')}
+              </label>
+              <input
+                type="text"
+                required
+                value={boqForm.unit}
+                onChange={(e) => setBoqForm({ ...boqForm, unit: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'descriptionAr')}
+              </label>
+              <input
+                type="text"
+                required
+                value={boqForm.descriptionAr}
+                onChange={(e) => setBoqForm({ ...boqForm, descriptionAr: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'descriptionEn')}
+              </label>
+              <input
+                type="text"
+                required
+                value={boqForm.descriptionEn}
+                onChange={(e) => setBoqForm({ ...boqForm, descriptionEn: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'contractQty')}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={boqForm.contractQty}
+                onChange={(e) =>
+                  setBoqForm({ ...boqForm, contractQty: Number(e.target.value) || 0 })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'sellRateExclVat')}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={boqForm.sellRateExclVat}
+                onChange={(e) =>
+                  setBoqForm({ ...boqForm, sellRateExclVat: Number(e.target.value) || 0 })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'subcontractor')}
+              </label>
+              <PartnerPicker
+                state={state}
+                lang={lang}
+                role="subcontractor"
+                value={boqForm.laborSubcontractorName}
+                onChange={(val) =>
+                  setBoqForm({ ...boqForm, laborSubcontractorName: val })
+                }
+                onSavePartner={onSavePartner}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'laborUnitRate')}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={boqForm.laborUnitRate}
+                onChange={(e) =>
+                  setBoqForm({ ...boqForm, laborUnitRate: Number(e.target.value) || 0 })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+          </div>
+
+          {/* Multi-Contractor Split Section */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800">
+                {t(lang, 'splitLaborTitle')}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const current = boqForm.laborSplits ?? [];
+                  const allocSoFar = current.reduce((s, sp) => s + sp.allocatedQty, 0);
+                  const nextRow: LaborSplit = {
+                    id: `split-${Date.now()}-${current.length + 1}`,
+                    subcontractorName:
+                      current.length === 0 ? boqForm.laborSubcontractorName : '',
+                    allocatedQty:
+                      current.length === 0
+                        ? boqForm.contractQty
+                        : Math.max(0, round2(boqForm.contractQty - allocSoFar)),
+                    laborUnitRate: boqForm.laborUnitRate,
+                  };
+                  setBoqForm({ ...boqForm, laborSplits: [...current, nextRow] });
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t(lang, 'addSplitRow')}</span>
+              </button>
+            </div>
+
+            {boqForm.laborSplits && boqForm.laborSplits.length > 0 && (
+              <div className="space-y-2">
+                {boqForm.laborSplits.map((sp, idx) => (
+                  <div
+                    key={sp.id}
+                    className="grid grid-cols-12 gap-2 items-end bg-white p-2 rounded-md border border-slate-200"
+                  >
+                    <div className="col-span-6">
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'subcontractor')}
+                      </label>
+                      <PartnerPicker
+                        state={state}
+                        lang={lang}
+                        role="subcontractor"
+                        value={sp.subcontractorName}
+                        onChange={(val) =>
+                          setBoqForm((prev) => ({
+                            ...prev,
+                            laborSplits: (prev.laborSplits ?? []).map((row, i) =>
+                              i === idx ? { ...row, subcontractorName: val } : row
+                            ),
+                          }))
+                        }
+                        onSavePartner={onSavePartner}
+                        compact
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'allocatedQtyLabel')}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={sp.allocatedQty}
+                        onChange={(e) =>
+                          setBoqForm((prev) => ({
+                            ...prev,
+                            laborSplits: (prev.laborSplits ?? []).map((row, i) =>
+                              i === idx
+                                ? { ...row, allocatedQty: Number(e.target.value) || 0 }
+                                : row
+                            ),
+                          }))
+                        }
+                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'laborUnitRate')}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={sp.laborUnitRate}
+                        onChange={(e) =>
+                          setBoqForm((prev) => ({
+                            ...prev,
+                            laborSplits: (prev.laborSplits ?? []).map((row, i) =>
+                              i === idx
+                                ? { ...row, laborUnitRate: Number(e.target.value) || 0 }
+                                : row
+                            ),
+                          }))
+                        }
+                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBoqForm((prev) => {
+                            const remaining = (prev.laborSplits ?? []).filter(
+                              (_, i) => i !== idx
+                            );
+                            return {
+                              ...prev,
+                              laborSplits: remaining.length > 0 ? remaining : undefined,
+                            };
+                          })
+                        }
+                        className="p-1 text-slate-400 hover:text-red-700"
+                        aria-label={t(lang, 'delete')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <div className="text-[11px] font-mono-num text-slate-600 flex flex-wrap justify-between gap-2">
+                  <span>
+                    {t(lang, 'splitTotalAllocated')}:{' '}
+                    <strong>
+                      {formatNumber(
+                        boqForm.laborSplits.reduce((s, sp) => s + sp.allocatedQty, 0)
+                      )}{' '}
+                      / {formatNumber(boqForm.contractQty)} {boqForm.unit}
+                    </strong>
+                  </span>
+                  <span>
+                    {t(lang, 'splitWeightedRate')}:{' '}
+                    <strong>
+                      {formatCurrency(
+                        getEffectiveLaborUnitRate({ id: 'preview', ...boqForm }),
+                        currency
+                      )}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'primarySupplier')}
+              </label>
+              <PartnerPicker
+                state={state}
+                lang={lang}
+                role="supplier"
+                value={boqForm.primarySupplierName}
+                onChange={(val) =>
+                  setBoqForm({ ...boqForm, primarySupplierName: val })
+                }
+                onSavePartner={onSavePartner}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'pettyCashAllowance')}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={boqForm.pettyCashUnitAllowance}
+                onChange={(e) =>
+                  setBoqForm({
+                    ...boqForm,
+                    pettyCashUnitAllowance: Number(e.target.value) || 0,
+                  })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setBoqModalOpen(false)}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            >
+              {t(lang, 'cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+            >
+              {t(lang, 'save')}
+            </button>
+          </div>
+        </form>
+      </FocusedEntryView>
+    );
+  }
+
+  // Focused, distraction-free Add / Edit Material Component View
+  if (materialDrawerState.open) {
+    const parentBoq = state.boqItems.find(
+      (b) => b.id === materialDrawerState.boqItemId
+    );
+    const preview = computeMaterialRecipeImpactPreview(state, lang, {
+      boqItemId: materialDrawerState.boqItemId,
+      editingMatId: materialDrawerState.editingMatId,
+      materialName: matDrawerForm.materialName,
+      unit: matDrawerForm.unit,
+      qtyPerBoqUnit: matDrawerForm.qtyPerBoqUnit,
+      approvedUnitPriceExclVat: matDrawerForm.approvedUnitPriceExclVat,
+    });
+
+    return (
+      <FocusedEntryView
+        lang={lang}
+        title={
+          materialDrawerState.editingMatId
+            ? t(lang, 'editMaterialTitle')
+            : t(lang, 'addMaterialTitle')
+        }
+        subtitle={
+          parentBoq
+            ? `${parentBoq.itemCode} · ${lang === 'ar' ? parentBoq.descriptionAr : parentBoq.descriptionEn}`
+            : undefined
+        }
+        onBack={() =>
+          setMaterialDrawerState({ open: false, boqItemId: '', editingMatId: null })
+        }
+        preview={<ImpactPreviewCard preview={preview} lang={lang} />}
+      >
+        <form onSubmit={submitMaterialDrawer} className="space-y-5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+              {t(lang, 'materialName')} <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={matDrawerForm.materialName}
+              onChange={(e) =>
+                setMatDrawerForm({ ...matDrawerForm, materialName: e.target.value })
+              }
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+              {t(lang, 'assignedSupplierCol')}
+            </label>
+            <PartnerPicker
+              state={state}
+              lang={lang}
+              role="supplier"
+              value={matDrawerForm.assignedSupplierName}
+              onChange={(val) =>
+                setMatDrawerForm({ ...matDrawerForm, assignedSupplierName: val })
+              }
+              onSavePartner={onSavePartner}
+              placeholder={
+                parentBoq?.primarySupplierName || t(lang, 'defaultPrimaryFallback')
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                {t(lang, 'unit')}
+              </label>
+              <input
+                type="text"
+                required
+                value={matDrawerForm.unit}
+                onChange={(e) =>
+                  setMatDrawerForm({ ...matDrawerForm, unit: e.target.value })
+                }
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                {t(lang, 'qtyPerBoqUnit')}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={matDrawerForm.qtyPerBoqUnit}
+                onChange={(e) =>
+                  setMatDrawerForm({
+                    ...matDrawerForm,
+                    qtyPerBoqUnit: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                {t(lang, 'approvedUnitPrice')}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={matDrawerForm.approvedUnitPriceExclVat}
+                onChange={(e) =>
+                  setMatDrawerForm({
+                    ...matDrawerForm,
+                    approvedUnitPriceExclVat: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                setMaterialDrawerState({ open: false, boqItemId: '', editingMatId: null })
+              }
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            >
+              {t(lang, 'cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+            >
+              {t(lang, 'save')}
+            </button>
+          </div>
+        </form>
+      </FocusedEntryView>
+    );
+  }
+
+  // Focused, distraction-free Quick Labor & Materials Assignment View
+  if (assignModalOpen) {
+    return (
+      <FocusedEntryView
+        lang={lang}
+        title={t(lang, 'assignModalTitle')}
+        subtitle={assignTargetIds
+          .map((id) => state.boqItems.find((b) => b.id === id)?.itemCode)
+          .filter(Boolean)
+          .join(' · ')}
+        onBack={() => setAssignModalOpen(false)}
+      >
+        <form onSubmit={handleAssignSubmit} className="space-y-5">
+          {assignError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-800">
+              {assignError}
+            </div>
+          )}
+
+          {/* Subcontractor Labor Assignment */}
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800">
+                {t(lang, 'assignLaborSection')}
+              </div>
+              {assignTargetIds.length === 1 && (
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={assignUseSplits}
+                    onChange={(e) => setAssignUseSplits(e.target.checked)}
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                  <span>{t(lang, 'splitLaborTitle')}</span>
+                </label>
+              )}
+            </div>
+
+            {!assignUseSplits || assignTargetIds.length > 1 ? (
+              <>
+                <div className="inline-flex items-center p-0.5 bg-slate-200/80 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setAssignSubMode('new')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                      assignSubMode === 'new'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    + {t(lang, 'addNewPartnerContractor')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAssignSubMode('existing')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                      assignSubMode === 'existing'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t(lang, 'selectExistingPartner')} ({knownContractors.length})
+                  </button>
+                </div>
+
+                {assignSubMode === 'new' ? (
+                  <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        {t(lang, 'entityTypeLabel')}
+                      </span>
+                      <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-md">
+                        <button
+                          type="button"
+                          onClick={() => setNewSubEntityType('individual')}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
+                            newSubEntityType === 'individual'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          <User className="w-3 h-3" />
+                          <span>{t(lang, 'entityIndividual')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewSubEntityType('company')}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
+                            newSubEntityType === 'company'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          <Building2 className="w-3 h-3" />
+                          <span>{t(lang, 'entityCompany')}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
+                        {newSubEntityType === 'individual'
+                          ? t(lang, 'partnerNameRequired')
+                          : t(lang, 'companyNameRequired')}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSubName}
+                        onChange={(e) => setNewSubName(e.target.value)}
+                        placeholder={t(lang, 'keepUnchanged')}
+                        className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                      />
+                    </div>
+
+                    {newSubEntityType === 'individual' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {t(lang, 'nationalIdOptional')}
+                          </label>
+                          <input
+                            type="text"
+                            value={newSubNationalId}
+                            onChange={(e) => setNewSubNationalId(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {t(lang, 'mobileOptional')}
+                          </label>
+                          <input
+                            type="text"
+                            value={newSubMobile}
+                            onChange={(e) => setNewSubMobile(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {t(lang, 'crNumberOptional')}
+                          </label>
+                          <input
+                            type="text"
+                            value={newSubCrNumber}
+                            onChange={(e) => setNewSubCrNumber(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {t(lang, 'contactPersonNameOptional')}
+                          </label>
+                          <input
+                            type="text"
+                            value={newSubContactName}
+                            onChange={(e) => setNewSubContactName(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {t(lang, 'contactPersonPhoneOptional')}
+                          </label>
+                          <input
+                            type="text"
+                            value={newSubContactPhone}
+                            onChange={(e) => setNewSubContactPhone(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs text-slate-600 mb-1">
+                      {t(lang, 'subcontractor')}
+                    </label>
+                    <select
+                      value={assignSubcontractor}
+                      onChange={(e) => setAssignSubcontractor(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                    >
+                      <option value="">{t(lang, 'keepUnchanged')}</option>
+                      {knownContractors.map((c) => {
+                        const prof = findPartnerProfile(state, 'subcontractor', c);
+                        const suffix = prof
+                          ? ` (${
+                              prof.entityType === 'individual'
+                                ? t(lang, 'entityIndividual')
+                                : lang === 'ar'
+                                ? 'منشأة'
+                                : 'Company'
+                            })`
+                          : '';
+                        return (
+                          <option key={c} value={c}>
+                            {c}
+                            {suffix}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">
+                    {t(lang, 'updateLaborRateOptional')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={assignLaborRate}
+                    onChange={(e) => setAssignLaborRate(e.target.value)}
+                    placeholder={t(lang, 'keepUnchanged')}
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
+                  />
+                </div>
+              </>
+            ) : (
+              (() => {
+                const targetItem = state.boqItems.find((b) => b.id === assignTargetIds[0]);
+                const totalAlloc = round2(
+                  assignSplits.reduce((s, sp) => s + (Number(sp.allocatedQty) || 0), 0)
+                );
+                const totalCost = assignSplits.reduce(
+                  (s, sp) =>
+                    s + (Number(sp.allocatedQty) || 0) * (Number(sp.laborUnitRate) || 0),
+                  0
+                );
+                const weightedRate =
+                  targetItem && targetItem.contractQty > 0
+                    ? round2(totalCost / targetItem.contractQty)
+                    : totalAlloc > 0
+                    ? round2(totalCost / totalAlloc)
+                    : 0;
+
+                return (
+                  <div className="space-y-2.5">
+                    {assignSplits.map((sp, idx) => (
+                      <div
+                        key={sp.id}
+                        className="bg-white p-2.5 rounded-lg border border-slate-200 space-y-2"
+                      >
+                        <div className="grid grid-cols-12 gap-2 items-end">
+                          <div className="col-span-6">
+                            <label className="block text-[11px] text-slate-500 mb-1">
+                              {t(lang, 'subcontractor')}
+                            </label>
+                            <PartnerPicker
+                              state={state}
+                              lang={lang}
+                              role="subcontractor"
+                              value={sp.subcontractorName}
+                              onChange={(val) =>
+                                setAssignSplits((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, subcontractorName: val } : row
+                                  )
+                                )
+                              }
+                              onSavePartner={onSavePartner}
+                              required
+                              compact
+                            />
+                          </div>
+                          <div className="col-span-3">
+                            <label className="block text-[11px] text-slate-500 mb-1">
+                              {t(lang, 'allocatedQtyLabel')} ({targetItem?.unit})
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              required
+                              value={sp.allocatedQty}
+                              onChange={(e) =>
+                                setAssignSplits((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx
+                                      ? { ...row, allocatedQty: Number(e.target.value) || 0 }
+                                      : row
+                                  )
+                                )
+                              }
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md font-mono-num"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-1">
+                              {t(lang, 'laborUnitRate')}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              required
+                              value={sp.laborUnitRate}
+                              onChange={(e) =>
+                                setAssignSplits((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx
+                                      ? { ...row, laborUnitRate: Number(e.target.value) || 0 }
+                                      : row
+                                  )
+                                )
+                              }
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md font-mono-num"
+                            />
+                          </div>
+                          <div className="col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAssignSplits((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-1 text-slate-400 hover:text-red-700 rounded"
+                              aria-label={t(lang, 'delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAssignSplits((prev) => [
+                            ...prev,
+                            {
+                              id: `split-${Date.now()}`,
+                              subcontractorName: '',
+                              allocatedQty: Math.max(
+                                0,
+                                round2((targetItem?.contractQty ?? 0) - totalAlloc)
+                              ),
+                              laborUnitRate: targetItem?.laborUnitRate ?? 0,
+                            },
+                          ])
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{t(lang, 'addSplitRow')}</span>
+                      </button>
+
+                      <div className="text-[11px] font-mono-num text-slate-600">
+                        <span>
+                          {t(lang, 'splitTotalAllocated')}:{' '}
+                          <strong
+                            className={
+                              targetItem && Math.abs(totalAlloc - targetItem.contractQty) > 0.01
+                                ? 'text-amber-700'
+                                : 'text-emerald-700'
+                            }
+                          >
+                            {formatNumber(totalAlloc)} / {formatNumber(targetItem?.contractQty ?? 0)}{' '}
+                            {targetItem?.unit}
+                          </strong>
+                        </span>
+                        <span aria-hidden="true"> · </span>
+                        <span>
+                          {t(lang, 'splitWeightedRate')}:{' '}
+                          <strong className="text-slate-900">
+                            {formatCurrency(weightedRate, currency)}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+
+          {/* Supplier Material Assignment */}
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+            <div className="text-xs font-bold text-slate-800">
+              {t(lang, 'assignMaterialsSection')}
+            </div>
+
+            <div className="inline-flex items-center p-0.5 bg-slate-200/80 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setAssignSupMode('new')}
+                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                  assignSupMode === 'new'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                + {t(lang, 'addNewPartnerSupplier')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignSupMode('existing')}
+                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                  assignSupMode === 'existing'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t(lang, 'selectExistingPartner')} ({knownSuppliers.length})
+              </button>
+            </div>
+
+            {assignSupMode === 'new' ? (
+              <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-600">
+                    {t(lang, 'entityTypeLabel')}
+                  </span>
+                  <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-md">
+                    <button
+                      type="button"
+                      onClick={() => setNewSupEntityType('individual')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
+                        newSupEntityType === 'individual'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      <User className="w-3 h-3" />
+                      <span>{t(lang, 'entityIndividual')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewSupEntityType('company')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
+                        newSupEntityType === 'company'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      <Building2 className="w-3 h-3" />
+                      <span>{t(lang, 'entityCompany')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
+                    {newSupEntityType === 'individual'
+                      ? t(lang, 'partnerNameRequired')
+                      : t(lang, 'companyNameRequired')}
+                  </label>
+                  <input
+                    type="text"
+                    value={newSupName}
+                    onChange={(e) => setNewSupName(e.target.value)}
+                    placeholder={t(lang, 'keepUnchanged')}
+                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                {newSupEntityType === 'individual' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'nationalIdOptional')}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSupNationalId}
+                        onChange={(e) => setNewSupNationalId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'mobileOptional')}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSupMobile}
+                        onChange={(e) => setNewSupMobile(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'crNumberOptional')}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSupCrNumber}
+                        onChange={(e) => setNewSupCrNumber(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'contactPersonNameOptional')}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSupContactName}
+                        onChange={(e) => setNewSupContactName(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                        {t(lang, 'contactPersonPhoneOptional')}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSupContactPhone}
+                        onChange={(e) => setNewSupContactPhone(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">
+                  {t(lang, 'supplier')}
+                </label>
+                <select
+                  value={assignSupplier}
+                  onChange={(e) => setAssignSupplier(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                >
+                  <option value="">{t(lang, 'keepUnchanged')}</option>
+                  {knownSuppliers.map((s) => {
+                    const prof = findPartnerProfile(state, 'supplier', s);
+                    const suffix = prof
+                      ? ` (${
+                          prof.entityType === 'individual'
+                            ? t(lang, 'entityIndividual')
+                            : lang === 'ar'
+                            ? 'منشأة'
+                            : 'Company'
+                        })`
+                      : '';
+                    return (
+                      <option key={s} value={s}>
+                        {s}
+                        {suffix}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={assignToMaterials}
+                onChange={(e) => setAssignToMaterials(e.target.checked)}
+                className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+              />
+              <span>{t(lang, 'applySupplierToMaterials')}</span>
+            </label>
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setAssignModalOpen(false)}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            >
+              {t(lang, 'cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+            >
+              {t(lang, 'applyAssignmentBtn')}
+            </button>
+          </div>
+        </form>
+      </FocusedEntryView>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title={t(lang, 'boqTitle')}
+        subtitle={t(lang, 'boqSubtitle')}
+        meta={
+          <>
+            <span className="font-mono-num font-semibold text-teal-800">
+              {state.projectInfo.quotationRef}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{state.projectInfo.clientName}</span>
+            <span aria-hidden="true">·</span>
+            <span>{state.projectInfo.siteSupervisor}</span>
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowProjectSettings((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              <span>
+                {showProjectSettings
+                  ? t(lang, 'hideProjectDetailsBtn')
+                  : t(lang, 'editProjectDetailsBtn')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAssignModal(selectedIds)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>
+                {selectedIds.length > 0
+                  ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
+                  : t(lang, 'assignQuickBtn')}
+              </span>
+            </button>
+            <button
+              onClick={openAddBoq}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t(lang, 'addBoqItem')}</span>
+            </button>
+          </>
+        }
+      />
+
+      {/* Collapsible Project Settings Dossier */}
+      {showProjectSettings && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <form onSubmit={handleSaveInfo} className="p-5 border-t border-slate-200 bg-slate-50/60">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'quotationRef')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.quotationRef}
+                  onChange={(e) => setInfoForm({ ...infoForm, quotationRef: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 font-mono-num"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'projectNameAr')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.projectNameAr}
+                  onChange={(e) => setInfoForm({ ...infoForm, projectNameAr: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'projectNameEn')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.projectNameEn}
+                  onChange={(e) => setInfoForm({ ...infoForm, projectNameEn: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'projectMode')}
+                </label>
+                <select
+                  value={infoForm.projectMode}
+                  onChange={(e) =>
+                    setInfoForm({ ...infoForm, projectMode: e.target.value as ProjectMode })
+                  }
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
+                  <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
+                  <option value="Mixed">{t(lang, 'modeMixed')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'clientName')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.clientName}
+                  onChange={(e) => setInfoForm({ ...infoForm, clientName: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'location')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.location}
+                  onChange={(e) => setInfoForm({ ...infoForm, location: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'siteSupervisor')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.siteSupervisor}
+                  onChange={(e) => setInfoForm({ ...infoForm, siteSupervisor: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'currency')}
+                </label>
+                <input
+                  type="text"
+                  value={infoForm.currency}
+                  onChange={(e) => setInfoForm({ ...infoForm, currency: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 font-mono-num"
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-end gap-3">
+              {infoSavedNotice && (
+                <span className="text-xs font-medium text-emerald-700">
+                  {lang === 'ar' ? 'تم الحفظ' : 'Saved'}
+                </span>
+              )}
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{t(lang, 'saveProjectInfo')}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Unified BOQ Financial Strip */}
+      <LedgerStatStrip
+        items={[
+          {
+            label: `${t(lang, 'contractRevenue')} (${t(lang, 'exclVat')})`,
+            value: formatCurrency(totalSellExcl, currency),
+            subValue: `${allMetrics.length} ${lang === 'ar' ? 'بند في جدول الكميات' : 'BOQ items'}`,
+          },
+          {
+            label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
+            value: formatCurrency(totalSellIncl, currency),
+            subValue: `${lang === 'ar' ? 'شامل ضريبة 15%' : 'Incl. 15% VAT'}`,
+          },
+          {
+            label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
+            value: formatCurrency(totalProfitExcl, currency),
+            tone: totalProfitExcl >= 0 ? 'emerald' : 'red',
+            subValue: `${t(lang, 'totalDirectUnitCost')}: ${formatCurrency(totalCostExcl, currency)}`,
+          },
+        ]}
+      />
+
+      {/* BOQ Section Table-First */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200 space-y-3">
+          {/* Search & Familiar Filter Tabs */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute top-2.5 start-3" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t(lang, 'searchBoq')}
+                className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+              />
+            </div>
+            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg self-start">
+              <button
+                type="button"
+                onClick={() => setBoqFilter('all')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  boqFilter === 'all'
+                    ? 'bg-white text-slate-900 border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t(lang, 'filterAll')} ({allMetrics.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoqFilter('attention')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  boqFilter === 'attention'
+                    ? 'bg-white text-red-700 border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t(lang, 'filterRiskAttention')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoqFilter('labor')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  boqFilter === 'labor'
+                    ? 'bg-white text-slate-900 border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t(lang, 'modeLaborOnly')}
+              </button>
+            </div>
+          </div>
+
+          {selectedIds.length > 0 && (
+            <div className="px-4 py-2.5 bg-teal-50 border border-teal-200 rounded-lg flex items-center justify-between gap-3 text-xs">
+              <span className="font-semibold text-teal-900">
+                {selectedIds.length} {t(lang, 'selectedCountLabel')}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAssignModal(selectedIds)}
+                  className="px-3 py-1 bg-teal-700 text-white font-semibold rounded-md hover:bg-teal-800"
+                >
+                  {t(lang, 'assignSelectedBtn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="px-2.5 py-1 text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+                >
+                  {t(lang, 'cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* BOQ Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-start border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <th className="py-3 px-3 text-center w-10">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAllFiltered}
+                    aria-label="Select all"
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                </th>
+                <th className="py-3 px-3 text-start whitespace-nowrap">{t(lang, 'materialsCountLabel')}</th>
+                <th className="py-3 px-3 text-start whitespace-nowrap">{t(lang, 'itemCode')}</th>
+                <th className="py-3 px-3 text-start">{t(lang, 'description')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'contractQty')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'sellRateExclVat')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'totalDirectUnitCost')}</th>
+                <th className="py-3 px-3 text-start whitespace-nowrap">{t(lang, 'riskRating')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'expectedProfit')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap sticky end-0 bg-slate-50">{t(lang, 'actions')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {filteredMetrics.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="py-8 text-center text-xs text-slate-500">
+                    {t(lang, 'noData')}
+                  </td>
+                </tr>
+              ) : (
+                filteredMetrics.map((m) => {
+                  const item = m.boqItem;
+                  const isExpanded = !!expandedIds[item.id];
+                  const isChecked = selectedIds.includes(item.id);
+                  const isLaborOnly =
+                    state.projectInfo.projectMode === 'Labor Only' || item.scopeType === 'Labor Only';
+
+                  return (
+                    <React.Fragment key={item.id}>
+                      <tr
+                        className={`transition-colors ${
+                          isChecked ? 'bg-teal-50/40' : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <td className="py-3 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectRow(item.id)}
+                            aria-label={`Select ${item.itemCode}`}
+                            className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                          />
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <button
+                            onClick={() => toggleExpand(item.id)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
+                              isExpanded
+                                ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                            <span className="font-mono-num">
+                              {isLaborOnly ? '0' : m.materials.length}
+                            </span>
+                          </button>
+                        </td>
+                        <td className="py-3 px-3 font-mono-num font-semibold text-slate-900 whitespace-nowrap">
+                          {item.itemCode}
+                        </td>
+                        <td className="py-3 px-3 min-w-[220px] max-w-[360px]">
+                          <div className="font-medium text-slate-900">
+                            {lang === 'ar' ? item.descriptionAr : item.descriptionEn}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">
+                            {item.scopeType === 'Labor Only'
+                              ? t(lang, 'modeLaborOnly')
+                              : t(lang, 'modeSupplyInstall')}{' '}
+                            ·{' '}
+                            <span className="text-slate-700">
+                              {item.laborSplits && item.laborSplits.length > 1
+                                ? `${item.laborSplits.length} ${t(lang, 'multipleContractorsLabel')}`
+                                : (item.laborSplits?.[0]?.subcontractorName ?? item.laborSubcontractorName) || (lang === 'ar' ? 'بدون مقاول' : 'No contractor')}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
+                          {formatNumber(item.contractQty, 0)} {item.unit}
+                        </td>
+                        <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
+                          {formatNumber(item.sellRateExclVat)}
+                        </td>
+                        <td
+                          className="py-3 px-3 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap"
+                          title={`${t(lang, 'materialUnitCost')}: ${formatNumber(m.materialUnitCost)} · ${t(lang, 'laborUnitRate')}: ${formatNumber(getEffectiveLaborUnitRate(item))}`}
+                        >
+                          <div>{formatNumber(m.totalDirectUnitCost)}</div>
+                          <div className="text-[11px] font-normal text-slate-500">
+                            {lang === 'ar' ? 'مواد' : 'mat'} {formatNumber(m.materialUnitCost)} · {lang === 'ar' ? 'مصنعية' : 'labor'} {formatNumber(getEffectiveLaborUnitRate(item))}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <RiskBadge level={m.riskLevel} ratioPct={m.costRatioPct} lang={lang} />
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${
+                            m.expectedProfitExclVat >= 0 ? 'text-emerald-700' : 'text-red-700'
+                          }`}
+                        >
+                          {formatCurrency(m.expectedProfitExclVat, currency)}
+                        </td>
+                        <td className={`py-3 px-3 text-end whitespace-nowrap sticky end-0 ${isChecked ? 'bg-teal-50' : 'bg-white'}`}>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => openAssignModal([item.id])}
+                              title={t(lang, 'assignModalTitle')}
+                              className="p-1.5 text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                              aria-label={t(lang, 'assignModalTitle')}
+                            >
+                              <UserCheck className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => openEditBoq(item)}
+                              className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-slate-100 rounded-md transition-colors"
+                              aria-label={t(lang, 'editBoqItem')}
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const nDel = state.supplyDeliveries.filter((d) => d.boqItemId === item.id).length;
+                                const nPm = state.progressMeasurements.filter((p) => p.boqItemId === item.id).length;
+                                const nMat = m.materials.length;
+                                const ok = await confirm({
+                                  title: lang === 'ar' ? `حذف البند ${item.itemCode}؟` : `Delete ${item.itemCode}?`,
+                                  message:
+                                    nDel + nPm + nMat > 0
+                                      ? lang === 'ar'
+                                        ? `سيُحذف معه: ${nMat} مادة، ${nDel} توريد، ${nPm} قياس إنجاز. يمكنك التراجع خلال ثوانٍ بعد الحذف.`
+                                        : `This also removes ${nMat} materials, ${nDel} deliveries and ${nPm} measurements. You can undo for a few seconds.`
+                                      : lang === 'ar'
+                                      ? 'لا توجد حركات مسجلة على هذا البند.'
+                                      : 'No entries recorded on this item.',
+                                  confirmLabel: lang === 'ar' ? 'حذف البند' : 'Delete item',
+                                  danger: true,
+                                });
+                                if (ok) onDeleteBoqItem(item.id);
+                              }}
+                              className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                              aria-label={t(lang, 'deleteBoqItem')}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* Expandable Material Breakdown with Per-Material Supplier Assignment */}
+                      {isExpanded && (
+                        <tr className="bg-slate-50/70">
+                          <td colSpan={10} className="px-6 py-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                              <div className="text-xs font-semibold text-slate-700">
+                                {t(lang, 'materialBreakdown')} —{' '}
+                                <span className="font-mono-num text-teal-700">{item.itemCode}</span>
+                                {item.primarySupplierName && !isLaborOnly && (
+                                  <span className="text-slate-500 font-normal">
+                                    {' '}
+                                    · {t(lang, 'primarySupplier')}: {item.primarySupplierName}
+                                  </span>
+                                )}
+                              </div>
+                              {!isLaborOnly && (
+                                <div className="flex items-center gap-3">
+                                  <span className="text-[11px] text-slate-500 hidden md:inline">
+                                    {t(lang, 'readOnlyModeLabel')}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => openAddMaterialDrawer(item.id)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>{t(lang, 'addMaterial')}</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            {isLaborOnly ? (
+                              <div className="text-xs text-slate-600 py-2">
+                                {t(lang, 'laborOnlyNoMaterials')}
+                              </div>
+                            ) : (
+                              <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                                <table className="w-full text-xs text-start border-collapse">
+                                  <thead>
+                                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                      <th className="py-2.5 px-3 text-start">{t(lang, 'materialName')}</th>
+                                      <th className="py-2.5 px-3 text-start">{t(lang, 'assignedSupplierCol')}</th>
+                                      <th className="py-2.5 px-3 text-start">{t(lang, 'unit')}</th>
+                                      <th className="py-2.5 px-3 text-end">{t(lang, 'qtyPerBoqUnit')}</th>
+                                      <th className="py-2.5 px-3 text-end">{t(lang, 'approvedUnitPrice')}</th>
+                                      <th className="py-2.5 px-3 text-end">{t(lang, 'lineCostPerUnit')}</th>
+                                      <th className="py-2.5 px-3 text-end">{t(lang, 'totalRequiredContract')}</th>
+                                      <th className="py-2.5 px-3 text-end">{t(lang, 'actions')}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {m.materials.length === 0 ? (
+                                      <tr>
+                                        <td colSpan={8} className="py-6 text-center text-slate-500">
+                                          {lang === 'ar'
+                                            ? 'لا توجد مواد مسجلة لهذا البند بعد.'
+                                            : 'No recipe materials added for this item yet.'}
+                                        </td>
+                                      </tr>
+                                    ) : (
+                                      m.materials.map((mat) => {
+                                        const lineCost = round2(
+                                          mat.qtyPerBoqUnit * mat.approvedUnitPriceExclVat
+                                        );
+                                        const totalReq = round2(item.contractQty * mat.qtyPerBoqUnit);
+                                        const supplierLabel =
+                                          mat.assignedSupplierName || item.primarySupplierName;
+                                        return (
+                                          <tr key={mat.id} className="hover:bg-slate-50/70">
+                                            <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                              {mat.materialName}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-slate-700">
+                                              {supplierLabel ? (
+                                                <span>
+                                                  {supplierLabel}
+                                                  {!mat.assignedSupplierName && (
+                                                    <span className="text-[11px] text-slate-400 ms-1">
+                                                      ({lang === 'ar' ? 'رئيسي' : 'primary'})
+                                                    </span>
+                                                  )}
+                                                </span>
+                                              ) : (
+                                                <span className="text-slate-400">—</span>
+                                              )}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-slate-600">{mat.unit}</td>
+                                            <td className="py-2.5 px-3 text-end font-mono-num text-slate-800">
+                                              {formatNumber(mat.qtyPerBoqUnit)}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-end font-mono-num text-slate-800">
+                                              {formatNumber(mat.approvedUnitPriceExclVat)}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-end font-mono-num font-semibold text-slate-900">
+                                              {formatNumber(lineCost)}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-end font-mono-num text-slate-700">
+                                              {formatNumber(totalReq)} {mat.unit}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-end">
+                                              <div className="inline-flex items-center gap-1">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => openEditMaterialDrawer(mat)}
+                                                  className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded transition-colors"
+                                                  title={t(lang, 'editMaterialTitle')}
+                                                  aria-label={t(lang, 'editMaterialTitle')}
+                                                >
+                                                  <Edit3 className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={async () => {
+                                                    const nDel = state.supplyDeliveries.filter((d) => d.materialId === mat.id).length;
+                                                    const ok = await confirm({
+                                                      title: lang === 'ar' ? `حذف المادة "${mat.materialName}"؟` : `Delete "${mat.materialName}"?`,
+                                                      message:
+                                                        nDel > 0
+                                                          ? lang === 'ar'
+                                                            ? `عليها ${nDel} توريد مسجل وسيُحذف معها. يمكنك التراجع خلال ثوانٍ.`
+                                                            : `${nDel} deliveries will be removed too. Undo is available briefly.`
+                                                          : undefined,
+                                                      confirmLabel: lang === 'ar' ? 'حذف' : 'Delete',
+                                                      danger: true,
+                                                    });
+                                                    if (ok) onDeleteMaterial(mat.id);
+                                                  }}
+                                                  className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                                                  aria-label={t(lang, 'delete')}
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
+                                            </td>
+                                          </tr>
+                                        );
+                                      })
+                                    )}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
