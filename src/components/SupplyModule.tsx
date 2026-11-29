@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, CreditCard, Eye, Package, Plus, Wrench } from 'lucide-react';
+import { CreditCard, Eye, Package, Plus, Wrench } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
@@ -16,8 +16,10 @@ import {
 } from '../types';
 import {
   computeEquipmentRentalMetrics,
+  computeMaterialPositions,
   computeMaterialVariances,
   computeSupplyMetrics,
+  MaterialPosition,
   formatCurrency,
   formatNumber,
   getPartnerVatRate,
@@ -25,7 +27,7 @@ import {
 } from '../utils/calculations';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
-import { computeSupplierPaymentImpactPreview, computeSupplyImpactPreview } from '../utils/impactPreview';
+import { computeSupplierPaymentImpactPreview } from '../utils/impactPreview';
 import { EquipmentRentalsPanel } from './EquipmentRentalsPanel';
 import { PartnerPicker } from './PartnerPicker';
 import { QuickPartnerModal } from './QuickPartnerModal';
@@ -35,7 +37,6 @@ import {
   INPUT_CLS,
   LABEL_CLS,
   LedgerStatStrip,
-  PriorSummaryCard,
   SectionHeader,
   ViewDetailsButton,
 } from './ui/ArchitecturalKit';
@@ -55,6 +56,7 @@ import { useFeedback } from './ui/Feedback';
 import { dateProblem } from '../utils/workflowRules';
 import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { PositionCard, PositionRow } from './ui/PositionCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
@@ -139,6 +141,15 @@ export function SupplyModule({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [quickAddSupplierOpen, setQuickAddSupplierOpen] = useState(false);
+  /** When set, the details view shows one material only (its own page). */
+  const [materialFilter, setMaterialFilter] = useState('');
+  const openMaterialDetails = (materialId: string) => {
+    setMaterialFilter(materialId);
+    setSearchQuery('');
+    setSupplierFilter('');
+    setStatusFilter('all');
+    onSubViewChange('details');
+  };
 
   // ---------------- Entry form state ----------------
   const [entry, setEntry] = useState<EntryState>(null);
@@ -248,7 +259,7 @@ export function SupplyModule({
   const totalBilledIncl = round2(supplyMetrics.reduce((s, m) => s + m.totalInclVat, 0));
   const totalPaidIncl = round2(supplyMetrics.reduce((s, m) => s + m.paidAmountInclVat, 0));
   const totalRemainingIncl = round2(supplyMetrics.reduce((s, m) => s + m.remainingBalanceInclVat, 0));
-  const overConsumed = variances.filter((v) => v.isOverConsumed);
+  const materialPositions = useMemo(() => computeMaterialPositions(state), [state]);
 
   const supplierSummary = useMemo(() => {
     const map = new Map<string, { name: string; count: number; total: number; remaining: number }>();
@@ -280,15 +291,104 @@ export function SupplyModule({
       ? { ...state, supplyDeliveries: state.supplyDeliveries.filter((d) => d.id !== entry.id) }
       : state;
 
-    const prior = computeSupplyMetrics(baseState).filter((sm) => sm.delivery.materialId === selectedMaterialId);
-    const priorQty = round2(prior.reduce((s, m) => s + m.delivery.deliveredQty, 0));
-    const priorValue = round2(prior.reduce((s, m) => s + m.totalInclVat, 0));
-    const supplierOpen = round2(
-      computeSupplyMetrics(baseState)
-        .filter((sm) => sm.delivery.supplierName === (resolvedSupplier || defaultSupplier))
-        .reduce((s, m) => s + m.remainingBalanceInclVat, 0)
-    );
-    const needQty = activeBoq && activeMat ? round2(activeBoq.contractQty * activeMat.qtyPerBoqUnit) : 0;
+
+    // Position of the selected material now, and after the delivery being typed
+    const beforePos = computeMaterialPositions(baseState).find((m) => m.material.id === selectedMaterialId);
+    const typedDelivery: SupplyDelivery | null =
+      activeMat && activeBoq && qtyNum > 0
+        ? {
+            id: '__typed__',
+            date: deliveryDate,
+            boqItemId: activeBoq.id,
+            materialId: activeMat.id,
+            deliveredQty: qtyNum,
+            actualUnitPriceExclVat: priceNum,
+            supplierName: resolvedSupplier || defaultSupplier,
+            isAlternativeSupplier: useAltSupplier,
+            paymentMethod,
+            payments: isEdit
+              ? editing?.payments ?? []
+              : paidNum > 0
+              ? [{ id: '__typed_pay__', date: deliveryDate, amountInclVat: paidNum, note: '' }]
+              : [],
+            notes: '',
+          }
+        : null;
+    const afterPos = typedDelivery
+      ? computeMaterialPositions({ ...baseState, supplyDeliveries: [...baseState.supplyDeliveries, typedDelivery] }).find(
+          (m) => m.material.id === selectedMaterialId
+        )
+      : undefined;
+    const unit = activeMat?.unit ?? '';
+    const qtyText = (p?: MaterialPosition) =>
+      p ? L(`${fmtQty(p.deliveredQty)} من ${fmtQty(p.requiredQty)} ${unit}`, `${fmtQty(p.deliveredQty)} of ${fmtQty(p.requiredQty)} ${unit}`) : '';
+    const budgetText = (p?: MaterialPosition) =>
+      p ? (p.budgetExclVat > 0 ? `${p.budgetUsedPct.toFixed(0)}%` : '—') : '';
+    const supplyRows: PositionRow[] = beforePos
+      ? [
+          { label: L('مرات التوريد', 'Deliveries'), now: String(beforePos.deliveries), after: afterPos ? String(afterPos.deliveries) : undefined },
+          {
+            label: L('الكمية الموردة', 'Delivered'),
+            now: qtyText(beforePos),
+            after: afterPos ? qtyText(afterPos) : undefined,
+            tone: (afterPos ?? beforePos).isOverQty ? 'red' : 'default',
+          },
+          {
+            label: L('الفواتير (شامل الضريبة)', 'Invoiced (incl. VAT)'),
+            now: formatNumber(beforePos.invoicedInclVat),
+            after: afterPos ? formatNumber(afterPos.invoicedInclVat) : undefined,
+          },
+          {
+            label: L('المدفوع', 'Paid'),
+            now: formatNumber(beforePos.paidInclVat),
+            after: afterPos ? formatNumber(afterPos.paidInclVat) : undefined,
+            tone: 'emerald',
+          },
+          {
+            label: L('المستحق للمورد', 'Owed to supplier'),
+            now: formatNumber(beforePos.remainingInclVat),
+            after: afterPos ? formatNumber(afterPos.remainingInclVat) : undefined,
+            tone: (afterPos ?? beforePos).remainingInclVat > 0.01 ? 'red' : 'emerald',
+          },
+          {
+            label: beforePos.budgetExclVat > 0
+              ? L(`من ميزانية المادة (${formatNumber(beforePos.budgetExclVat, 0)})`, `Of material budget (${formatNumber(beforePos.budgetExclVat, 0)})`)
+              : L('من ميزانية المادة', 'Of material budget'),
+            now: budgetText(beforePos),
+            after: afterPos ? budgetText(afterPos) : undefined,
+            tone: (afterPos ?? beforePos).isOverBudget ? 'red' : (afterPos ?? beforePos).budgetUsedPct >= 85 ? 'amber' : 'default',
+          },
+        ]
+      : [];
+    const supplyWarnings: string[] = [];
+    if (afterPos && activeMat) {
+      if (afterPos.isOverQty) {
+        supplyWarnings.push(
+          L(
+            `الكمية تتجاوز احتياج البند بـ ${formatNumber(afterPos.deliveredQty - afterPos.requiredQty)} ${unit}.`,
+            `Exceeds the item's need by ${formatNumber(afterPos.deliveredQty - afterPos.requiredQty)} ${unit}.`
+          )
+        );
+      } else if (afterPos.isAheadOfProgress) {
+        supplyWarnings.push(
+          L(
+            `التوريد ${afterPos.deliveredPct.toFixed(0)}% يسبق إنجاز البند ${afterPos.itemProgressPct.toFixed(0)}%.`,
+            `Supply ${afterPos.deliveredPct.toFixed(0)}% is ahead of progress ${afterPos.itemProgressPct.toFixed(0)}%.`
+          )
+        );
+      }
+      if (activeMat.approvedUnitPriceExclVat > 0 && priceNum > activeMat.approvedUnitPriceExclVat + 0.005) {
+        supplyWarnings.push(
+          L(
+            `سعر الوحدة ${formatNumber(priceNum)} أعلى من المعتمد ${formatNumber(activeMat.approvedUnitPriceExclVat)}.`,
+            `Unit price ${formatNumber(priceNum)} is above the approved ${formatNumber(activeMat.approvedUnitPriceExclVat)}.`
+          )
+        );
+      }
+      if (afterPos.isOverBudget && !beforePos?.isOverBudget) {
+        supplyWarnings.push(L('هذا التوريد يتجاوز ميزانية المادة.', 'This delivery exceeds the material budget.'));
+      }
+    }
 
     const close = () => {
       setEntry(null);
@@ -406,46 +506,19 @@ export function SupplyModule({
         savedNotice={savedNotice}
         onDismissSavedNotice={() => setSavedNotice(null)}
         preview={
-          <div className="space-y-4">
-            <ImpactPreviewCard
-              preview={computeSupplyImpactPreview(baseState, lang, {
-                boqItemId: selectedBoqId,
-                materialId: selectedMaterialId,
-                deliveredQty: qtyNum,
-                actualUnitPriceExclVat: priceNum,
-                supplierName: resolvedSupplier,
-                initialPaidInclVat: isEdit ? 0 : paidNum,
-              })}
+          activeMat && activeBoq ? (
+            <PositionCard
               lang={lang}
+              title={activeMat.materialName}
+              subtitle={`${activeBoq.itemCode} · ${resolvedSupplier || defaultSupplier || '—'}`}
+              rows={supplyRows}
+              warnings={supplyWarnings}
+              onDetails={() => {
+                close();
+                openMaterialDetails(activeMat.id);
+              }}
             />
-            {activeMat && (
-              <PriorSummaryCard
-                lang={lang}
-                title={L('المسجّل سابقاً لهذه المادة', 'Already recorded for this material')}
-                isEmpty={prior.length === 0}
-                emptyText={L('لا توجد توريدات سابقة لهذه المادة.', 'No previous deliveries of this material.')}
-                items={[
-                  { label: L('عدد التوريدات', 'Deliveries'), value: String(prior.length) },
-                  {
-                    label: L('الكمية الموردة / الاحتياج', 'Delivered / needed'),
-                    value: `${formatNumber(priorQty, 0)} / ${formatNumber(needQty, 0)} ${activeMat.unit}`,
-                  },
-                  { label: L('قيمتها (شامل الضريبة)', 'Value (incl. VAT)'), value: formatCurrency(priorValue, currency) },
-                  {
-                    label: L('متبقي للمورد', 'Owed to supplier'),
-                    value: formatCurrency(supplierOpen, currency),
-                    tone: supplierOpen > 0 ? 'red' : 'emerald',
-                  },
-                ]}
-                onViewDetails={() => {
-                  setSearchQuery(activeMat.materialName);
-                  setStatusFilter('all');
-                  close();
-                  onSubViewChange('details');
-                }}
-              />
-            )}
-          </div>
+          ) : undefined
         }
       >
         <form onSubmit={submit} className="p-6 space-y-5" noValidate>
@@ -859,7 +932,9 @@ export function SupplyModule({
   // =====================================================================
   if (subView === 'details') {
     const q = searchQuery.trim().toLowerCase();
+    const focusPos = materialFilter ? materialPositions.find((m) => m.material.id === materialFilter) : undefined;
     const filtered = supplyMetrics.filter((sm) => {
+      if (materialFilter && sm.delivery.materialId !== materialFilter) return false;
       if (statusFilter === 'unpaid' && sm.paymentStatus === 'Paid in Full') return false;
       if (statusFilter === 'alt' && !sm.delivery.isAlternativeSupplier) return false;
       if (supplierFilter && sm.delivery.supplierName !== supplierFilter) return false;
@@ -888,37 +963,55 @@ export function SupplyModule({
     return (
       <div className="space-y-5">
         <PrintHeader
-          title={`${t(lang, 'supplyTitle')} — ${lang === 'ar' ? state.projectInfo.projectNameAr : state.projectInfo.projectNameEn}`}
-          subtitle={`${state.projectInfo.quotationRef}${dateFrom || dateTo ? ` · ${dateFrom || '…'} → ${dateTo || '…'}` : ''}${supplierFilter ? ` · ${supplierFilter}` : ''}`}
+          title={`${focusPos ? focusPos.material.materialName : t(lang, 'supplyTitle')} — ${lang === 'ar' ? state.projectInfo.projectNameAr : state.projectInfo.projectNameEn}`}
+          subtitle={`${state.projectInfo.quotationRef}${focusPos ? ` · ${focusPos.boqItem.itemCode}` : ''}${dateFrom || dateTo ? ` · ${dateFrom || '…'} → ${dateTo || '…'}` : ''}${supplierFilter ? ` · ${supplierFilter}` : ''}`}
         />
         <DetailsViewHeader
           lang={lang}
-          title={L('سجل التوريدات', 'Supply Ledger')}
-          subtitle={L('بحث، تعديل، وتصدير.', 'Search, edit, and export.')}
-          onBack={() => onSubViewChange('home')}
+          title={focusPos ? focusPos.material.materialName : L('سجل التوريدات', 'Supply Ledger')}
+          subtitle={focusPos ? `${focusPos.boqItem.itemCode} · ${focusPos.supplierName || '—'}` : undefined}
+          onBack={() => {
+            setMaterialFilter('');
+            onSubViewChange('home');
+          }}
           actions={
             <>
               <ExportPrintButtons lang={lang} onExport={handleExport} />
-              {recordButton}
+              {focusPos ? (
+                <button
+                  type="button"
+                  onClick={() => gate('record_supply', () => openNewEntry(focusPos.boqItem.id, focusPos.material.id))}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t(lang, 'recordDelivery')}</span>
+                </button>
+              ) : (
+                recordButton
+              )}
             </>
           }
         />
 
         <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={t(lang, 'searchSupply')} />
-            <select
-              value={supplierFilter}
-              onChange={(e) => setSupplierFilter(e.target.value)}
-              className="px-3 py-2 text-xs border border-slate-300 rounded-lg max-w-[260px]"
-            >
-              <option value="">{L('كل الموردين', 'All suppliers')}</option>
-              {supplierSummary.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            {!focusPos && (
+              <>
+                <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={t(lang, 'searchSupply')} />
+                <select
+                  value={supplierFilter}
+                  onChange={(e) => setSupplierFilter(e.target.value)}
+                  className="px-3 py-2 text-xs border border-slate-300 rounded-lg max-w-[260px]"
+                >
+                  <option value="">{L('كل الموردين', 'All suppliers')}</option>
+                  {supplierSummary.map((s) => (
+                    <option key={s.name} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
               <Chip active={statusFilter === 'all'} onClick={() => setStatusFilter('all')}>
                 {t(lang, 'filterAll')}
@@ -942,6 +1035,43 @@ export function SupplyModule({
           />
         </div>
 
+        {focusPos ? (
+          <div className="max-w-xl">
+            <PositionCard
+              lang={lang}
+              title={L('ملخص المادة', 'Material summary')}
+              rows={[
+                { label: L('مرات التوريد', 'Deliveries'), now: String(focusPos.deliveries) },
+                {
+                  label: L('الكمية الموردة', 'Delivered'),
+                  now: L(
+                    `${fmtQty(focusPos.deliveredQty)} من ${fmtQty(focusPos.requiredQty)} ${focusPos.material.unit}`,
+                    `${fmtQty(focusPos.deliveredQty)} of ${fmtQty(focusPos.requiredQty)} ${focusPos.material.unit}`
+                  ),
+                  tone: focusPos.isOverQty ? 'red' : 'default',
+                },
+                { label: L('الفواتير (شامل الضريبة)', 'Invoiced (incl. VAT)'), now: formatNumber(focusPos.invoicedInclVat) },
+                { label: L('المدفوع', 'Paid'), now: formatNumber(focusPos.paidInclVat), tone: 'emerald' },
+                {
+                  label: L('المستحق للمورد', 'Owed to supplier'),
+                  now: formatNumber(focusPos.remainingInclVat),
+                  tone: focusPos.remainingInclVat > 0.01 ? 'red' : 'emerald',
+                },
+                {
+                  label: L('من ميزانية المادة (قبل الضريبة)', 'Of material budget (excl. VAT)'),
+                  now:
+                    focusPos.budgetExclVat > 0
+                      ? L(
+                          `${focusPos.budgetUsedPct.toFixed(0)}% · ${formatNumber(focusPos.invoicedExclVat, 0)} من ${formatNumber(focusPos.budgetExclVat, 0)}`,
+                          `${focusPos.budgetUsedPct.toFixed(0)}% · ${formatNumber(focusPos.invoicedExclVat, 0)} of ${formatNumber(focusPos.budgetExclVat, 0)}`
+                        )
+                      : '—',
+                  tone: focusPos.isOverBudget ? 'red' : 'default',
+                },
+              ]}
+            />
+          </div>
+        ) : (
         <LedgerStatStrip
           items={[
             { label: L(`القيمة (${filtered.length} توريد)`, `Value (${filtered.length})`), value: formatCurrency(fTotal, currency) },
@@ -949,6 +1079,7 @@ export function SupplyModule({
             { label: t(lang, 'totalRemainingSuppliers'), value: formatCurrency(fRemain, currency), tone: fRemain > 0 ? 'red' : 'emerald' },
           ]}
         />
+        )}
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
@@ -1063,7 +1194,7 @@ export function SupplyModule({
           </div>
         </div>
 
-        <VarianceTable lang={lang} variances={variances} boqItems={state.boqItems} />
+        {!focusPos && <VarianceTable lang={lang} variances={variances} boqItems={state.boqItems} />}
         <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
       </div>
     );
@@ -1196,82 +1327,16 @@ export function SupplyModule({
             value: formatCurrency(totalRemainingIncl, currency),
             tone: totalRemainingIncl > 0 ? 'red' : 'emerald',
           },
-          {
-            label: t(lang, 'overConsumptionAlerts'),
-            value: String(overConsumed.length),
-            tone: overConsumed.length > 0 ? 'red' : 'emerald',
-            subValue: L('حد التسامح +5%', 'Tolerance +5%'),
-          },
         ]}
       />
 
-      {overConsumed.length > 0 && (
-        <div className="bg-red-50/60 border border-red-200 rounded-xl p-4 space-y-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-red-900">
-            <AlertTriangle className="w-4 h-4" />
-            {L('تجاوز الاستهلاك', 'Over-Consumption')}
-          </div>
-          <ul className="space-y-1">
-            {overConsumed.slice(0, 3).map((v) => {
-              const boq = state.boqItems.find((b) => b.id === v.boqItemId);
-              const boqName = boq
-                ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || v.itemCode
-                : v.itemCode;
-              return (
-                <li key={v.materialId} className="text-xs text-red-900 flex flex-wrap gap-x-2">
-                  <span className="font-semibold">{boqName}</span>
-                  <span>— {v.materialName}</span>
-                  <span className="font-mono-num">
-                    {L('توريد', 'supply')} {v.materialSupplyPct.toFixed(0)}% / {L('إنجاز', 'progress')} {v.itemWorkProgressPct.toFixed(0)}% ·{' '}
-                    {L('زائد', 'excess')} {formatNumber(v.excessQty)} {v.unit}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
-      {supplierSummary.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
-            {L('ملخص الموردين', 'By Supplier')}
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {supplierSummary.slice(0, 6).map((s) => (
-              <li key={s.name}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSupplierFilter(s.name);
-                    setSearchQuery('');
-                    onSubViewChange('details');
-                  }}
-                  className="w-full px-5 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-start hover:bg-slate-50"
-                >
-                  <span className="text-sm font-medium text-slate-900 min-w-0 flex-1">{s.name}</span>
-                  <span className="text-xs text-slate-500 font-mono-num">
-                    {s.count} {L('توريد', 'del.')} · {formatCurrency(s.total, currency)}
-                  </span>
-                  <span className={`text-xs font-bold font-mono-num w-36 text-end ${s.remaining > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-                    {s.remaining > 0 ? `${L('متبقي', 'Due')} ${formatCurrency(s.remaining, currency)}` : L('مسدد', 'Settled')}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {supplierSummary.length > 6 && (
-            <div className="px-5 py-2.5 text-xs text-slate-500 border-t border-slate-100">
-              {L(`و ${supplierSummary.length - 6} موردين آخرين في السجل التفصيلي`, `+${supplierSummary.length - 6} more in detailed records`)}
-            </div>
-          )}
-        </div>
-      )}
+      <MaterialsTable lang={lang} positions={materialPositions} onOpen={openMaterialDetails} />
 
       <ViewDetailsButton
         lang={lang}
         count={supplyMetrics.length}
         onClick={() => {
+          setMaterialFilter('');
           setSupplierFilter('');
           setSearchQuery('');
           onSubViewChange('details');
@@ -1282,6 +1347,83 @@ export function SupplyModule({
     </div>
   );
 }
+
+/** One line per material: how often it was supplied, money in/out, and its budget share. */
+function MaterialsTable({
+  lang,
+  positions,
+  onOpen,
+}: {
+  lang: Language;
+  positions: MaterialPosition[];
+  onOpen: (materialId: string) => void;
+}) {
+  const ar = lang === 'ar';
+  if (positions.length === 0) return null;
+  const sorted = [...positions].sort(
+    (a, b) => b.remainingInclVat - a.remainingInclVat || b.invoicedInclVat - a.invoicedInclVat
+  );
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-start border-collapse">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              <th className={`${TH} text-start`}>{ar ? 'المادة' : 'Material'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'التوريدات' : 'Deliveries'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'الكمية' : 'Quantity'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'الفواتير' : 'Invoiced'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'المدفوع' : 'Paid'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'المستحق' : 'Owed'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'من الميزانية' : 'Of budget'}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {sorted.map((p) => (
+              <tr key={p.material.id} onClick={() => onOpen(p.material.id)} className="cursor-pointer hover:bg-slate-50/70">
+                <td className={`${TD} min-w-[200px]`}>
+                  <div className="font-medium text-slate-900 leading-snug">{p.material.materialName}</div>
+                  <div className="text-xs text-slate-500">
+                    <span className="font-mono-num">{p.boqItem.itemCode}</span>
+                    {p.supplierName ? ` · ${p.supplierName}` : ''}
+                  </div>
+                </td>
+                <td className={`${TD} text-end font-mono-num`}>{p.deliveries || '—'}</td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap ${p.isOverQty || p.isAheadOfProgress ? 'text-red-700 font-semibold' : 'text-slate-700'}`}>
+                  {ar
+                    ? `${fmtQty(p.deliveredQty)} من ${fmtQty(p.requiredQty)} ${p.material.unit}`
+                    : `${fmtQty(p.deliveredQty)} of ${fmtQty(p.requiredQty)} ${p.material.unit}`}
+                  {p.isAheadOfProgress && !p.isOverQty && (
+                    <div className="text-[11px] font-medium">{ar ? `يسبق الإنجاز (${p.itemProgressPct.toFixed(0)}%)` : `Ahead of progress (${p.itemProgressPct.toFixed(0)}%)`}</div>
+                  )}
+                </td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{formatNumber(p.invoicedInclVat)}</td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap text-emerald-700`}>{formatNumber(p.paidInclVat)}</td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap font-semibold ${p.remainingInclVat > 0.01 ? 'text-red-700' : 'text-slate-400'}`}>
+                  {p.remainingInclVat > 0.01 ? formatNumber(p.remainingInclVat) : '—'}
+                </td>
+                <td className={`${TD} text-end whitespace-nowrap`}>
+                  <div className={`font-mono-num font-semibold ${p.isOverBudget ? 'text-red-700' : p.budgetUsedPct >= 85 ? 'text-amber-700' : 'text-slate-700'}`}>
+                    {p.budgetExclVat > 0 ? `${p.budgetUsedPct.toFixed(0)}%` : '—'}
+                  </div>
+                  <div className="mt-1 h-1 w-20 ms-auto bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${p.isOverBudget ? 'bg-red-600' : p.budgetUsedPct >= 85 ? 'bg-amber-500' : 'bg-teal-600'}`}
+                      style={{ width: `${Math.min(100, p.budgetUsedPct)}%` }}
+                    />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Quantities without trailing zeros: 810 instead of 810.00. */
+const fmtQty = (n: number) => formatNumber(n, Number.isInteger(round2(n)) ? 0 : 2);
 
 function PaymentBadge({ lang, status }: { lang: Language; status: string }) {
   const label =

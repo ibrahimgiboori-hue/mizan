@@ -599,6 +599,69 @@ export function computeBudgetControlSummary(
   };
 }
 
+export interface MaterialPosition {
+  material: MaterialRecipeItem;
+  boqItem: BoqItem;
+  supplierName: string;
+  deliveries: number;
+  deliveredQty: number;
+  requiredQty: number;
+  deliveredPct: number;
+  itemProgressPct: number;
+  invoicedExclVat: number;
+  invoicedInclVat: number;
+  paidInclVat: number;
+  remainingInclVat: number;
+  overpaidInclVat: number;
+  /** Approved budget of this material: required qty × approved unit price (Excl. VAT) */
+  budgetExclVat: number;
+  budgetUsedPct: number;
+  isAheadOfProgress: boolean;
+  isOverQty: boolean;
+  isOverBudget: boolean;
+}
+
+/** Everything about one material in one place: supply, money, and its share of the budget. */
+export function computeMaterialPositions(state: ProjectState): MaterialPosition[] {
+  const boqMetrics = new Map(computeAllBoqMetrics(state).map((m) => [m.boqItem.id, m]));
+  const supplies = computeSupplyMetrics(state);
+  const out: MaterialPosition[] = [];
+  for (const material of state.materialRecipes) {
+    const bm = boqMetrics.get(material.boqItemId);
+    if (!bm) continue;
+    const boqItem = bm.boqItem;
+    if (state.projectInfo.projectMode === 'Labor Only' || boqItem.scopeType === 'Labor Only') continue;
+    const rows = supplies.filter((sm) => sm.delivery.materialId === material.id);
+    const deliveredQty = round2(rows.reduce((s, r) => s + r.delivery.deliveredQty, 0));
+    const requiredQty = round2(boqItem.contractQty * material.qtyPerBoqUnit);
+    const deliveredPct = requiredQty > 0 ? round2((deliveredQty / requiredQty) * 100) : 0;
+    const invoicedExclVat = round2(rows.reduce((s, r) => s + r.totalExclVat, 0));
+    const budgetExclVat = round2(requiredQty * material.approvedUnitPriceExclVat);
+    const budgetUsedPct = budgetExclVat > 0 ? round2((invoicedExclVat / budgetExclVat) * 100) : 0;
+    out.push({
+      material,
+      boqItem,
+      supplierName: (material.assignedSupplierName || boqItem.primarySupplierName || '').trim(),
+      deliveries: rows.length,
+      deliveredQty,
+      requiredQty,
+      deliveredPct,
+      itemProgressPct: bm.completionPct,
+      invoicedExclVat,
+      invoicedInclVat: round2(rows.reduce((s, r) => s + r.totalInclVat, 0)),
+      paidInclVat: round2(rows.reduce((s, r) => s + r.paidAmountInclVat, 0)),
+      remainingInclVat: round2(rows.reduce((s, r) => s + r.remainingBalanceInclVat, 0)),
+      overpaidInclVat: round2(rows.reduce((s, r) => s + r.overpaidInclVat, 0)),
+      budgetExclVat,
+      budgetUsedPct,
+      isAheadOfProgress: deliveredQty > 0 && deliveredPct > bm.completionPct + 5,
+      isOverQty: requiredQty > 0 && deliveredQty > requiredQty + 0.001,
+      isOverBudget: budgetExclVat > 0 && invoicedExclVat > budgetExclVat + 0.01,
+    });
+  }
+  return out;
+}
+
 export function computeMaterialVariances(state: ProjectState): MaterialVarianceAlert[] {
   const boqMetricsMap = new Map<string, ComputedBoqMetrics>();
   for (const m of computeAllBoqMetrics(state)) {
