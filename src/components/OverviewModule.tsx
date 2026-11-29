@@ -39,6 +39,8 @@ interface OverviewModuleProps {
   onOpenStudio: (req: DocumentStudioRequest) => void;
   onOpenBudgetPolicy?: () => void;
   onUpdateProjectInfo?: (info: ProjectInfo) => void;
+  /** Present only while the workspace holds the blank starter project */
+  onCreateFirstProject?: () => void;
 }
 
 export function OverviewModule({
@@ -50,6 +52,7 @@ export function OverviewModule({
   onOpenStudio,
   onOpenBudgetPolicy,
   onUpdateProjectInfo,
+  onCreateFirstProject,
 }: OverviewModuleProps) {
   const { confirm } = useFeedback();
   const gate = useWorkflowGate();
@@ -166,6 +169,21 @@ export function OverviewModule({
     { id: 'boq_risk', label: t(lang, 'alertCatBoqRisk'), count: allAlerts.filter((a) => a.category === 'boq_risk').length },
     { id: 'petty_cash', label: t(lang, 'alertCatPettyCash'), count: allAlerts.filter((a) => a.category === 'petty_cash').length },
   ];
+
+  if (onCreateFirstProject) {
+    return (
+      <div className="max-w-xl mx-auto mt-16 bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
+        <h1 className="text-xl font-bold text-slate-900">{lang === 'ar' ? 'ابدأ بإنشاء مشروعك الأول' : 'Create your first project'}</h1>
+        <button
+          type="button"
+          onClick={onCreateFirstProject}
+          className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+        >
+          {lang === 'ar' ? 'مشروع جديد' : 'New project'}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

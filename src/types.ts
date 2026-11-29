@@ -366,6 +366,8 @@ export interface WorkspaceProject {
   auditLogs: AuditLogEntry[];
   generatedReports?: ReportDocumentData[];
   updatedAt: string;
+  /** Blank starter project; the first project the user creates replaces it */
+  isPlaceholder?: boolean;
 }
 
 export interface ComputedBoqMetrics {

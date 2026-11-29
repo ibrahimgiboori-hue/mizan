@@ -40,7 +40,6 @@ import { WorkflowGateProvider } from './components/ui/WorkflowGate';
 import { LuxuryDocumentSheet } from './components/ui/LuxuryDocumentSheet';
 import { auth } from './firebase';
 import { t } from './i18n';
-import { SAMPLE_PROJECT_STATE } from './sampleData';
 import {
   ActiveTab,
   AlertActionTarget,
@@ -150,14 +149,61 @@ function createDefaultLog(state: ProjectState): AuditLogEntry[] {
   ];
 }
 
-function createInitialWorkspace(): WorkspaceData {
-  const project: WorkspaceProject = {
-    id: 'proj-1',
-    state: SAMPLE_PROJECT_STATE,
-    snapshots: [],
-    auditLogs: createDefaultLog(SAMPLE_PROJECT_STATE),
-    updatedAt: new Date().toISOString(),
+/** Empty starter project shown until the user creates their first real project. */
+function createBlankProject(): WorkspaceProject {
+  const state: ProjectState = {
+    projectInfo: {
+      quotationRef: '',
+      projectNameAr: 'مشروع جديد',
+      projectNameEn: 'New project',
+      clientName: '',
+      location: '',
+      projectMode: 'Supply & Install',
+      currency: 'SAR',
+      vatRate: 0.15,
+      siteSupervisor: '',
+      startDate: todayLocal(),
+      budgetPolicy: { ...DEFAULT_BUDGET_POLICY },
+    },
+    boqItems: [],
+    materialRecipes: [],
+    supplyDeliveries: [],
+    equipmentRentals: [],
+    progressMeasurements: [],
+    pettyCashCustodies: [],
+    pettyCashExpenses: [],
+    supervisors: [],
+    subcontractorPayments: [],
+    clientReceipts: [],
+    projectPartnerNames: { subcontractors: [], suppliers: [] },
   };
+  return {
+    id: `proj-${Date.now()}`,
+    state,
+    snapshots: [],
+    auditLogs: [],
+    updatedAt: new Date().toISOString(),
+    isPlaceholder: true,
+  };
+}
+
+/** True while the starter project has not been used for anything. */
+function isUntouchedPlaceholder(p: WorkspaceProject): boolean {
+  const s = p.state;
+  return Boolean(
+    p.isPlaceholder &&
+      s.boqItems.length === 0 &&
+      s.supplyDeliveries.length === 0 &&
+      s.progressMeasurements.length === 0 &&
+      s.pettyCashCustodies.length === 0 &&
+      (s.clientReceipts ?? []).length === 0 &&
+      (s.subcontractorPayments ?? []).length === 0 &&
+      (s.equipmentRentals ?? []).length === 0
+  );
+}
+
+function createInitialWorkspace(): WorkspaceData {
+  const project = createBlankProject();
   return normalizeWorkspace({ version: 2, projects: [project], activeId: project.id, partners: [] });
 }
 
@@ -2053,26 +2099,36 @@ function MainApp({
     toast(t(lang, 'importSuccess'));
   };
 
-  const handleResetDemo = async () => {
+  /** Deletes every project and its history; keeps the company profile. Downloads a backup first. */
+  const handleWipeAll = async () => {
     const ok = await confirm({
-      title: L('استبدال البيانات ببيانات العينة؟', 'Replace data with sample data?'),
+      title: L('مسح كل البيانات والبدء من الصفر؟', 'Erase all data and start from scratch?'),
       message: L(
-        'سيتم حفظ نسخة تلقائية من وضعك الحالي في قائمة اللقطات قبل الاستبدال.',
-        'Your current state will be saved as an automatic snapshot first.'
+        `سيتم حذف كل المشاريع (${ws.projects.length}) ولقطاتها وسجلاتها وأرشيفها ودليل المقاولين والموردين. بيانات الشركة تبقى. سيتم تنزيل نسخة احتياطية تلقائياً قبل المسح.`,
+        `All ${ws.projects.length} project(s), their snapshots, logs, archive and the partner directory will be deleted. Company details are kept. A backup is downloaded first.`
       ),
-      confirmLabel: L('استبدال', 'Replace'),
+      confirmLabel: L('مسح كل البيانات', 'Erase everything'),
       danger: true,
     });
     if (!ok) return;
-    autoSnapshot('قبل استعادة بيانات العينة', 'before loading sample data');
-    setProjectState((prev) => ({ ...SAMPLE_PROJECT_STATE, partners: mergePartnerDirectories(prev.partners ?? [], SAMPLE_PROJECT_STATE.partners) }));
-    appendLog(
-      'project',
-      `استعادة بيانات العينة الافتراضية (${SAMPLE_PROJECT_STATE.projectInfo.quotationRef})`,
-      `Reset workspace to sample data (${SAMPLE_PROJECT_STATE.projectInfo.quotationRef})`,
-      SAMPLE_PROJECT_STATE.projectInfo.quotationRef
+    try {
+      downloadBlob(buildBackupBlob(ws), `mizan-backup-before-reset-${toLocalDateString(new Date())}.json`);
+    } catch {
+      /* the reset still proceeds; the user confirmed */
+    }
+    const fresh = createBlankProject();
+    setWs((prev) =>
+      normalizeWorkspace({
+        version: 2,
+        projects: [fresh],
+        activeId: fresh.id,
+        partners: [],
+        companyProfile: prev.companyProfile,
+        lastBackupAt: new Date().toISOString(),
+      })
     );
-    toast(t(lang, 'resetSuccess'));
+    navigate('overview');
+    toast(L('تم مسح كل البيانات. ابدأ بإنشاء مشروعك الأول.', 'All data erased. Start by creating your first project.'));
   };
 
   // ---------------- Backups ----------------
@@ -2203,7 +2259,12 @@ function MainApp({
       auditLogs: createDefaultLog(freshState),
       updatedAt: new Date().toISOString(),
     };
-    setWs((prev) => ({ ...prev, projects: [...prev.projects, proj], activeId: newId }));
+    // The first real project replaces the blank starter project
+    setWs((prev) => ({
+      ...prev,
+      projects: [...prev.projects.filter((p) => !isUntouchedPlaceholder(p)), proj],
+      activeId: newId,
+    }));
     setNewProjectModalOpen(false);
     navigate('boq');
     toast(t(lang, 'projectCreatedToast'));
@@ -2523,6 +2584,7 @@ function MainApp({
               onOpenStudio={setStudioRequest}
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               onUpdateProjectInfo={handleUpdateProjectInfo}
+              onCreateFirstProject={isUntouchedPlaceholder(activeProject) ? openNewProjectModal : undefined}
             />
           )}
           {activeTab === 'boq' && (
@@ -2656,7 +2718,7 @@ function MainApp({
               onRestoreSnapshot={handleRestoreSnapshot}
               onDeleteSnapshot={handleDeleteSnapshot}
               onClearAuditLog={() => setAuditLogs(() => [])}
-              onResetDemo={handleResetDemo}
+              onWipeAll={handleWipeAll}
               canDeleteProject={ws.projects.length > 1}
               onDeleteCurrentProject={handleDeleteCurrentProject}
               workspace={ws}

@@ -47,7 +47,7 @@ interface AuditLogModuleProps {
   onRestoreSnapshot: (snapshot: ProjectSnapshot) => void;
   onDeleteSnapshot: (id: string) => void;
   onClearAuditLog: () => void;
-  onResetDemo?: () => void;
+  onWipeAll?: () => void;
   canDeleteProject?: boolean;
   onDeleteCurrentProject?: () => void;
   workspace: WorkspaceData;
@@ -67,7 +67,7 @@ export function AuditLogModule({
   onRestoreSnapshot,
   onDeleteSnapshot,
   onClearAuditLog,
-  onResetDemo,
+  onWipeAll,
   canDeleteProject = false,
   onDeleteCurrentProject,
   workspace,
@@ -239,13 +239,13 @@ export function AuditLogModule({
                 <span>{t(lang, 'deleteCurrentProject')}</span>
               </button>
             )}
-            {onResetDemo && (
+            {onWipeAll && (
               <button
-                onClick={onResetDemo}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                onClick={onWipeAll}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t(lang, 'resetDemo')}</span>
+                <span>{lang === 'ar' ? 'مسح كل البيانات والبدء من الصفر' : 'Erase all data & start over'}</span>
               </button>
             )}
 
