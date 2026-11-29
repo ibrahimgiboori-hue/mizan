@@ -1,16 +1,20 @@
-import { Language, ProjectState } from '../types';
+import { LaborSplit, Language, ProjectState, RentalRateType } from '../types';
 import {
   computeAllBoqMetrics,
+  computeEquipmentRentalMetrics,
   computePettyCashSummary,
   computeSupplyMetrics,
+  expenseInclVat,
   formatCurrency,
   formatNumber,
-  expenseInclVat,
+  getEffectiveBudgetPolicy,
+  getEffectiveLaborUnitRate,
   getPartnerVatRate,
   getSubcontractorRateForItem,
   round2,
   VAT_RATE_DEFAULT,
 } from './calculations';
+import { todayLocal } from './date';
 
 export type ImpactTone = 'default' | 'teal' | 'emerald' | 'amber' | 'red';
 
@@ -25,7 +29,7 @@ export interface ImpactMetricRow {
 export interface ImpactPreviewResult {
   title: string;
   subtitle: string;
-  metrics: [ImpactMetricRow, ImpactMetricRow, ImpactMetricRow];
+  metrics: ImpactMetricRow[];
   status: 'safe' | 'warning' | 'critical';
   warningMessage?: string;
 }
@@ -89,9 +93,33 @@ export function computeSupplyImpactPreview(
   const isPriceOverrun =
     mat.approvedUnitPriceExclVat > 0 && unitPrice > mat.approvedUnitPriceExclVat + 0.01;
 
+  // Project-level materials budget check (actual deliveries Excl. VAT vs materialsCapPct of contract)
+  const policy = getEffectiveBudgetPolicy(state);
+  const contractValueExcl = round2(
+    state.boqItems.reduce((s, b) => s + b.contractQty * b.sellRateExclVat, 0)
+  );
+  const materialsBudget = round2(contractValueExcl * (policy.materialsCapPct / 100));
+  const beforeActualSuppliedExcl = round2(
+    supplyMetrics.reduce((s, sm) => s + sm.totalExclVat, 0)
+  );
+  const newDeliveryExcl = round2(qty * unitPrice);
+  const afterActualSuppliedExcl = round2(beforeActualSuppliedExcl + newDeliveryExcl);
+  const afterMaterialsBudgetPct =
+    materialsBudget > 0 ? round2((afterActualSuppliedExcl / materialsBudget) * 100) : 0;
+  const isOverMaterialsBudget =
+    materialsBudget > 0 && afterActualSuppliedExcl > materialsBudget + 0.01;
+
   let status: ImpactPreviewResult['status'] = 'safe';
   const warnings: string[] = [];
 
+  if (isOverMaterialsBudget) {
+    status = 'critical';
+    warnings.push(
+      lang === 'ar'
+        ? `توريد هذه الدفعة يرفع إجمالي المواد الموردة إلى ${formatCurrency(afterActualSuppliedExcl, currency)} متجاوزاً مخصص المواد (${formatCurrency(materialsBudget, currency)}) بمقدار ${formatCurrency(afterActualSuppliedExcl - materialsBudget, currency)}.`
+        : `This delivery brings supplied materials to ${formatCurrency(afterActualSuppliedExcl, currency)}, exceeding the materials budget (${formatCurrency(materialsBudget, currency)}) by ${formatCurrency(afterActualSuppliedExcl - materialsBudget, currency)}.`
+    );
+  }
   if (isOverContractQty) {
     status = 'critical';
     warnings.push(
@@ -117,6 +145,48 @@ export function computeSupplyImpactPreview(
     );
   }
 
+  const metrics: ImpactMetricRow[] = [
+    {
+      label: lang === 'ar' ? 'التوريد مقابل الإنجاز' : 'Supply vs. Progress',
+      before: `${beforeSupplyPct}%`,
+      after: `${afterSupplyPct}%`,
+      deltaLabel: lang === 'ar' ? `الإنجاز ${workPct}%` : `Progress ${workPct}%`,
+      tone: isOverConsumed ? 'red' : afterSupplyPct > beforeSupplyPct ? 'teal' : 'default',
+    },
+    {
+      label: lang === 'ar' ? 'متبقي الاحتياج' : 'Remaining Need',
+      before: `${formatNumber(beforeRemaining)} ${mat.unit}`,
+      after: `${formatNumber(afterRemaining)} ${mat.unit}`,
+      deltaLabel: qty > 0 ? `-${formatNumber(qty)} ${mat.unit}` : undefined,
+      tone: isOverContractQty ? 'red' : 'default',
+    },
+    {
+      label: lang === 'ar' ? 'رصيد المورد' : 'Supplier Balance',
+      before: formatCurrency(beforeSupplierDue, currency),
+      after: formatCurrency(afterSupplierDue, currency),
+      deltaLabel:
+        netInvoiceDue > 0 ? `+${formatCurrency(netInvoiceDue, currency)}` : undefined,
+      tone: netInvoiceDue > 0 ? 'amber' : 'emerald',
+    },
+  ];
+
+  if (materialsBudget > 0) {
+    metrics.push({
+      label: lang === 'ar' ? 'مخصص المواد (فعلي)' : 'Materials Budget (Actual)',
+      before: formatCurrency(beforeActualSuppliedExcl, currency),
+      after: formatCurrency(afterActualSuppliedExcl, currency),
+      deltaLabel:
+        lang === 'ar'
+          ? `${afterMaterialsBudgetPct}% من ${formatCurrency(materialsBudget, currency)}`
+          : `${afterMaterialsBudgetPct}% of ${formatCurrency(materialsBudget, currency)}`,
+      tone: isOverMaterialsBudget
+        ? 'red'
+        : afterMaterialsBudgetPct >= 85
+        ? 'amber'
+        : 'teal',
+    });
+  }
+
   return {
     title: `${boq.itemCode} — ${mat.materialName}`,
     subtitle:
@@ -125,33 +195,7 @@ export function computeSupplyImpactPreview(
         : `Current item progress ${workPct}% · Supplier: ${supplierKey || 'Unassigned'}`,
     status,
     warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
-    metrics: [
-      {
-        label: lang === 'ar' ? 'نسبة توريد المادة مقابل الإنجاز' : 'Material Supply % vs. Progress',
-        before: `${beforeSupplyPct}%`,
-        after: `${afterSupplyPct}%`,
-        deltaLabel:
-          lang === 'ar'
-            ? `الإنجاز الفعلي ${workPct}%`
-            : `Work progress ${workPct}%`,
-        tone: isOverConsumed ? 'red' : afterSupplyPct > beforeSupplyPct ? 'teal' : 'default',
-      },
-      {
-        label: lang === 'ar' ? 'المتبقي من احتياج العقد' : 'Remaining Contract Material Qty',
-        before: `${formatNumber(beforeRemaining)} ${mat.unit}`,
-        after: `${formatNumber(afterRemaining)} ${mat.unit}`,
-        deltaLabel: qty > 0 ? `-${formatNumber(qty)} ${mat.unit}` : undefined,
-        tone: isOverContractQty ? 'red' : 'default',
-      },
-      {
-        label: lang === 'ar' ? 'رصيد المورد المستحق (شامل الضريبة)' : 'Supplier Net Due (Incl. VAT)',
-        before: formatCurrency(beforeSupplierDue, currency),
-        after: formatCurrency(afterSupplierDue, currency),
-        deltaLabel:
-          netInvoiceDue > 0 ? `+${formatCurrency(netInvoiceDue, currency)}` : undefined,
-        tone: netInvoiceDue > 0 ? 'amber' : 'emerald',
-      },
-    ],
+    metrics,
   };
 }
 
@@ -253,7 +297,7 @@ export function computeProgressImpactPreview(
     warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'نسبة إنجاز البند' : 'BOQ Item Completion %',
+        label: lang === 'ar' ? 'نسبة الإنجاز' : 'Item Progress',
         before: `${beforePct}%`,
         after: `${rawAfterPct > 100 ? rawAfterPct : afterPct}%`,
         deltaLabel:
@@ -263,14 +307,14 @@ export function computeProgressImpactPreview(
         tone: isOverContract ? 'red' : newQty > 0 ? 'teal' : 'default',
       },
       {
-        label: lang === 'ar' ? 'الكمية المتبقية في العقد' : 'Remaining Contract Qty',
+        label: lang === 'ar' ? 'الكمية المتبقية' : 'Remaining Qty',
         before: `${formatNumber(beforeRemaining)} ${boq.unit}`,
         after: `${formatNumber(afterRemaining)} ${boq.unit}`,
         deltaLabel: newQty > 0 ? `-${formatNumber(newQty)} ${boq.unit}` : undefined,
         tone: isOverContract ? 'red' : 'default',
       },
       {
-        label: lang === 'ar' ? 'صافي رصيد المقاول المستحق (شامل 15%)' : 'Contractor Net Due (Incl. VAT)',
+        label: lang === 'ar' ? 'رصيد المقاول' : 'Contractor Balance',
         before: formatCurrency(beforeBalanceDue, currency),
         after: formatCurrency(afterBalanceDue, currency),
         deltaLabel:
@@ -287,35 +331,107 @@ export function computeContractorPaymentImpactPreview(
   input: {
     subcontractorName: string;
     amountInclVat: number;
+    boqItemId?: string;
+    editingPaymentId?: string | null;
   }
 ): ImpactPreviewResult | null {
   const contractor = input.subcontractorName.trim();
   if (!contractor) return null;
 
-  const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const currency = state.projectInfo.currency || 'SAR';
   const paymentAmount = Math.max(0, Number(input.amountInclVat) || 0);
+  const selectedBoq = input.boqItemId
+    ? state.boqItems.find((b) => b.id === input.boqItemId)
+    : undefined;
 
   const contractorVat = getPartnerVatRate(state, 'subcontractor', contractor);
   let earnedIncl = 0;
+  let itemEarnedIncl = 0;
+  let itemExecutedQty = 0;
   for (const pm of state.progressMeasurements) {
     if (pm.subcontractorName.trim() !== contractor) continue;
     const boq = state.boqItems.find((b) => b.id === pm.boqItemId);
     const rate = boq ? getSubcontractorRateForItem(boq, contractor) : 0;
-    earnedIncl = round2(earnedIncl + pm.newlyExecutedQty * rate * (1 + contractorVat));
+    const rowIncl = round2(pm.newlyExecutedQty * rate * (1 + contractorVat));
+    earnedIncl = round2(earnedIncl + rowIncl);
+    if (selectedBoq && pm.boqItemId === selectedBoq.id) {
+      itemEarnedIncl = round2(itemEarnedIncl + rowIncl);
+      itemExecutedQty = round2(itemExecutedQty + pm.newlyExecutedQty);
+    }
   }
 
-  const beforePaid = round2(
-    (state.subcontractorPayments ?? [])
-      .filter((p) => p.subcontractorName.trim() === contractor)
-      .reduce((s, p) => s + p.amountInclVat, 0)
+  const allContractorPayments = (state.subcontractorPayments ?? []).filter(
+    (p) => p.subcontractorName.trim() === contractor && p.id !== input.editingPaymentId
   );
+
+  const beforePaid = round2(allContractorPayments.reduce((s, p) => s + p.amountInclVat, 0));
   const afterPaid = round2(beforePaid + paymentAmount);
   const beforeDue = round2(earnedIncl - beforePaid);
   const afterDue = round2(earnedIncl - afterPaid);
 
   const beforePayRatio = earnedIncl > 0 ? round2((beforePaid / earnedIncl) * 100) : 0;
   const afterPayRatio = earnedIncl > 0 ? round2((afterPaid / earnedIncl) * 100) : 0;
+
+  if (selectedBoq) {
+    const itemDesc =
+      (lang === 'ar' ? selectedBoq.descriptionAr : selectedBoq.descriptionEn) || selectedBoq.itemCode;
+    const itemBeforePaid = round2(
+      allContractorPayments
+        .filter((p) => p.boqItemId === selectedBoq.id)
+        .reduce((s, p) => s + p.amountInclVat, 0)
+    );
+    const itemAfterPaid = round2(itemBeforePaid + paymentAmount);
+    const itemBeforeDue = round2(itemEarnedIncl - itemBeforePaid);
+    const itemAfterDue = round2(itemEarnedIncl - itemAfterPaid);
+
+    const isItemOverpaid = itemAfterDue < -0.05;
+    const isOverallOverpaid = afterDue < -0.05;
+    const status: ImpactPreviewResult['status'] =
+      isItemOverpaid || isOverallOverpaid ? 'warning' : 'safe';
+
+    const warningMessage = isItemOverpaid
+      ? lang === 'ar'
+        ? `مبلغ الدفعة يتجاوز المتبقي على هذا البند بمقدار ${formatCurrency(Math.abs(itemAfterDue), currency)} (دفعة مقدمة على البند).`
+        : `Payment exceeds this item's remaining due by ${formatCurrency(Math.abs(itemAfterDue), currency)} (advance on item).`
+      : isOverallOverpaid
+      ? lang === 'ar'
+        ? `إجمالي المدفوع للمقاول سيتجاوز مستحقاته الكلية بمقدار ${formatCurrency(Math.abs(afterDue), currency)}.`
+        : `Total paid to contractor will exceed overall earned work by ${formatCurrency(Math.abs(afterDue), currency)}.`
+      : undefined;
+
+    return {
+      title: `${itemDesc}`,
+      subtitle:
+        lang === 'ar'
+          ? `${contractor} · المنجز: ${formatNumber(itemExecutedQty)} ${selectedBoq.unit} (${formatCurrency(itemEarnedIncl, currency)})`
+          : `${contractor} · Executed: ${formatNumber(itemExecutedQty)} ${selectedBoq.unit} (${formatCurrency(itemEarnedIncl, currency)})`,
+      status,
+      warningMessage,
+      metrics: [
+        {
+          label: lang === 'ar' ? 'المدفوع على هذا البند' : 'Paid on Selected Item',
+          before: formatCurrency(itemBeforePaid, currency),
+          after: formatCurrency(itemAfterPaid, currency),
+          deltaLabel: paymentAmount > 0 ? `+${formatCurrency(paymentAmount, currency)}` : undefined,
+          tone: 'emerald',
+        },
+        {
+          label: lang === 'ar' ? 'المتبقي على هذا البند' : 'Remaining on Selected Item',
+          before: formatCurrency(itemBeforeDue, currency),
+          after: formatCurrency(itemAfterDue, currency),
+          deltaLabel: paymentAmount > 0 ? `-${formatCurrency(paymentAmount, currency)}` : undefined,
+          tone: isItemOverpaid ? 'amber' : itemAfterDue <= 0.05 ? 'emerald' : 'teal',
+        },
+        {
+          label: lang === 'ar' ? 'إجمالي المتبقي للمقاول (كل البنود)' : 'Contractor Overall Balance',
+          before: formatCurrency(beforeDue, currency),
+          after: formatCurrency(afterDue, currency),
+          deltaLabel: paymentAmount > 0 ? `-${formatCurrency(paymentAmount, currency)}` : undefined,
+          tone: isOverallOverpaid ? 'amber' : afterDue <= 0.05 ? 'emerald' : 'default',
+        },
+      ],
+    };
+  }
 
   const isOverpaid = afterDue < -0.05;
   const status: ImpactPreviewResult['status'] = isOverpaid ? 'warning' : 'safe';
@@ -334,7 +450,7 @@ export function computeContractorPaymentImpactPreview(
       : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'نسبة السداد من المستحق' : 'Settlement Ratio vs. Earned',
+        label: lang === 'ar' ? 'نسبة السداد' : 'Paid Ratio',
         before: `${beforePayRatio}%`,
         after: `${afterPayRatio}%`,
         deltaLabel:
@@ -344,14 +460,14 @@ export function computeContractorPaymentImpactPreview(
         tone: isOverpaid ? 'amber' : 'teal',
       },
       {
-        label: lang === 'ar' ? 'إجمالي المدفوع للمقاول' : 'Cumulative Paid to Contractor',
+        label: lang === 'ar' ? 'إجمالي المدفوع' : 'Total Paid',
         before: formatCurrency(beforePaid, currency),
         after: formatCurrency(afterPaid, currency),
         deltaLabel: paymentAmount > 0 ? `+${formatCurrency(paymentAmount, currency)}` : undefined,
         tone: 'emerald',
       },
       {
-        label: lang === 'ar' ? 'الرصيد المتبقي للصرف' : 'Net Balance Due',
+        label: lang === 'ar' ? 'الرصيد المتبقي' : 'Balance Due',
         before: formatCurrency(beforeDue, currency),
         after: formatCurrency(afterDue, currency),
         deltaLabel: paymentAmount > 0 ? `-${formatCurrency(paymentAmount, currency)}` : undefined,
@@ -411,21 +527,21 @@ export function computeSupplierPaymentImpactPreview(
       : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'المتبقي على هذه الفاتورة' : 'Selected Invoice Balance',
+        label: lang === 'ar' ? 'متبقي الفاتورة' : 'Invoice Balance',
         before: formatCurrency(beforeInvoiceRemaining, currency),
         after: formatCurrency(Math.max(0, afterInvoiceRemaining), currency),
         deltaLabel: payAmt > 0 ? `-${formatCurrency(payAmt, currency)}` : undefined,
         tone: isOverInvoice ? 'amber' : afterInvoiceRemaining <= 0.05 ? 'emerald' : 'teal',
       },
       {
-        label: lang === 'ar' ? 'إجمالي المسدد للمورد' : 'Total Paid to Supplier',
+        label: lang === 'ar' ? 'المسدد للمورد' : 'Paid to Supplier',
         before: formatCurrency(beforeSupplierPaid, currency),
         after: formatCurrency(afterSupplierPaid, currency),
         deltaLabel: payAmt > 0 ? `+${formatCurrency(payAmt, currency)}` : undefined,
         tone: 'emerald',
       },
       {
-        label: lang === 'ar' ? 'إجمالي رصيد المورد المتبقي' : 'Total Supplier Net Due',
+        label: lang === 'ar' ? 'رصيد المورد' : 'Supplier Balance',
         before: formatCurrency(beforeSupplierDue, currency),
         after: formatCurrency(afterSupplierDue, currency),
         deltaLabel: payAmt > 0 ? `-${formatCurrency(payAmt, currency)}` : undefined,
@@ -489,14 +605,14 @@ export function computeCustodyImpactPreview(
       : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'رصيد العهد النشطة المتاح' : 'Active Custody Balance',
+        label: lang === 'ar' ? 'رصيد العهد النشط' : 'Active Custody',
         before: formatCurrency(beforeActiveRemaining, currency),
         after: formatCurrency(afterActiveRemaining, currency),
         deltaLabel: amount > 0 ? `+${formatCurrency(amount, currency)}` : undefined,
         tone: 'teal',
       },
       {
-        label: lang === 'ar' ? 'نسبة استهلاك سقف المرحلة' : 'Phase Cap Usage %',
+        label: lang === 'ar' ? 'استهلاك السقف' : 'Cap Usage',
         before: `${beforeCapPct}%`,
         after: `${afterCapPct}%`,
         deltaLabel:
@@ -504,7 +620,7 @@ export function computeCustodyImpactPreview(
         tone: isOverCap ? 'red' : isNearCap ? 'amber' : 'default',
       },
       {
-        label: lang === 'ar' ? 'المتاح تحت السقف المعتمد' : 'Remaining Headroom Under Cap',
+        label: lang === 'ar' ? 'المتاح بالسقف' : 'Remaining Cap',
         before: formatCurrency(beforeHeadroom, currency),
         after: formatCurrency(afterHeadroom, currency),
         deltaLabel: amount > 0 ? `-${formatCurrency(amount, currency)}` : undefined,
@@ -582,21 +698,21 @@ export function computeExpenseImpactPreview(
       : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'رصيد العهدة المختارة' : 'Selected Custody Balance',
+        label: lang === 'ar' ? 'رصيد العهدة' : 'Custody Balance',
         before: formatCurrency(custodyRemainingBefore, currency),
         after: formatCurrency(custodyRemainingAfter, currency),
         deltaLabel: expenseIncl > 0 ? `-${formatCurrency(expenseIncl, currency)}` : undefined,
         tone: isExceedingCustody ? 'red' : isLowCustody ? 'amber' : 'teal',
       },
       {
-        label: lang === 'ar' ? 'إجمالي المصروفات النثرية (شامل 15%)' : 'Cumulative Petty Cash Spent',
+        label: lang === 'ar' ? 'إجمالي المصروفات' : 'Total Spent',
         before: formatCurrency(totalSpentBefore, currency),
         after: formatCurrency(totalSpentAfter, currency),
         deltaLabel: expenseIncl > 0 ? `+${formatCurrency(expenseIncl, currency)}` : undefined,
         tone: 'default',
       },
       {
-        label: lang === 'ar' ? 'المنصرف من سقف النثريات' : 'Spent vs. Phase Cap %',
+        label: lang === 'ar' ? 'المنصرف من السقف' : 'Spent vs. Cap',
         before: `${spentCapPctBefore}%`,
         after: `${spentCapPctAfter}%`,
         deltaLabel:
@@ -617,24 +733,35 @@ export function computeBoqItemImpactPreview(
     contractQty: number;
     sellRateExclVat: number;
     laborUnitRate: number;
-    pettyCashUnitAllowance: number;
+    pettyCashUnitAllowance?: number;
   }
 ): ImpactPreviewResult {
-  const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const currency = state.projectInfo.currency || 'SAR';
+  const policy = getEffectiveBudgetPolicy(state);
   const allMetrics = computeAllBoqMetrics(state);
 
-  const beforeTotalSellIncl = round2(
-    allMetrics.reduce((s, m) => s + m.totalSellInclVat, 0)
+  const beforeContractExcl = round2(
+    allMetrics.reduce((s, m) => s + m.totalSellExclVat, 0)
   );
-  // Profit is shown before VAT (VAT is not profit)
-  const beforeTotalProfitIncl = round2(
+  const beforeTotalProfitExcl = round2(
     allMetrics.reduce((s, m) => s + m.expectedProfitExclVat, 0)
+  );
+  const beforeProjectLabor = round2(
+    allMetrics.reduce(
+      (s, m) => s + m.boqItem.contractQty * getEffectiveLaborUnitRate(m.boqItem),
+      0
+    )
   );
 
   const existingMetric = input.editingBoqId
     ? allMetrics.find((m) => m.boqItem.id === input.editingBoqId)
     : undefined;
+  const oldItemLabor = existingMetric
+    ? round2(
+        existingMetric.boqItem.contractQty *
+          getEffectiveLaborUnitRate(existingMetric.boqItem)
+      )
+    : 0;
 
   const isLaborOnly =
     state.projectInfo.projectMode === 'Labor Only' || input.scopeType === 'Labor Only';
@@ -643,66 +770,122 @@ export function computeBoqItemImpactPreview(
   const qty = Math.max(0, Number(input.contractQty) || 0);
   const sellRate = Math.max(0, Number(input.sellRateExclVat) || 0);
   const laborRate = Math.max(0, Number(input.laborUnitRate) || 0);
-  const pettyRate = Math.max(0, Number(input.pettyCashUnitAllowance) || 0);
 
-  const directUnitCost = round2(matUnitCost + laborRate + pettyRate);
+  const directUnitCost = round2(matUnitCost + laborRate);
   const afterCostRatio =
     sellRate > 0 ? round2((directUnitCost / sellRate) * 100) : directUnitCost > 0 ? 999 : 0;
   const beforeCostRatio = existingMetric?.costRatioPct ?? 0;
 
-  const newSellIncl = round2(qty * sellRate * (1 + vatRate));
+  const newSellExcl = round2(qty * sellRate);
+  const newItemLabor = round2(qty * laborRate);
+  const newProfitExcl = round2(newSellExcl - qty * directUnitCost);
 
-  const newProfitIncl = round2(qty * sellRate - qty * directUnitCost);
+  const afterContractExcl = round2(
+    Math.max(0, beforeContractExcl - (existingMetric?.totalSellExclVat ?? 0) + newSellExcl)
+  );
+  const afterTotalProfitExcl = round2(
+    beforeTotalProfitExcl - (existingMetric?.expectedProfitExclVat ?? 0) + newProfitExcl
+  );
+  const afterProjectLabor = round2(
+    Math.max(0, beforeProjectLabor - oldItemLabor + newItemLabor)
+  );
 
-  const afterTotalSellIncl = round2(
-    beforeTotalSellIncl - (existingMetric?.totalSellInclVat ?? 0) + newSellIncl
-  );
-  const afterTotalProfitIncl = round2(
-    beforeTotalProfitIncl - (existingMetric?.expectedProfitExclVat ?? 0) + newProfitIncl
-  );
+  // Project Labor Budget allocation (from BudgetPolicy)
+  const beforeLaborBudget = round2(beforeContractExcl * (policy.laborCapPct / 100));
+  const afterLaborBudget = round2(afterContractExcl * (policy.laborCapPct / 100));
+  const beforeLaborRemaining = round2(beforeLaborBudget - beforeProjectLabor);
+  const afterLaborRemaining = round2(afterLaborBudget - afterProjectLabor);
+  const afterLaborBudgetPct =
+    afterLaborBudget > 0
+      ? round2((afterProjectLabor / afterLaborBudget) * 100)
+      : afterProjectLabor > 0
+      ? 999
+      : 0;
 
   const isLoss = afterCostRatio > 100;
   const isHighRisk = !isLoss && afterCostRatio > 85;
-  const status: ImpactPreviewResult['status'] = isLoss
-    ? 'critical'
-    : isHighRisk
-    ? 'warning'
-    : 'safe';
+  const isLaborBudgetExceeded =
+    afterLaborBudget > 0 && afterProjectLabor > afterLaborBudget + 0.01;
+  const isLaborBudgetNear =
+    !isLaborBudgetExceeded && afterLaborBudget > 0 && afterLaborBudgetPct >= 85 && newItemLabor > 0;
+
+  const status: ImpactPreviewResult['status'] =
+    isLoss || isLaborBudgetExceeded
+      ? 'critical'
+      : isHighRisk || isLaborBudgetNear
+      ? 'warning'
+      : 'safe';
+
+  const warnings: string[] = [];
+  if (isLaborBudgetExceeded) {
+    warnings.push(
+      lang === 'ar'
+        ? `تجاوز مخصص المصنعية بمقدار ${formatCurrency(afterProjectLabor - afterLaborBudget, currency)} — إجمالي المصنعية سيصبح ${formatCurrency(afterProjectLabor, currency)} مقابل المخصص ${formatCurrency(afterLaborBudget, currency)} (${afterLaborBudgetPct}%).`
+        : `Labor budget exceeded by ${formatCurrency(afterProjectLabor - afterLaborBudget, currency)} — total labor will be ${formatCurrency(afterProjectLabor, currency)} vs. ${formatCurrency(afterLaborBudget, currency)} budget (${afterLaborBudgetPct}%).`
+    );
+  } else if (isLaborBudgetNear) {
+    warnings.push(
+      lang === 'ar'
+        ? `استهلاك مخصص المصنعية سيصل إلى ${afterLaborBudgetPct}% (المتبقي ${formatCurrency(afterLaborRemaining, currency)}).`
+        : `Labor budget usage will reach ${afterLaborBudgetPct}% (${formatCurrency(afterLaborRemaining, currency)} remaining).`
+    );
+  }
+  if (isLoss) {
+    warnings.push(
+      lang === 'ar'
+        ? `التكلفة المباشرة تتجاوز سعر البيع (${afterCostRatio}%) مما يحقق خسارة على البند.`
+        : `Direct cost exceeds sell rate (${afterCostRatio}%), making this item loss-making.`
+    );
+  } else if (isHighRisk) {
+    warnings.push(
+      lang === 'ar'
+        ? `نسبة التكلفة المباشرة مرتفعة (${afterCostRatio}%) وتقترب من هامش الخطر.`
+        : `Direct cost ratio is high (${afterCostRatio}%) with a narrow profit margin.`
+    );
+  }
 
   return {
     title: input.itemCode.trim() || (lang === 'ar' ? 'بند جديد' : 'New BOQ Item'),
     subtitle:
       lang === 'ar'
-        ? `التكلفة المباشرة للوحدة: ${formatCurrency(directUnitCost, currency)} · البيع: ${formatCurrency(sellRate, currency)}`
-        : `Direct unit cost: ${formatCurrency(directUnitCost, currency)} · Sell rate: ${formatCurrency(sellRate, currency)}`,
+        ? `مصنعية البند: ${formatCurrency(newItemLabor, currency)} · مخصص المصنعية بالمشروع (${policy.laborCapPct}%): ${formatCurrency(afterLaborBudget, currency)}`
+        : `Item labor: ${formatCurrency(newItemLabor, currency)} · Project labor budget (${policy.laborCapPct}%): ${formatCurrency(afterLaborBudget, currency)}`,
     status,
-    warningMessage: isLoss
-      ? lang === 'ar'
-        ? `التكلفة المباشرة تتجاوز سعر البيع (${afterCostRatio}%) مما يحقق خسارة على البند.`
-        : `Direct cost exceeds sell rate (${afterCostRatio}%), making this item loss-making.`
-      : isHighRisk
-      ? lang === 'ar'
-        ? `نسبة التكلفة المباشرة مرتفعة (${afterCostRatio}%) وتقترب من هامش الخطر.`
-        : `Direct cost ratio is high (${afterCostRatio}%) with a narrow profit margin.`
-      : undefined,
+    warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'نسبة التكلفة المباشرة للبند' : 'Item Direct Cost Ratio',
+        label: lang === 'ar' ? 'استهلاك مخصص المصنعية' : 'Labor Budget Used',
+        before: formatCurrency(beforeProjectLabor, currency),
+        after: formatCurrency(afterProjectLabor, currency),
+        deltaLabel:
+          afterLaborBudget > 0
+            ? lang === 'ar'
+              ? `${afterLaborBudgetPct}% من ${formatCurrency(afterLaborBudget, currency)}`
+              : `${afterLaborBudgetPct}% of ${formatCurrency(afterLaborBudget, currency)}`
+            : undefined,
+        tone: isLaborBudgetExceeded ? 'red' : isLaborBudgetNear ? 'amber' : 'teal',
+      },
+      {
+        label: lang === 'ar' ? 'المتبقي من مخصص المصنعية' : 'Remaining Labor Budget',
+        before: formatCurrency(beforeLaborRemaining, currency),
+        after: formatCurrency(afterLaborRemaining, currency),
+        deltaLabel:
+          newItemLabor !== oldItemLabor
+            ? `${newItemLabor > oldItemLabor ? '-' : '+'}${formatCurrency(Math.abs(newItemLabor - oldItemLabor), currency)}`
+            : undefined,
+        tone: isLaborBudgetExceeded ? 'red' : isLaborBudgetNear ? 'amber' : 'emerald',
+      },
+      {
+        label: lang === 'ar' ? 'نسبة تكلفة البند' : 'Item Cost Ratio',
         before: existingMetric ? `${beforeCostRatio}%` : '—',
         after: `${afterCostRatio}%`,
         tone: isLoss ? 'red' : isHighRisk ? 'amber' : 'emerald',
       },
       {
-        label: lang === 'ar' ? 'إجمالي عقد المشروع (شامل 15%)' : 'Project Contract Value (Incl. VAT)',
-        before: formatCurrency(beforeTotalSellIncl, currency),
-        after: formatCurrency(afterTotalSellIncl, currency),
-        tone: 'teal',
-      },
-      {
-        label: lang === 'ar' ? 'الربح المتوقع للمشروع (قبل الضريبة)' : 'Expected Project Profit (excl. VAT)',
-        before: formatCurrency(beforeTotalProfitIncl, currency),
-        after: formatCurrency(afterTotalProfitIncl, currency),
-        tone: afterTotalProfitIncl < 0 ? 'red' : 'emerald',
+        label: lang === 'ar' ? 'الهامش التقديري للمشروع' : 'Project Estimated Margin',
+        before: formatCurrency(beforeTotalProfitExcl, currency),
+        after: formatCurrency(afterTotalProfitExcl, currency),
+        tone: afterTotalProfitExcl < 0 ? 'red' : 'emerald',
       },
     ],
   };
@@ -717,6 +900,7 @@ export function computeMaterialRecipeImpactPreview(
     materialName: string;
     unit: string;
     qtyPerBoqUnit: number;
+    totalQty?: number;
     approvedUnitPriceExclVat: number;
   }
 ): ImpactPreviewResult | null {
@@ -724,22 +908,33 @@ export function computeMaterialRecipeImpactPreview(
   if (!boq) return null;
 
   const currency = state.projectInfo.currency || 'SAR';
-  const boqMetric = computeAllBoqMetrics(state).find((m) => m.boqItem.id === boq.id);
+  const policy = getEffectiveBudgetPolicy(state);
+  const allMetrics = computeAllBoqMetrics(state);
+  const boqMetric = allMetrics.find((m) => m.boqItem.id === boq.id);
   if (!boqMetric) return null;
 
   const existingMat = input.editingMatId
     ? state.materialRecipes.find((m) => m.id === input.editingMatId)
     : undefined;
+
+  const oldTotalReq = existingMat ? round2(boq.contractQty * existingMat.qtyPerBoqUnit) : 0;
+  const oldMatTotalExcl = existingMat
+    ? round2(oldTotalReq * existingMat.approvedUnitPriceExclVat)
+    : 0;
   const oldLineCost = existingMat
     ? round2(existingMat.qtyPerBoqUnit * existingMat.approvedUnitPriceExclVat)
     : 0;
-  const newLineCost = round2(
-    Math.max(0, Number(input.qtyPerBoqUnit) || 0) *
-      Math.max(0, Number(input.approvedUnitPriceExclVat) || 0)
-  );
 
-  const beforeMatUnitCost = boqMetric.materialUnitCost;
-  const afterMatUnitCost = round2(Math.max(0, beforeMatUnitCost - oldLineCost + newLineCost));
+  const unitPrice = Math.max(0, Number(input.approvedUnitPriceExclVat) || 0);
+  const newTotalReq =
+    typeof input.totalQty === 'number'
+      ? round2(Math.max(0, input.totalQty))
+      : round2(boq.contractQty * Math.max(0, Number(input.qtyPerBoqUnit) || 0));
+  const newMatTotalExcl = round2(newTotalReq * unitPrice);
+  const newLineCost =
+    boq.contractQty > 0
+      ? round2(newMatTotalExcl / boq.contractQty)
+      : round2(Math.max(0, Number(input.qtyPerBoqUnit) || 0) * unitPrice);
 
   const beforeDirectUnitCost = boqMetric.totalDirectUnitCost;
   const afterDirectUnitCost = round2(
@@ -754,50 +949,386 @@ export function computeMaterialRecipeImpactPreview(
       ? 999
       : 0;
 
-  const oldTotalReq = existingMat ? round2(boq.contractQty * existingMat.qtyPerBoqUnit) : 0;
-  const newTotalReq = round2(boq.contractQty * Math.max(0, Number(input.qtyPerBoqUnit) || 0));
+  // Project-wide Materials Budget Allocation check
+  const contractValueExcl = round2(
+    allMetrics.reduce((s, m) => s + m.totalSellExclVat, 0)
+  );
+  const materialsBudget = round2(contractValueExcl * (policy.materialsCapPct / 100));
+  const beforeProjectMaterials = round2(
+    allMetrics.reduce((s, m) => {
+      const isLaborOnly =
+        state.projectInfo.projectMode === 'Labor Only' || m.boqItem.scopeType === 'Labor Only';
+      if (isLaborOnly) return s;
+      const itemMatTotal = m.materials.reduce(
+        (ms, mat) => ms + m.boqItem.contractQty * mat.qtyPerBoqUnit * mat.approvedUnitPriceExclVat,
+        0
+      );
+      return s + itemMatTotal;
+    }, 0)
+  );
+  const afterProjectMaterials = round2(
+    Math.max(0, beforeProjectMaterials - oldMatTotalExcl + newMatTotalExcl)
+  );
+  const beforeBudgetRem = round2(materialsBudget - beforeProjectMaterials);
+  const afterBudgetRem = round2(materialsBudget - afterProjectMaterials);
+  const afterBudgetPct =
+    materialsBudget > 0
+      ? round2((afterProjectMaterials / materialsBudget) * 100)
+      : afterProjectMaterials > 0
+      ? 999
+      : 0;
 
+  const isBudgetExceeded =
+    materialsBudget > 0 && afterProjectMaterials > materialsBudget + 0.01;
+  const isBudgetNear =
+    !isBudgetExceeded && materialsBudget > 0 && afterBudgetPct >= 85 && newMatTotalExcl > 0;
   const isLoss = afterCostRatio > 100;
   const isHighRisk = !isLoss && afterCostRatio > 85;
-  const status: ImpactPreviewResult['status'] = isLoss
-    ? 'critical'
-    : isHighRisk
-    ? 'warning'
-    : 'safe';
+
+  const status: ImpactPreviewResult['status'] =
+    isBudgetExceeded || isLoss
+      ? 'critical'
+      : isBudgetNear || isHighRisk
+      ? 'warning'
+      : 'safe';
+
+  const warnings: string[] = [];
+  if (isBudgetExceeded) {
+    warnings.push(
+      lang === 'ar'
+        ? `تجاوز مخصص المواد بمقدار ${formatCurrency(afterProjectMaterials - materialsBudget, currency)} — إجمالي المواد سيصبح ${formatCurrency(afterProjectMaterials, currency)} مقابل المخصص ${formatCurrency(materialsBudget, currency)} (${afterBudgetPct}%).`
+        : `Materials budget exceeded by ${formatCurrency(afterProjectMaterials - materialsBudget, currency)} — total materials will reach ${formatCurrency(afterProjectMaterials, currency)} vs. ${formatCurrency(materialsBudget, currency)} budget (${afterBudgetPct}%).`
+    );
+  } else if (isBudgetNear) {
+    warnings.push(
+      lang === 'ar'
+        ? `استهلاك مخصص المواد سيصل إلى ${afterBudgetPct}% (المتبقي ${formatCurrency(afterBudgetRem, currency)}).`
+        : `Materials budget usage will reach ${afterBudgetPct}% (${formatCurrency(afterBudgetRem, currency)} remaining).`
+    );
+  }
+  if (isLoss) {
+    warnings.push(
+      lang === 'ar'
+        ? `إضافة هذه المادة ترفع تكلفة البند إلى ${afterCostRatio}% من سعر البيع (خسارة).`
+        : `This material raises item cost ratio to ${afterCostRatio}% (loss-making).`
+    );
+  } else if (isHighRisk) {
+    warnings.push(
+      lang === 'ar'
+        ? `إضافة هذه المادة ترفع نسبة تكلفة البند إلى ${afterCostRatio}% (مخاطرة عالية).`
+        : `This material raises item cost ratio to ${afterCostRatio}% (high cost risk).`
+    );
+  }
+
+  const unitLabel = input.unit.trim();
+  const qtyBadge =
+    newTotalReq > 0
+      ? `${formatNumber(newTotalReq, newTotalReq % 1 === 0 ? 0 : 2)}${unitLabel ? ` ${unitLabel}` : ''}`
+      : undefined;
 
   return {
     title: `${boq.itemCode} — ${input.materialName.trim() || (lang === 'ar' ? 'مادة جديدة' : 'New Material')}`,
     subtitle:
       lang === 'ar'
-        ? `تكلفة المادة لكل ${boq.unit}: ${formatCurrency(newLineCost, currency)}`
-        : `Material cost per ${boq.unit}: ${formatCurrency(newLineCost, currency)}`,
+        ? `قيمة المادة: ${formatCurrency(newMatTotalExcl, currency)} · مخصص المواد (${policy.materialsCapPct}%): ${formatCurrency(materialsBudget, currency)}`
+        : `Material value: ${formatCurrency(newMatTotalExcl, currency)} · Materials budget (${policy.materialsCapPct}%): ${formatCurrency(materialsBudget, currency)}`,
     status,
-    warningMessage: isLoss
-      ? lang === 'ar'
-        ? `تعديل هذه المادة يرفع نسبة تكلفة البند إلى ${afterCostRatio}% (خسارة).`
-        : `This material raises item cost ratio to ${afterCostRatio}% (loss-making).`
-      : isHighRisk
-      ? lang === 'ar'
-        ? `تعديل هذه المادة يرفع نسبة تكلفة البند إلى ${afterCostRatio}% (مخاطرة عالية).`
-        : `This material raises item cost ratio to ${afterCostRatio}% (high cost risk).`
-      : undefined,
+    warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? `تكلفة المواد لكل ${boq.unit}` : `Material Cost / ${boq.unit}`,
-        before: formatCurrency(beforeMatUnitCost, currency),
-        after: formatCurrency(afterMatUnitCost, currency),
-        tone: afterMatUnitCost > beforeMatUnitCost ? 'amber' : 'teal',
+        label: lang === 'ar' ? 'استهلاك مخصص المواد' : 'Materials Budget Used',
+        before: formatCurrency(beforeProjectMaterials, currency),
+        after: formatCurrency(afterProjectMaterials, currency),
+        deltaLabel:
+          materialsBudget > 0
+            ? lang === 'ar'
+              ? `${afterBudgetPct}% من ${formatCurrency(materialsBudget, currency)}`
+              : `${afterBudgetPct}% of ${formatCurrency(materialsBudget, currency)}`
+            : undefined,
+        tone: isBudgetExceeded ? 'red' : isBudgetNear ? 'amber' : 'teal',
       },
       {
-        label: lang === 'ar' ? 'نسبة التكلفة المباشرة للبند' : 'BOQ Item Cost Ratio %',
+        label: lang === 'ar' ? 'المتبقي من مخصص المواد' : 'Remaining Materials Budget',
+        before: formatCurrency(beforeBudgetRem, currency),
+        after: formatCurrency(afterBudgetRem, currency),
+        deltaLabel:
+          newMatTotalExcl !== oldMatTotalExcl
+            ? `${newMatTotalExcl > oldMatTotalExcl ? '-' : '+'}${formatCurrency(Math.abs(newMatTotalExcl - oldMatTotalExcl), currency)}`
+            : undefined,
+        tone: isBudgetExceeded ? 'red' : isBudgetNear ? 'amber' : 'emerald',
+      },
+      {
+        label: lang === 'ar' ? 'قيمة هذه المادة للبند' : 'This Material Total Cost',
+        before: formatCurrency(oldMatTotalExcl, currency),
+        after: formatCurrency(newMatTotalExcl, currency),
+        deltaLabel: qtyBadge,
+        tone: newMatTotalExcl > oldMatTotalExcl ? 'amber' : 'default',
+      },
+      {
+        label: lang === 'ar' ? 'نسبة تكلفة البند' : 'Item Cost Ratio',
         before: `${beforeCostRatio}%`,
         after: `${afterCostRatio}%`,
         tone: isLoss ? 'red' : isHighRisk ? 'amber' : 'emerald',
       },
+    ],
+  };
+}
+
+export function computeBulkAssignImpactPreview(
+  state: ProjectState,
+  lang: Language,
+  input: {
+    boqItemIds: string[];
+    laborUnitRate?: number;
+    laborSplits?: LaborSplit[];
+    clearSplits?: boolean;
+  }
+): ImpactPreviewResult | null {
+  if (input.boqItemIds.length === 0) return null;
+
+  const currency = state.projectInfo.currency || 'SAR';
+  const policy = getEffectiveBudgetPolicy(state);
+  const allMetrics = computeAllBoqMetrics(state);
+  const contractValueExcl = round2(
+    allMetrics.reduce((s, m) => s + m.totalSellExclVat, 0)
+  );
+  const laborBudget = round2(contractValueExcl * (policy.laborCapPct / 100));
+
+  const beforeProjectLabor = round2(
+    allMetrics.reduce(
+      (s, m) => s + m.boqItem.contractQty * getEffectiveLaborUnitRate(m.boqItem),
+      0
+    )
+  );
+  const beforeProfit = round2(
+    allMetrics.reduce((s, m) => s + m.expectedProfitExclVat, 0)
+  );
+
+  const targetSet = new Set(input.boqItemIds);
+  let afterProjectLabor = 0;
+  let afterProfit = 0;
+  const lossItems: string[] = [];
+
+  for (const m of allMetrics) {
+    const item = m.boqItem;
+    let nextLaborRate = getEffectiveLaborUnitRate(item);
+
+    if (targetSet.has(item.id)) {
+      if (input.boqItemIds.length === 1 && input.laborSplits && input.laborSplits.length > 0) {
+        const valid = input.laborSplits.filter((sp) => sp.subcontractorName.trim() !== '');
+        if (valid.length > 0) {
+          nextLaborRate = getEffectiveLaborUnitRate({ ...item, laborSplits: valid });
+        }
+      } else if (typeof input.laborUnitRate === 'number' && !Number.isNaN(input.laborUnitRate)) {
+        nextLaborRate = Math.max(0, input.laborUnitRate);
+      } else if (input.clearSplits) {
+        nextLaborRate = item.laborUnitRate;
+      }
+    }
+
+    const itemLabor = round2(item.contractQty * nextLaborRate);
+    afterProjectLabor = round2(afterProjectLabor + itemLabor);
+
+    const directUnit = round2(m.materialUnitCost + nextLaborRate);
+    const itemProfit = round2(m.totalSellExclVat - item.contractQty * directUnit);
+    afterProfit = round2(afterProfit + itemProfit);
+    if (item.sellRateExclVat > 0 && directUnit > item.sellRateExclVat + 0.01) {
+      lossItems.push(item.itemCode);
+    }
+  }
+
+  const beforeRem = round2(laborBudget - beforeProjectLabor);
+  const afterRem = round2(laborBudget - afterProjectLabor);
+  const afterBudgetPct =
+    laborBudget > 0
+      ? round2((afterProjectLabor / laborBudget) * 100)
+      : afterProjectLabor > 0
+      ? 999
+      : 0;
+
+  const isExceeded = laborBudget > 0 && afterProjectLabor > laborBudget + 0.01;
+  const isNear = !isExceeded && laborBudget > 0 && afterBudgetPct >= 85;
+  const status: ImpactPreviewResult['status'] =
+    isExceeded || lossItems.length > 0 ? 'critical' : isNear ? 'warning' : 'safe';
+
+  const warnings: string[] = [];
+  if (isExceeded) {
+    warnings.push(
+      lang === 'ar'
+        ? `تجاوز مخصص المصنعية بمقدار ${formatCurrency(afterProjectLabor - laborBudget, currency)} — إجمالي المصنعية سيصبح ${formatCurrency(afterProjectLabor, currency)} مقابل المخصص ${formatCurrency(laborBudget, currency)} (${afterBudgetPct}%).`
+        : `Labor budget exceeded by ${formatCurrency(afterProjectLabor - laborBudget, currency)} — total labor will reach ${formatCurrency(afterProjectLabor, currency)} vs. ${formatCurrency(laborBudget, currency)} (${afterBudgetPct}%).`
+    );
+  } else if (isNear) {
+    warnings.push(
+      lang === 'ar'
+        ? `استهلاك مخصص المصنعية سيصل إلى ${afterBudgetPct}% (المتبقي ${formatCurrency(afterRem, currency)}).`
+        : `Labor budget usage will reach ${afterBudgetPct}% (${formatCurrency(afterRem, currency)} remaining).`
+    );
+  }
+  if (lossItems.length > 0) {
+    warnings.push(
+      lang === 'ar'
+        ? `سعر المصنعية يجعل البنود التالية محققة للخسارة: ${lossItems.join('، ')}.`
+        : `This labor rate makes the following item(s) loss-making: ${lossItems.join(', ')}.`
+    );
+  }
+
+  return {
+    title:
+      lang === 'ar'
+        ? `إسناد مصنعية (${input.boqItemIds.length} ${input.boqItemIds.length === 1 ? 'بند' : 'بنود'})`
+        : `Labor Assignment (${input.boqItemIds.length} item${input.boqItemIds.length === 1 ? '' : 's'})`,
+    subtitle:
+      lang === 'ar'
+        ? `مخصص المصنعية بالمشروع (${policy.laborCapPct}%): ${formatCurrency(laborBudget, currency)}`
+        : `Project labor budget (${policy.laborCapPct}%): ${formatCurrency(laborBudget, currency)}`,
+    status,
+    warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
+    metrics: [
       {
-        label: lang === 'ar' ? 'إجمالي احتياج العقد من المادة' : 'Total Contract Material Need',
-        before: existingMat ? `${formatNumber(oldTotalReq)} ${existingMat.unit}` : '0',
-        after: `${formatNumber(newTotalReq)} ${input.unit || 'Unit'}`,
+        label: lang === 'ar' ? 'استهلاك مخصص المصنعية' : 'Labor Budget Used',
+        before: formatCurrency(beforeProjectLabor, currency),
+        after: formatCurrency(afterProjectLabor, currency),
+        deltaLabel:
+          laborBudget > 0
+            ? lang === 'ar'
+              ? `${afterBudgetPct}% من ${formatCurrency(laborBudget, currency)}`
+              : `${afterBudgetPct}% of ${formatCurrency(laborBudget, currency)}`
+            : undefined,
+        tone: isExceeded ? 'red' : isNear ? 'amber' : 'teal',
+      },
+      {
+        label: lang === 'ar' ? 'المتبقي من مخصص المصنعية' : 'Remaining Labor Budget',
+        before: formatCurrency(beforeRem, currency),
+        after: formatCurrency(afterRem, currency),
+        tone: isExceeded ? 'red' : isNear ? 'amber' : 'emerald',
+      },
+      {
+        label: lang === 'ar' ? 'الهامش التقديري للمشروع' : 'Project Estimated Margin',
+        before: formatCurrency(beforeProfit, currency),
+        after: formatCurrency(afterProfit, currency),
+        tone: afterProfit < 0 ? 'red' : 'emerald',
+      },
+    ],
+  };
+}
+
+export function computeEquipmentRentalImpactPreview(
+  state: ProjectState,
+  lang: Language,
+  input: {
+    editingRentalId: string | null;
+    equipmentName: string;
+    lessorName: string;
+    rateType: RentalRateType;
+    rateExclVat: number;
+    startDate: string;
+    returnDate?: string;
+  }
+): ImpactPreviewResult {
+  const currency = state.projectInfo.currency || 'SAR';
+  const policy = getEffectiveBudgetPolicy(state);
+  const todayIso = todayLocal();
+
+  const contractValueExcl = round2(
+    state.boqItems.reduce((s, b) => s + b.contractQty * b.sellRateExclVat, 0)
+  );
+  const equipmentBudget = round2(contractValueExcl * (policy.equipmentCapPct / 100));
+
+  const allRentals = computeEquipmentRentalMetrics(state, todayIso);
+  const existing = input.editingRentalId
+    ? allRentals.find((r) => r.rental.id === input.editingRentalId)
+    : undefined;
+  const beforeEquipmentExcl = round2(allRentals.reduce((s, r) => s + r.totalExclVat, 0));
+
+  const rateNum = Math.max(0, Number(input.rateExclVat) || 0);
+  const dailyRateExcl = input.rateType === 'monthly' ? round2(rateNum / 30) : round2(rateNum);
+  const vatRate = input.lessorName.trim()
+    ? getPartnerVatRate(state, 'supplier', input.lessorName.trim())
+    : state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
+  const dailyIncl = round2(dailyRateExcl * (1 + vatRate));
+
+  const effectiveEnd = input.returnDate?.trim() || todayIso;
+  const startMs = Date.parse(input.startDate);
+  const endMs = Date.parse(effectiveEnd);
+  const activeDays =
+    Number.isNaN(startMs) || Number.isNaN(endMs)
+      ? 1
+      : Math.max(1, Math.floor((endMs - startMs) / 86400000) + 1);
+  const newRentalExcl = round2(activeDays * dailyRateExcl);
+
+  const afterEquipmentExcl = round2(
+    Math.max(0, beforeEquipmentExcl - (existing?.totalExclVat ?? 0) + newRentalExcl)
+  );
+  const beforeRem = round2(equipmentBudget - beforeEquipmentExcl);
+  const afterRem = round2(equipmentBudget - afterEquipmentExcl);
+  const afterBudgetPct =
+    equipmentBudget > 0
+      ? round2((afterEquipmentExcl / equipmentBudget) * 100)
+      : afterEquipmentExcl > 0
+      ? 999
+      : 0;
+
+  const isExceeded = equipmentBudget > 0 && afterEquipmentExcl > equipmentBudget + 0.01;
+  const isNear = !isExceeded && equipmentBudget > 0 && afterBudgetPct >= 85 && newRentalExcl > 0;
+  const status: ImpactPreviewResult['status'] = isExceeded
+    ? 'critical'
+    : isNear
+    ? 'warning'
+    : 'safe';
+
+  const warnings: string[] = [];
+  if (isExceeded) {
+    warnings.push(
+      lang === 'ar'
+        ? `تجاوز مخصص تأجير المعدات بمقدار ${formatCurrency(afterEquipmentExcl - equipmentBudget, currency)} — إجمالي المعدات سيصبح ${formatCurrency(afterEquipmentExcl, currency)} مقابل المخصص ${formatCurrency(equipmentBudget, currency)} (${afterBudgetPct}%).`
+        : `Equipment budget exceeded by ${formatCurrency(afterEquipmentExcl - equipmentBudget, currency)} — total rentals will reach ${formatCurrency(afterEquipmentExcl, currency)} vs. ${formatCurrency(equipmentBudget, currency)} (${afterBudgetPct}%).`
+    );
+  } else if (isNear) {
+    warnings.push(
+      lang === 'ar'
+        ? `استهلاك مخصص تأجير المعدات سيصل إلى ${afterBudgetPct}% (المتبقي ${formatCurrency(afterRem, currency)}).`
+        : `Equipment budget usage will reach ${afterBudgetPct}% (${formatCurrency(afterRem, currency)} remaining).`
+    );
+  }
+
+  return {
+    title: input.equipmentName.trim() || (lang === 'ar' ? 'تأجير معدة' : 'Equipment Rental'),
+    subtitle:
+      lang === 'ar'
+        ? `أجر اليوم شامل الضريبة: ${formatCurrency(dailyIncl, currency)} · مخصص المعدات (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`
+        : `Daily rate incl. VAT: ${formatCurrency(dailyIncl, currency)} · Equipment budget (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`,
+    status,
+    warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
+    metrics: [
+      {
+        label: lang === 'ar' ? 'استهلاك مخصص المعدات' : 'Equipment Budget Used',
+        before: formatCurrency(beforeEquipmentExcl, currency),
+        after: formatCurrency(afterEquipmentExcl, currency),
+        deltaLabel:
+          equipmentBudget > 0
+            ? lang === 'ar'
+              ? `${afterBudgetPct}% من ${formatCurrency(equipmentBudget, currency)}`
+              : `${afterBudgetPct}% of ${formatCurrency(equipmentBudget, currency)}`
+            : undefined,
+        tone: isExceeded ? 'red' : isNear ? 'amber' : 'teal',
+      },
+      {
+        label: lang === 'ar' ? 'المتبقي من مخصص المعدات' : 'Remaining Equipment Budget',
+        before: formatCurrency(beforeRem, currency),
+        after: formatCurrency(afterRem, currency),
+        tone: isExceeded ? 'red' : isNear ? 'amber' : 'emerald',
+      },
+      {
+        label: lang === 'ar' ? `تكلفة هذه المعدة (${activeDays} يوم)` : `This Rental (${activeDays}d)`,
+        before: formatCurrency(existing?.totalExclVat ?? 0, currency),
+        after: formatCurrency(newRentalExcl, currency),
+        deltaLabel:
+          input.rateType === 'monthly'
+            ? lang === 'ar'
+              ? `${formatCurrency(dailyRateExcl, currency)}/يوم`
+              : `${formatCurrency(dailyRateExcl, currency)}/day`
+            : undefined,
         tone: 'default',
       },
     ],

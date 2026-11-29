@@ -6,7 +6,9 @@ import {
   Clock,
   CreditCard,
   Edit3,
+  Eye,
   FileSpreadsheet,
+  FileText,
   HardHat,
   PackageCheck,
   Plus,
@@ -15,11 +17,15 @@ import {
   Trash2,
   User,
   Wallet,
+  Wrench,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
 import {
+  ActiveTab,
   AlertActionTarget,
+  ClientReceipt,
+  DocumentStudioRequest,
   Language,
   PartnerEntityType,
   PartnerProfile,
@@ -29,6 +35,7 @@ import {
   SubcontractorPayment,
 } from '../types';
 import {
+  computeEquipmentRentalMetrics,
   computeSupplyMetrics,
   formatCurrency,
   formatNumber,
@@ -43,11 +50,21 @@ import {
   computeContractorPaymentImpactPreview,
   computeSupplierPaymentImpactPreview,
 } from '../utils/impactPreview';
-import { findPartnerProfile, formatPartnerSummary } from '../utils/partners';
+import { findPartnerProfile, formatPartnerSummary, getProjectPartnerNames } from '../utils/partners';
 import { FocusedEntryView, INPUT_CLS, LABEL_CLS, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { FieldError } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { computeReportEligibility } from '../utils/reportEligibility';
+import {
+  computeClientCollectionsSummary,
+  computeContractorSettlementSummary,
+  formatInstallmentLabel,
+} from '../utils/settlementLedger';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
+import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
+import { buildPartnerAccountBrief } from '../utils/briefBuilders';
+import { QuickPartnerModal } from './QuickPartnerModal';
 
 interface AccountsModuleProps {
   state: ProjectState;
@@ -59,7 +76,13 @@ interface AccountsModuleProps {
   onUpdateSupplyPayment: (deliveryId: string, payment: PaymentInstallment) => void;
   onAddSupplierLumpPayment: (supplierName: string, amountInclVat: number, date: string, note: string) => boolean;
   onDeleteSupplyPayment: (deliveryId: string, paymentId: string) => void;
+  onAddClientReceipt: (receipt: ClientReceipt) => void;
+  onUpdateClientReceipt: (receipt: ClientReceipt) => void;
+  onDeleteClientReceipt: (id: string) => void;
   onSavePartner: (partner: PartnerProfile) => void;
+  onNavigate?: (tab: ActiveTab) => void;
+  onCreateModuleReport?: (kind: 'accounts_summary', sourceTab: ActiveTab) => void;
+  onOpenStudio?: (req: DocumentStudioRequest) => void;
   initialAction?: (AlertActionTarget & { nonce: number }) | null;
   onConsumeAction?: () => void;
 }
@@ -76,6 +99,8 @@ interface SubcontractorAssignedItemRow {
   executedQty: number;
   earnedExclVat: number;
   earnedInclVat: number;
+  paidInclVat: number;
+  remainingInclVat: number;
 }
 
 interface SubcontractorAccountSummary {
@@ -86,6 +111,7 @@ interface SubcontractorAccountSummary {
   earnedExclVat: number;
   earnedInclVat: number;
   paidInclVat: number;
+  unallocatedPaidInclVat: number;
   netBalanceDueInclVat: number;
   measurementsCount: number;
   paymentsCount: number;
@@ -94,6 +120,7 @@ interface SubcontractorAccountSummary {
 interface SupplierAccountSummary {
   name: string;
   deliveriesCount: number;
+  rentalsCount: number;
   assignedMaterialsCount: number;
   totalExclVat: number;
   totalVat: number;
@@ -112,7 +139,13 @@ export function AccountsModule({
   onUpdateSupplyPayment,
   onAddSupplierLumpPayment,
   onDeleteSupplyPayment,
+  onAddClientReceipt,
+  onUpdateClientReceipt,
+  onDeleteClientReceipt,
   onSavePartner,
+  onNavigate,
+  onCreateModuleReport,
+  onOpenStudio,
   initialAction,
   onConsumeAction,
 }: AccountsModuleProps) {
@@ -120,9 +153,10 @@ export function AccountsModule({
   const { confirm, toast } = useFeedback();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
 
-  const [accountType, setAccountType] = useState<'subcontractors' | 'suppliers'>('subcontractors');
+  const [accountType, setAccountType] = useState<'subcontractors' | 'suppliers' | 'client'>('subcontractors');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPartyName, setSelectedPartyName] = useState<string | null>(null);
+  const [quickPartnerRole, setQuickPartnerRole] = useState<PartnerRole | null>(null);
 
   // Edit Partner Details Modal
   const [editPartnerModal, setEditPartnerModal] = useState<{
@@ -150,10 +184,19 @@ export function AccountsModule({
   // Subcontractor Payment Modal
   const [subPayModalOpen, setSubPayModalOpen] = useState(false);
   const [subPayContractor, setSubPayContractor] = useState('');
+  const [subPayPhase, setSubPayPhase] = useState('');
   const [subPayBoqId, setSubPayBoqId] = useState('');
   const [subPayDate, setSubPayDate] = useState(todayLocal());
   const [subPayAmount, setSubPayAmount] = useState<number>(0);
   const [subPayNote, setSubPayNote] = useState('');
+
+  // Client Collection / Receipt Modal
+  const [clientReceiptModalOpen, setClientReceiptModalOpen] = useState(false);
+  const [editingClientReceiptId, setEditingClientReceiptId] = useState<string | null>(null);
+  const [clientReceiptPhase, setClientReceiptPhase] = useState('');
+  const [clientReceiptDate, setClientReceiptDate] = useState(todayLocal());
+  const [clientReceiptAmount, setClientReceiptAmount] = useState<number>(0);
+  const [clientReceiptNote, setClientReceiptNote] = useState('');
 
   // Supplier Invoice Payment Modal
   const [supPayDeliveryId, setSupPayDeliveryId] = useState<string | null>(null);
@@ -161,35 +204,21 @@ export function AccountsModule({
   const [supPayAmount, setSupPayAmount] = useState<number>(0);
   const [supPayNote, setSupPayNote] = useState('');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
 
   const subcontractorPayments = state.subcontractorPayments ?? [];
+  const clientReceipts = state.clientReceipts ?? [];
+  const clientSummary = useMemo(() => computeClientCollectionsSummary(state), [state]);
   const supplyMetrics = useMemo(() => computeSupplyMetrics(state), [state]);
+  const rentalMetrics = useMemo(() => computeEquipmentRentalMetrics(state), [state]);
 
-  // Aggregate all Subcontractors
+  // Aggregate project-scoped Subcontractors only (does not leak global company directory)
   const subcontractorAccounts = useMemo<SubcontractorAccountSummary[]>(() => {
-    const namesSet = new Set<string>();
-    (state.partners ?? [])
-      .filter((p) => p.role === 'subcontractor' && p.name.trim())
-      .forEach((p) => namesSet.add(p.name.trim()));
-    state.boqItems.forEach((b) => {
-      if (b.laborSplits && b.laborSplits.length > 0) {
-        b.laborSplits.forEach((sp) => {
-          if (sp.subcontractorName.trim()) namesSet.add(sp.subcontractorName.trim());
-        });
-      } else if (b.laborSubcontractorName.trim()) {
-        namesSet.add(b.laborSubcontractorName.trim());
-      }
-    });
-    state.progressMeasurements.forEach((pm) => {
-      if (pm.subcontractorName.trim()) namesSet.add(pm.subcontractorName.trim());
-    });
-    subcontractorPayments.forEach((sp) => {
-      if (sp.subcontractorName.trim()) namesSet.add(sp.subcontractorName.trim());
-    });
+    const names = getProjectPartnerNames(state, 'subcontractor');
 
     const accounts: SubcontractorAccountSummary[] = [];
 
-    for (const name of Array.from(namesSet)) {
+    for (const name of names) {
       const assignedItems: SubcontractorAssignedItemRow[] = [];
 
       for (const boq of state.boqItems) {
@@ -229,13 +258,20 @@ export function AccountsModule({
           unitRateExclVat = boq.laborUnitRate;
         }
 
-        if (isAssignedToBoq || executedQty > 0) {
+        const itemPaidInclVat = round2(
+          subcontractorPayments
+            .filter((p) => p.subcontractorName === name && p.boqItemId === boq.id)
+            .reduce((s, p) => s + p.amountInclVat, 0)
+        );
+
+        if (isAssignedToBoq || executedQty > 0 || itemPaidInclVat > 0) {
           const effectiveRate = getSubcontractorRateForItem(boq, name);
           const partyVat = getPartnerVatRate(state, 'subcontractor', name);
           const assignedExclVat = round2(allocatedQty * unitRateExclVat);
           const assignedInclVat = round2(assignedExclVat * (1 + partyVat));
           const earnedExclVat = round2(executedQty * effectiveRate);
           const earnedInclVat = round2(earnedExclVat * (1 + partyVat));
+          const remainingInclVat = round2(earnedInclVat - itemPaidInclVat);
 
           assignedItems.push({
             boqItemId: boq.id,
@@ -249,6 +285,8 @@ export function AccountsModule({
             executedQty,
             earnedExclVat,
             earnedInclVat,
+            paidInclVat: itemPaidInclVat,
+            remainingInclVat,
           });
         }
       }
@@ -268,6 +306,10 @@ export function AccountsModule({
 
       const payments = subcontractorPayments.filter((p) => p.subcontractorName === name);
       const paidInclVat = round2(payments.reduce((s, p) => s + p.amountInclVat, 0));
+      const allocatedPaidInclVat = round2(
+        assignedItems.reduce((s, r) => s + r.paidInclVat, 0)
+      );
+      const unallocatedPaidInclVat = round2(paidInclVat - allocatedPaidInclVat);
       const netBalanceDueInclVat = round2(earnedInclVat - paidInclVat);
       const measurementsCount = state.progressMeasurements.filter(
         (pm) => pm.subcontractorName === name
@@ -281,6 +323,7 @@ export function AccountsModule({
         earnedExclVat,
         earnedInclVat,
         paidInclVat,
+        unallocatedPaidInclVat,
         netBalanceDueInclVat,
         measurementsCount,
         paymentsCount: payments.length,
@@ -289,33 +332,16 @@ export function AccountsModule({
 
     return accounts.sort((a, b) => b.netBalanceDueInclVat - a.netBalanceDueInclVat);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.partners, state.boqItems, state.progressMeasurements, subcontractorPayments, lang]);
+  }, [state.projectPartnerNames, state.partners, state.boqItems, state.progressMeasurements, subcontractorPayments, lang]);
 
-  // Aggregate all Suppliers
+  // Aggregate project-scoped Suppliers & Equipment Lessors only
   const supplierAccounts = useMemo<SupplierAccountSummary[]>(() => {
-    const namesSet = new Set<string>();
-    (state.partners ?? [])
-      .filter((p) => p.role === 'supplier' && p.name.trim())
-      .forEach((p) => namesSet.add(p.name.trim()));
-    state.boqItems.forEach((b) => {
-      if (
-        b.primarySupplierName &&
-        b.scopeType !== 'Labor Only' &&
-        !b.primarySupplierName.startsWith('N/A')
-      ) {
-        namesSet.add(b.primarySupplierName.trim());
-      }
-    });
-    state.materialRecipes.forEach((m) => {
-      if (m.assignedSupplierName?.trim()) namesSet.add(m.assignedSupplierName.trim());
-    });
-    state.supplyDeliveries.forEach((d) => {
-      if (d.supplierName.trim()) namesSet.add(d.supplierName.trim());
-    });
+    const names = getProjectPartnerNames(state, 'supplier');
 
     const accounts: SupplierAccountSummary[] = [];
-    for (const name of Array.from(namesSet)) {
+    for (const name of names) {
       const deliveries = supplyMetrics.filter((sm) => sm.delivery.supplierName === name);
+      const rentals = rentalMetrics.filter((rm) => rm.rental.lessorName === name);
       const assignedMaterialsCount = state.materialRecipes.filter((m) => {
         const boq = state.boqItems.find((b) => b.id === m.boqItemId);
         if (!boq || boq.scopeType === 'Labor Only') return false;
@@ -323,15 +349,28 @@ export function AccountsModule({
         return effectiveSupplier === name;
       }).length;
 
-      const totalExclVat = round2(deliveries.reduce((s, d) => s + d.totalExclVat, 0));
-      const totalVat = round2(deliveries.reduce((s, d) => s + d.vatAmount, 0));
-      const totalInclVat = round2(deliveries.reduce((s, d) => s + d.totalInclVat, 0));
-      const paidInclVat = round2(deliveries.reduce((s, d) => s + d.paidAmountInclVat, 0));
+      const totalExclVat = round2(
+        deliveries.reduce((s, d) => s + d.totalExclVat, 0) +
+          rentals.reduce((s, r) => s + r.totalExclVat, 0)
+      );
+      const totalVat = round2(
+        deliveries.reduce((s, d) => s + d.vatAmount, 0) +
+          rentals.reduce((s, r) => s + r.vatAmount, 0)
+      );
+      const totalInclVat = round2(
+        deliveries.reduce((s, d) => s + d.totalInclVat, 0) +
+          rentals.reduce((s, r) => s + r.totalInclVat, 0)
+      );
+      const paidInclVat = round2(
+        deliveries.reduce((s, d) => s + d.paidAmountInclVat, 0) +
+          rentals.reduce((s, r) => s + r.paidAmountInclVat, 0)
+      );
       const netBalanceDueInclVat = round2(totalInclVat - paidInclVat);
 
       accounts.push({
         name,
         deliveriesCount: deliveries.length,
+        rentalsCount: rentals.length,
         assignedMaterialsCount,
         totalExclVat,
         totalVat,
@@ -342,7 +381,7 @@ export function AccountsModule({
     }
 
     return accounts.sort((a, b) => b.netBalanceDueInclVat - a.netBalanceDueInclVat);
-  }, [state.partners, state.boqItems, state.materialRecipes, state.supplyDeliveries, supplyMetrics]);
+  }, [state.projectPartnerNames, state.partners, state.boqItems, state.materialRecipes, state.supplyDeliveries, state.equipmentRentals, supplyMetrics, rentalMetrics]);
 
   const filteredSubcontractors = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -387,12 +426,37 @@ export function AccountsModule({
     [supplierAccounts]
   );
 
-  const openSubPaymentModal = (contractorName: string, suggestedBalance = 0) => {
+  const openSubPaymentModal = (
+    contractorName: string,
+    suggestedBalance = 0,
+    presetPhase = ''
+  ) => {
     setSubPayContractor(contractorName);
     const matchingAcc = subcontractorAccounts.find((a) => a.name === contractorName);
-    setSubPayBoqId(matchingAcc?.assignedItems[0]?.boqItemId ?? '');
+    const firstPendingItem = matchingAcc?.assignedItems.find((r) => r.remainingInclVat > 0.01);
+    const contractorSettlement = computeContractorSettlementSummary(state, contractorName);
+    const chosenPhase =
+      presetPhase &&
+      contractorSettlement.eligiblePhases.some((ph) => ph.phaseName === presetPhase)
+        ? presetPhase
+        : contractorSettlement.eligiblePhases.length === 1
+        ? contractorSettlement.eligiblePhases[0].phaseName
+        : '';
+    setSubPayPhase(chosenPhase);
+    setSubPayBoqId(firstPendingItem?.boqItemId ?? '');
     setSubPayDate(todayLocal());
-    setSubPayAmount(suggestedBalance > 0 ? round2(suggestedBalance) : 0);
+    const phaseMatch = chosenPhase
+      ? contractorSettlement.eligiblePhases.find((ph) => ph.phaseName === chosenPhase)
+      : undefined;
+    const initialSuggested =
+      suggestedBalance > 0
+        ? round2(suggestedBalance)
+        : phaseMatch
+        ? phaseMatch.remainingInclVat
+        : matchingAcc && matchingAcc.netBalanceDueInclVat > 0.01
+        ? matchingAcc.netBalanceDueInclVat
+        : 0;
+    setSubPayAmount(initialSuggested);
     setSubPayNote('');
     setSavedNotice(null);
     setEditingSubPaymentId(null);
@@ -402,6 +466,7 @@ export function AccountsModule({
 
   const openEditSubPayment = (p: SubcontractorPayment) => {
     setSubPayContractor(p.subcontractorName);
+    setSubPayPhase(p.phaseName ?? '');
     setSubPayBoqId(p.boqItemId ?? '');
     setSubPayDate(p.date);
     setSubPayAmount(p.amountInclVat);
@@ -410,6 +475,77 @@ export function AccountsModule({
     setEditingSubPaymentId(p.id);
     setFormError(null);
     setSubPayModalOpen(true);
+  };
+
+  const openNewClientReceipt = (presetPhase = '') => {
+    const validPhase =
+      presetPhase && clientSummary.eligiblePhases.some((p) => p.phaseName === presetPhase)
+        ? presetPhase
+        : clientSummary.eligiblePhases[0]?.phaseName ?? '';
+    const phaseInfo = clientSummary.eligiblePhases.find((p) => p.phaseName === validPhase);
+    setClientReceiptPhase(validPhase);
+    setClientReceiptDate(todayLocal());
+    setClientReceiptAmount(
+      phaseInfo ? phaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat
+    );
+    setClientReceiptNote('');
+    setEditingClientReceiptId(null);
+    setFormError(null);
+    setSavedNotice(null);
+    setClientReceiptModalOpen(true);
+  };
+
+  const openEditClientReceipt = (r: ClientReceipt) => {
+    setClientReceiptPhase(r.phaseName ?? '');
+    setClientReceiptDate(r.date);
+    setClientReceiptAmount(r.amountInclVat);
+    setClientReceiptNote(r.note);
+    setEditingClientReceiptId(r.id);
+    setFormError(null);
+    setSavedNotice(null);
+    setClientReceiptModalOpen(true);
+  };
+
+  const handleClientReceiptSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    const amt = round2(clientReceiptAmount);
+    if (amt <= 0) return setFormError(L('أدخل مبلغ التحصيل.', 'Enter the collected amount.'));
+    if (editingClientReceiptId) {
+      const orig = clientReceipts.find((r) => r.id === editingClientReceiptId);
+      if (orig) {
+        onUpdateClientReceipt({
+          ...orig,
+          date: clientReceiptDate,
+          phaseName: clientReceiptPhase.trim() || undefined,
+          amountInclVat: amt,
+          note: clientReceiptNote.trim(),
+        });
+      }
+      toast(L('تم حفظ تعديل التحصيل.', 'Collection updated.'));
+      setEditingClientReceiptId(null);
+      setClientReceiptModalOpen(false);
+      return;
+    }
+    onAddClientReceipt({
+      id: `cr-${Date.now()}`,
+      date: clientReceiptDate,
+      phaseName: clientReceiptPhase.trim() || undefined,
+      amountInclVat: amt,
+      note: clientReceiptNote.trim(),
+    });
+    setClientReceiptAmount(0);
+    setClientReceiptNote('');
+    setSavedNotice(
+      L(
+        `تم تسجيل تحصيل ${formatCurrency(amt, currency)}${
+          clientReceiptPhase ? ` — ${clientReceiptPhase}` : ''
+        }`,
+        `Recorded collection of ${formatCurrency(amt, currency)}${
+          clientReceiptPhase ? ` — ${clientReceiptPhase}` : ''
+        }`
+      )
+    );
   };
 
   useEffect(() => {
@@ -442,6 +578,7 @@ export function AccountsModule({
           date: subPayDate,
           subcontractorName: subPayContractor.trim(),
           boqItemId: subPayBoqId || undefined,
+          phaseName: subPayPhase.trim() || undefined,
           amountInclVat: paidVal,
           note: subPayNote.trim(),
         });
@@ -456,6 +593,7 @@ export function AccountsModule({
       date: subPayDate,
       subcontractorName: subPayContractor.trim(),
       boqItemId: subPayBoqId || undefined,
+      phaseName: subPayPhase.trim() || undefined,
       amountInclVat: paidVal,
       note: subPayNote.trim(),
     });
@@ -573,12 +711,15 @@ export function AccountsModule({
     const ledgerRows = [
       ...measurements.map((pm) => {
         const boq = state.boqItems.find((b) => b.id === pm.boqItemId);
+        const boqLabel = boq
+          ? `${lang === 'ar' ? boq.descriptionAr : boq.descriptionEn} (${boq.itemCode})`
+          : '';
         const incl = getMeasurementPayable(state, pm).incl;
         return {
           [lang === 'ar' ? 'التاريخ' : 'Date']: pm.date,
           [lang === 'ar' ? 'النوع' : 'Type']:
             lang === 'ar' ? 'مستخلص إنجاز' : 'Progress Certificate',
-          [lang === 'ar' ? 'البند' : 'BOQ Item']: boq?.itemCode ?? '',
+          [lang === 'ar' ? 'البند' : 'BOQ Item']: boqLabel,
           [lang === 'ar' ? 'البيان' : 'Description']: `${pm.phaseName} (${formatNumber(
             pm.newlyExecutedQty
           )} ${boq?.unit ?? ''})`,
@@ -588,10 +729,15 @@ export function AccountsModule({
       }),
       ...payments.map((p) => {
         const boq = p.boqItemId ? state.boqItems.find((b) => b.id === p.boqItemId) : undefined;
+        const boqLabel = boq
+          ? `${lang === 'ar' ? boq.descriptionAr : boq.descriptionEn} (${boq.itemCode})`
+          : lang === 'ar'
+          ? 'دفعة عامة (على الحساب)'
+          : 'General (On Account)';
         return {
           [lang === 'ar' ? 'التاريخ' : 'Date']: p.date,
           [lang === 'ar' ? 'النوع' : 'Type']: lang === 'ar' ? 'دفعة سداد' : 'Payment',
-          [lang === 'ar' ? 'البند' : 'BOQ Item']: boq?.itemCode ?? '—',
+          [lang === 'ar' ? 'البند' : 'BOQ Item']: boqLabel,
           [lang === 'ar' ? 'البيان' : 'Description']: p.note || '—',
           [lang === 'ar' ? 'له / مستحق (شامل 15%)' : 'Earned Incl. VAT']: 0,
           [lang === 'ar' ? 'مدفوع (شامل 15%)' : 'Paid Incl. VAT']: p.amountInclVat,
@@ -612,12 +758,14 @@ export function AccountsModule({
         { label: t(lang, 'netBalanceDue'), value: acc.netBalanceDueInclVat },
       ],
       detailRows: acc.assignedItems.map((r) => ({
-        [t(lang, 'itemCode')]: r.itemCode,
         [t(lang, 'description')]: r.description,
+        [t(lang, 'itemCode')]: r.itemCode,
         [t(lang, 'allocatedQtyLabel')]: r.allocatedQty,
         [t(lang, 'laborUnitRate')]: r.unitRateExclVat,
         [t(lang, 'cumulativeExecuted')]: r.executedQty,
         [t(lang, 'earnedValueIncl')]: r.earnedInclVat,
+        [t(lang, 'paidAmount')]: r.paidInclVat,
+        [t(lang, 'remainingBalance')]: r.remainingInclVat,
       })),
       detailSheetName: 'BOQ_Breakdown',
       transactionRows: ledgerRows,
@@ -628,6 +776,7 @@ export function AccountsModule({
   const handleExportSupplierStatement = async (acc: SupplierAccountSummary) => {
     const { exportAccountStatementExcel } = await loadExcel();
     const deliveries = supplyMetrics.filter((sm) => sm.delivery.supplierName === acc.name);
+    const rentals = rentalMetrics.filter((rm) => rm.rental.lessorName === acc.name);
     const txRows: Record<string, unknown>[] = [];
     for (const sm of deliveries) {
       for (const p of sm.delivery.payments) {
@@ -635,6 +784,17 @@ export function AccountsModule({
           [t(lang, 'paymentDate')]: p.date,
           [t(lang, 'itemCode')]: sm.boqItem?.itemCode ?? '',
           [t(lang, 'material')]: sm.material?.materialName ?? '',
+          [t(lang, 'paidAmount')]: p.amountInclVat,
+          [t(lang, 'paymentNote')]: p.note,
+        });
+      }
+    }
+    for (const rm of rentals) {
+      for (const p of rm.rental.payments) {
+        txRows.push({
+          [t(lang, 'paymentDate')]: p.date,
+          [t(lang, 'itemCode')]: rm.boqItem?.itemCode ?? L('معدة', 'Equipment'),
+          [t(lang, 'material')]: `${L('إيجار', 'Rental')}: ${rm.rental.equipmentName}`,
           [t(lang, 'paidAmount')]: p.amountInclVat,
           [t(lang, 'paymentNote')]: p.note,
         });
@@ -652,17 +812,30 @@ export function AccountsModule({
         { label: t(lang, 'totalPaidToSuppliers'), value: acc.paidInclVat },
         { label: t(lang, 'netBalanceDue'), value: acc.netBalanceDueInclVat },
       ],
-      detailRows: deliveries.map((sm) => ({
-        [t(lang, 'deliveryDate')]: sm.delivery.date,
-        [t(lang, 'itemCode')]: sm.boqItem?.itemCode ?? '',
-        [t(lang, 'material')]: sm.material?.materialName ?? '',
-        [t(lang, 'deliveredQty')]: sm.delivery.deliveredQty,
-        [t(lang, 'exclVat')]: sm.totalExclVat,
-        [t(lang, 'inclVat')]: sm.totalInclVat,
-        [t(lang, 'paidAmount')]: sm.paidAmountInclVat,
-        [t(lang, 'remainingBalance')]: sm.remainingBalanceInclVat,
-        [t(lang, 'paymentStatus')]: sm.paymentStatus,
-      })),
+      detailRows: [
+        ...deliveries.map((sm) => ({
+          [t(lang, 'deliveryDate')]: sm.delivery.date,
+          [t(lang, 'itemCode')]: sm.boqItem?.itemCode ?? '',
+          [t(lang, 'material')]: sm.material?.materialName ?? '',
+          [t(lang, 'deliveredQty')]: sm.delivery.deliveredQty,
+          [t(lang, 'exclVat')]: sm.totalExclVat,
+          [t(lang, 'inclVat')]: sm.totalInclVat,
+          [t(lang, 'paidAmount')]: sm.paidAmountInclVat,
+          [t(lang, 'remainingBalance')]: sm.remainingBalanceInclVat,
+          [t(lang, 'paymentStatus')]: sm.paymentStatus,
+        })),
+        ...rentals.map((rm) => ({
+          [t(lang, 'deliveryDate')]: rm.rental.startDate,
+          [t(lang, 'itemCode')]: rm.boqItem?.itemCode ?? L('إيجار معدة', 'Equipment'),
+          [t(lang, 'material')]: `${rm.rental.equipmentName} (${rm.activeDays} ${L('يوم', 'd')})`,
+          [t(lang, 'deliveredQty')]: rm.activeDays,
+          [t(lang, 'exclVat')]: rm.totalExclVat,
+          [t(lang, 'inclVat')]: rm.totalInclVat,
+          [t(lang, 'paidAmount')]: rm.paidAmountInclVat,
+          [t(lang, 'remainingBalance')]: rm.remainingBalanceInclVat,
+          [t(lang, 'paymentStatus')]: rm.paymentStatus,
+        })),
+      ],
       detailSheetName: 'Supplier_Invoices',
       transactionRows: txRows,
       transactionSheetName: 'Payment_Installments',
@@ -671,11 +844,206 @@ export function AccountsModule({
 
   const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
 
+  // Focused, distraction-free Client Collection Entry View
+  if (clientReceiptModalOpen) {
+    const isEdit = !!editingClientReceiptId;
+    const selectableClientPhases = isEdit
+      ? clientSummary.phases
+      : clientSummary.eligiblePhases;
+    const chosenPhaseInfo = clientSummary.phases.find(
+      (p) => p.phaseName === clientReceiptPhase
+    );
+
+    return (
+      <FocusedEntryView
+        lang={lang}
+        title={
+          isEdit
+            ? L('تعديل دفعة محصّلة من المالك', 'Edit Client Collection')
+            : L('تسجيل دفعة محصّلة من المالك', 'Record Client Collection')
+        }
+        subtitle={state.projectInfo.clientName || undefined}
+        isEdit={isEdit}
+        onBack={() => {
+          setClientReceiptModalOpen(false);
+          setSavedNotice(null);
+        }}
+        savedNotice={savedNotice}
+        onDismissSavedNotice={() => setSavedNotice(null)}
+        preview={
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 text-xs">
+            <div className="font-bold text-slate-900">
+              {L('ملخص التحصيل', 'Collection Summary')}
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-600">{L('المنجز بسعر العقد (شامل)', 'Executed Contract Value (Incl.)')}</span>
+              <span className="font-mono-num font-semibold text-slate-900">
+                {formatCurrency(
+                  chosenPhaseInfo ? chosenPhaseInfo.grossInclVat : clientSummary.totalGrossInclVat,
+                  currency
+                )}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-600">{L('المحصّل سابقاً', 'Previously Collected')}</span>
+              <span className="font-mono-num font-semibold text-emerald-700">
+                {formatCurrency(
+                  chosenPhaseInfo ? chosenPhaseInfo.collectedInclVat : clientSummary.totalCollectedInclVat,
+                  currency
+                )}
+              </span>
+            </div>
+            <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+              <span className="font-semibold text-slate-900">{L('المتبقي للتحصيل', 'Remaining Receivable')}</span>
+              <span className="font-mono-num font-bold text-teal-800">
+                {formatCurrency(
+                  chosenPhaseInfo ? chosenPhaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat,
+                  currency
+                )}
+              </span>
+            </div>
+          </div>
+        }
+      >
+        <form onSubmit={handleClientReceiptSubmit} className="p-6 space-y-5" noValidate>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{L('المرحلة المستحقة للتحصيل', 'Pending Phase')}</label>
+              <select
+                value={clientReceiptPhase}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setClientReceiptPhase(next);
+                  const found = clientSummary.eligiblePhases.find((p) => p.phaseName === next);
+                  if (found) setClientReceiptAmount(found.remainingInclVat);
+                  else if (!next) setClientReceiptAmount(clientSummary.totalRemainingInclVat);
+                }}
+                className={INPUT_CLS}
+              >
+                <option value="">
+                  {L('تحصيل عام (تراكمي على المشروع)', 'General Collection (Cumulative)')}
+                </option>
+                {selectableClientPhases.map((p) => (
+                  <option key={p.phaseName} value={p.phaseName}>
+                    {p.phaseName}
+                    {p.isPartialFollowUp ? ` · ${formatInstallmentLabel(p.nextInstallmentNumber, lang)}` : ''} —{' '}
+                    {formatCurrency(p.remainingInclVat, currency)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{L('تاريخ التحصيل', 'Collection Date')}</label>
+              <input
+                type="date"
+                required
+                value={clientReceiptDate}
+                onChange={(e) => setClientReceiptDate(e.target.value)}
+                className={`${INPUT_CLS} font-mono-num`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className={LABEL_CLS}>{L('المبلغ المحصّل (شامل الضريبة)', 'Collected Amount (Incl. VAT)')}</label>
+              {(chosenPhaseInfo ? chosenPhaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat) > 0.01 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setClientReceiptAmount(
+                      round2(
+                        chosenPhaseInfo
+                          ? chosenPhaseInfo.remainingInclVat
+                          : clientSummary.totalRemainingInclVat
+                      )
+                    )
+                  }
+                  className="text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  {L('تعبئة المتبقي بالكامل', 'Fill full remaining')}
+                </button>
+              )}
+            </div>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              value={clientReceiptAmount || ''}
+              onChange={(e) => setClientReceiptAmount(Number(e.target.value) || 0)}
+              onWheel={(e) => (e.target as HTMLInputElement).blur()}
+              className={`${INPUT_CLS} font-mono-num`}
+            />
+          </div>
+
+          <div>
+            <label className={LABEL_CLS}>{L('مرجع الحوالة / ملاحظة', 'Transfer Ref / Note')}</label>
+            <input
+              type="text"
+              value={clientReceiptNote}
+              onChange={(e) => setClientReceiptNote(e.target.value)}
+              placeholder={L('رقم الحوالة البنكية أو الشيك...', 'Bank transfer or cheque reference...')}
+              className={INPUT_CLS}
+            />
+          </div>
+
+          <FieldError message={formError} />
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setClientReceiptModalOpen(false);
+                setSavedNotice(null);
+              }}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            >
+              {t(lang, 'cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+            >
+              {t(lang, 'save')}
+            </button>
+          </div>
+        </form>
+      </FocusedEntryView>
+    );
+  }
+
   // Focused, distraction-free Contractor Payment View
   if (subPayModalOpen) {
+    const isEdit = !!editingSubPaymentId;
+    const selectableContractors = isEdit
+      ? subcontractorAccounts
+      : subcontractorAccounts.filter(
+          (acc) => acc.netBalanceDueInclVat > 0.01 || acc.name === subPayContractor
+        );
+    const selectedContractorAccount = subcontractorAccounts.find(
+      (a) => a.name === subPayContractor
+    );
+    const selectedContractorSettlement = subPayContractor
+      ? computeContractorSettlementSummary(state, subPayContractor)
+      : null;
+    const selectableContractorPhases = isEdit
+      ? selectedContractorSettlement?.phases ?? []
+      : selectedContractorSettlement?.eligiblePhases ?? [];
+
+    // Hide already-settled items from new-payment selectors (keep open/pending items)
+    const selectableAssignedItems = (selectedContractorAccount?.assignedItems ?? []).filter(
+      (row) => isEdit || row.remainingInclVat > 0.01 || row.boqItemId === subPayBoqId
+    );
+    const contractorAssignedIds = new Set(
+      (selectedContractorAccount?.assignedItems ?? []).map((r) => r.boqItemId)
+    );
+    const otherProjectBoqItems = state.boqItems.filter((b) => !contractorAssignedIds.has(b.id));
+
     const preview = computeContractorPaymentImpactPreview(state, lang, {
       subcontractorName: subPayContractor,
       amountInclVat: Number(subPayAmount) || 0,
+      boqItemId: subPayBoqId || undefined,
+      editingPaymentId: editingSubPaymentId,
     });
 
     return (
@@ -693,22 +1061,168 @@ export function AccountsModule({
         preview={<ImpactPreviewCard preview={preview} lang={lang} />}
       >
         <form onSubmit={handleSubPaymentSubmit} className="p-6 space-y-5" noValidate>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              {t(lang, 'subcontractor')}
-            </label>
-            <select
-              value={subPayContractor}
-              onChange={(e) => setSubPayContractor(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-            >
-              {subcontractorAccounts.map((acc) => (
-                <option key={acc.name} value={acc.name}>
-                  {acc.name}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {t(lang, 'subcontractor')}
+              </label>
+              <select
+                value={subPayContractor}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSubPayContractor(next);
+                  setSubPayPhase('');
+                  setSubPayBoqId('');
+                }}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                {selectableContractors.map((acc) => (
+                  <option key={acc.name} value={acc.name}>
+                    {acc.name} ({L('متبقي', 'Due')}: {formatCurrency(acc.netBalanceDueInclVat, currency)})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                {L('المرحلة المستحقة', 'Pending Phase')}
+              </label>
+              <select
+                value={subPayPhase}
+                onChange={(e) => {
+                  const nextPhase = e.target.value;
+                  setSubPayPhase(nextPhase);
+                  const found = selectableContractorPhases.find((p) => p.phaseName === nextPhase);
+                  if (found && !isEdit) {
+                    setSubPayAmount(found.remainingInclVat);
+                  }
+                }}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="">
+                  {L('كل المراحل المستحقة (دفعة عامة)', 'All Pending Phases (General)')}
                 </option>
-              ))}
-            </select>
+                {selectableContractorPhases.map((ph) => (
+                  <option key={ph.phaseName} value={ph.phaseName}>
+                    {ph.phaseName}
+                    {ph.isPartialFollowUp
+                      ? ` · ${formatInstallmentLabel(ph.nextInstallmentNumber, lang)}`
+                      : ''}{' '}
+                    — {formatCurrency(ph.remainingInclVat, currency)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          {/* Interactive BOQ Reconciliation Table (Pending Items Only for New Payments) */}
+          {selectableAssignedItems.length > 0 && (
+            <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
+              <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-900">
+                  {L('مطابقة بنود المقاول المستحقة', 'Contractor Pending BOQ Items')}
+                </div>
+                {subPayBoqId && (
+                  <button
+                    type="button"
+                    onClick={() => setSubPayBoqId('')}
+                    className="text-[11px] font-semibold text-teal-700 hover:underline whitespace-nowrap"
+                  >
+                    {L('دفعة عامة (كل البنود)', 'General (All Items)')}
+                  </button>
+                )}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-start border-collapse">
+                  <thead>
+                    <tr className="bg-white border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                      <th className="py-2 px-3 text-start">{L('البند', 'BOQ Item')}</th>
+                      <th className="py-2 px-3 text-end whitespace-nowrap">{L('المنجز', 'Executed')}</th>
+                      <th className="py-2 px-3 text-end whitespace-nowrap">{L('المستحق', 'Earned')}</th>
+                      <th className="py-2 px-3 text-end whitespace-nowrap">{L('المدفوع', 'Paid')}</th>
+                      <th className="py-2 px-3 text-end whitespace-nowrap">{L('المتبقي', 'Remaining')}</th>
+                      <th className="py-2 px-3 text-end" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {selectableAssignedItems.map((row) => {
+                      const isSelected = subPayBoqId === row.boqItemId;
+                      return (
+                        <tr
+                          key={row.boqItemId}
+                          onClick={() => setSubPayBoqId(row.boqItemId)}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected ? 'bg-teal-50/70' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <td className="py-2.5 px-3 min-w-[170px]">
+                            <div className="font-semibold text-slate-900 leading-snug">
+                              {row.description || row.itemCode}
+                            </div>
+                            <div className="text-[10px] font-mono-num text-slate-400">
+                              {row.itemCode}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-end font-mono-num text-slate-700 whitespace-nowrap">
+                            {formatNumber(row.executedQty)} {row.unit}
+                            <div className="text-[10px] text-slate-400">
+                              / {formatNumber(row.allocatedQty)} {row.unit}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap">
+                            {formatCurrency(row.earnedInclVat, currency)}
+                          </td>
+                          <td className="py-2.5 px-3 text-end font-mono-num text-emerald-700 font-medium whitespace-nowrap">
+                            {formatCurrency(row.paidInclVat, currency)}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 text-end font-mono-num font-bold whitespace-nowrap ${
+                              row.remainingInclVat > 0.01
+                                ? 'text-violet-700'
+                                : row.remainingInclVat < -0.01
+                                ? 'text-red-700'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {formatCurrency(row.remainingInclVat, currency)}
+                          </td>
+                          <td className="py-2.5 px-3 text-end whitespace-nowrap">
+                            {row.remainingInclVat > 0.01 && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSubPayBoqId(row.boqItemId);
+                                  setSubPayAmount(round2(row.remainingInclVat));
+                                }}
+                                className="px-2 py-1 text-[11px] font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md"
+                              >
+                                {L('تعبئة المتبقي', 'Fill due')}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {selectedContractorAccount && Math.abs(selectedContractorAccount.unallocatedPaidInclVat) > 0.01 && (
+                <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {L(
+                      'دفعات عامة سابقة على الحساب:',
+                      'Previous general payments on account:'
+                    )}
+                  </span>
+                  <span className="font-mono-num font-bold">
+                    {formatCurrency(selectedContractorAccount.unallocatedPaidInclVat, currency)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -731,19 +1245,64 @@ export function AccountsModule({
                 onChange={(e) => setSubPayBoqId(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
-                <option value="">{t(lang, 'allItems')}</option>
-                {state.boqItems.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.itemCode}
-                  </option>
-                ))}
+                <option value="">
+                  {L('كل البنود (دفعة عامة على الحساب)', 'All items (General payment on account)')}
+                </option>
+                {selectableAssignedItems.length > 0 && (
+                  <optgroup label={L('بنود مستحقة لهذا المقاول', 'Pending contractor items')}>
+                    {selectableAssignedItems.map((row) => (
+                      <option key={row.boqItemId} value={row.boqItemId}>
+                        {row.description || row.itemCode} — {L('منجز', 'Earned')}:{' '}
+                        {formatCurrency(row.earnedInclVat, currency)} | {L('مدفوع', 'Paid')}:{' '}
+                        {formatCurrency(row.paidInclVat, currency)} | {L('متبقي', 'Due')}:{' '}
+                        {formatCurrency(row.remainingInclVat, currency)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {isEdit && otherProjectBoqItems.length > 0 && (
+                  <optgroup label={L('بنود أخرى في المشروع', 'Other project BOQ items')}>
+                    {otherProjectBoqItems.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {(lang === 'ar' ? b.descriptionAr : b.descriptionEn) || b.itemCode} ({b.itemCode})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              {t(lang, 'paidAmount')}
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-medium text-slate-600">
+                {t(lang, 'paidAmount')}
+              </label>
+              {selectedContractorAccount && selectedContractorAccount.netBalanceDueInclVat > 0.01 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const matchedPhase = subPayPhase
+                      ? selectableContractorPhases.find((p) => p.phaseName === subPayPhase)
+                      : undefined;
+                    const matchedItem = subPayBoqId
+                      ? selectedContractorAccount.assignedItems.find(
+                          (r) => r.boqItemId === subPayBoqId
+                        )
+                      : undefined;
+                    const suggested =
+                      matchedPhase && matchedPhase.remainingInclVat > 0.01
+                        ? matchedPhase.remainingInclVat
+                        : matchedItem && matchedItem.remainingInclVat > 0.01
+                        ? matchedItem.remainingInclVat
+                        : selectedContractorAccount.netBalanceDueInclVat;
+                    setSubPayAmount(round2(suggested));
+                  }}
+                  className="text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  {L('تعبئة صافي المتبقي', 'Fill net remaining')}
+                </button>
+              )}
+            </div>
             <input
               type="number"
               step="0.01"
@@ -1170,41 +1729,109 @@ export function AccountsModule({
           </>
         }
         actions={
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
-            <button
-              type="button"
-              onClick={() => {
-                setAccountType('subcontractors');
-                setSelectedPartyName(null);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                accountType === 'subcontractors'
-                  ? 'bg-white text-slate-900 border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <HardHat className="w-3.5 h-3.5" />
-              <span>
-                {t(lang, 'subcontractorsTab')} ({subcontractorAccounts.length})
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountType('suppliers');
-                setSelectedPartyName(null);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                accountType === 'suppliers'
-                  ? 'bg-white text-slate-900 border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <PackageCheck className="w-3.5 h-3.5" />
-              <span>
-                {t(lang, 'suppliersTab')} ({supplierAccounts.length})
-              </span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {(onCreateModuleReport || onOpenStudio) && (() => {
+              const elig = computeReportEligibility(state);
+              return (
+                <ModuleReportsMenu
+                  lang={lang}
+                  items={[
+                    ...(onCreateModuleReport
+                      ? [
+                          {
+                            id: 'accounts-summary',
+                            label: L('ملخص الحسابات والذمم', 'Accounts & Balances Summary'),
+                            kind: 'report' as const,
+                            disabled: !elig.moduleReports.accounts_summary.available,
+                            onSelect: () => onCreateModuleReport('accounts_summary', 'accounts'),
+                          },
+                        ]
+                      : []),
+                    ...(onOpenStudio
+                      ? [
+                          {
+                            id: 'contractor-letter',
+                            label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
+                            kind: 'letter' as const,
+                            disabled: !elig.contractorStatement.available,
+                            onSelect: () =>
+                              onOpenStudio({
+                                kind: 'contractor_statement',
+                                presetParty: activeSubcontractor?.name,
+                                sourceTab: 'accounts',
+                              }),
+                          },
+                          {
+                            id: 'supplier-letter',
+                            label: L('إشعار استحقاق وكشف حساب مورد', 'Supplier Payable Notice'),
+                            kind: 'letter' as const,
+                            disabled: !elig.supplierStatement.available,
+                            onSelect: () =>
+                              onOpenStudio({
+                                kind: 'supplier_statement',
+                                presetParty: activeSupplier?.name,
+                                sourceTab: 'accounts',
+                              }),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              );
+            })()}
+            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountType('subcontractors');
+                  setSelectedPartyName(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  accountType === 'subcontractors'
+                    ? 'bg-white text-slate-900 border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <HardHat className="w-3.5 h-3.5" />
+                <span>
+                  {t(lang, 'subcontractorsTab')} ({subcontractorAccounts.length})
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountType('suppliers');
+                  setSelectedPartyName(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  accountType === 'suppliers'
+                    ? 'bg-white text-slate-900 border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <PackageCheck className="w-3.5 h-3.5" />
+                <span>
+                  {t(lang, 'suppliersTab')} ({supplierAccounts.length})
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountType('client');
+                  setSelectedPartyName(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  accountType === 'client'
+                    ? 'bg-white text-slate-900 border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>
+                  {L('المالك (التحصيلات)', 'Client Collections')} ({clientReceipts.length})
+                </span>
+              </button>
+            </div>
           </div>
         }
       />
@@ -1234,7 +1861,7 @@ export function AccountsModule({
             },
           ]}
         />
-      ) : (
+      ) : accountType === 'suppliers' ? (
         <LedgerStatStrip
           items={[
             {
@@ -1258,9 +1885,36 @@ export function AccountsModule({
             },
           ]}
         />
+      ) : (
+        <LedgerStatStrip
+          items={[
+            {
+              label: L('المنجز بسعر العقد (شامل)', 'Executed Contract Value (Incl.)'),
+              value: formatCurrency(clientSummary.totalGrossInclVat, currency),
+              subValue: state.projectInfo.clientName || undefined,
+            },
+            {
+              label: L('المحصّل من المالك', 'Collected from Client'),
+              value: formatCurrency(clientSummary.totalCollectedInclVat, currency),
+              tone: 'emerald',
+              progressPct:
+                clientSummary.totalGrossInclVat > 0
+                  ? round2(
+                      (clientSummary.totalCollectedInclVat / clientSummary.totalGrossInclVat) * 100
+                    )
+                  : 0,
+            },
+            {
+              label: L('المتبقي للتحصيل', 'Remaining Receivable'),
+              value: formatCurrency(clientSummary.totalRemainingInclVat, currency),
+              tone: clientSummary.totalRemainingInclVat > 0.01 ? 'amber' : 'emerald',
+            },
+          ]}
+        />
       )}
 
       {/* Subcontractor Directory OR Selected Subcontractor Statement */}
+
       {accountType === 'subcontractors' && !activeSubcontractor && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1274,16 +1928,27 @@ export function AccountsModule({
                 className="w-full ps-9 pe-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
-            {subcontractorAccounts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => openSubPaymentModal(subcontractorAccounts[0].name, 0)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap self-start"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t(lang, 'recordContractorPayment')}</span>
-              </button>
-            )}
+            {(() => {
+              const firstOpenContractor = subcontractorAccounts.find(
+                (a) => a.netBalanceDueInclVat > 0.01
+              );
+              if (!firstOpenContractor) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openSubPaymentModal(
+                      firstOpenContractor.name,
+                      firstOpenContractor.netBalanceDueInclVat
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap self-start"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t(lang, 'recordContractorPayment')}</span>
+                </button>
+              );
+            })()}
           </div>
 
           <div className="overflow-x-auto">
@@ -1314,17 +1979,6 @@ export function AccountsModule({
                     >
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{acc.name}</div>
-                        <div className="text-xs text-slate-500 mt-0.5 font-mono-num">
-                          {(() => {
-                            const profSummary = formatPartnerSummary(
-                              findPartnerProfile(state, 'subcontractor', acc.name),
-                              lang
-                            );
-                            return profSummary
-                              ? `${profSummary} · ${acc.assignedItems.length} ${t(lang, 'boqItem')}`
-                              : `${acc.assignedItems.length} ${t(lang, 'boqItem')} · ${acc.measurementsCount} ${t(lang, 'navProgress')}`;
-                          })()}
-                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-end font-mono-num text-slate-700 whitespace-nowrap">
                         {formatCurrency(acc.assignedInclVat, currency)}
@@ -1337,7 +1991,11 @@ export function AccountsModule({
                       </td>
                       <td
                         className={`py-3.5 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
-                          acc.netBalanceDueInclVat > 0 ? 'text-red-700' : 'text-emerald-700'
+                          acc.netBalanceDueInclVat < -0.01
+                            ? 'text-red-700'
+                            : acc.netBalanceDueInclVat > 0.01
+                            ? 'text-violet-700'
+                            : 'text-emerald-700'
                         }`}
                       >
                         {formatCurrency(acc.netBalanceDueInclVat, currency)}
@@ -1350,13 +2008,26 @@ export function AccountsModule({
                           <button
                             type="button"
                             onClick={() =>
-                              openSubPaymentModal(acc.name, Math.max(0, acc.netBalanceDueInclVat))
+                              setBriefData(buildPartnerAccountBrief(state, 'subcontractor', acc.name, lang))
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                            title={L('بطاقة مختصرة', 'Quick Brief')}
+                            aria-label={L('بطاقة مختصرة', 'Quick Brief')}
                           >
-                            <CreditCard className="w-3.5 h-3.5" />
-                            <span>{t(lang, 'addPaymentEntry')}</span>
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
+                          {acc.netBalanceDueInclVat > 0.01 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openSubPaymentModal(acc.name, acc.netBalanceDueInclVat)
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                            >
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>{t(lang, 'addPaymentEntry')}</span>
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             onClick={() => setSelectedPartyName(acc.name)}
@@ -1412,19 +2083,50 @@ export function AccountsModule({
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>{t(lang, 'editPartnerDetails')}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openSubPaymentModal(
-                      activeSubcontractor.name,
-                      Math.max(0, activeSubcontractor.netBalanceDueInclVat)
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t(lang, 'recordContractorPayment')}</span>
-                </button>
+                {activeSubcontractor.netBalanceDueInclVat > 0.01 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSubPaymentModal(
+                        activeSubcontractor.name,
+                        activeSubcontractor.netBalanceDueInclVat
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t(lang, 'recordContractorPayment')}</span>
+                  </button>
+                )}
+                {onOpenStudio && (
+                  <button
+                    type="button"
+                    title={
+                      activeSubcontractor.netBalanceDueInclVat > 0.01
+                        ? undefined
+                        : L('لا توجد مستحقات حالياً', 'No payable balance due')
+                    }
+                    onClick={() => {
+                      if (activeSubcontractor.netBalanceDueInclVat <= 0.01) {
+                        toast(L('لا توجد بيانات متاحة حالياً.', 'No data currently available.'), { type: 'info' });
+                        return;
+                      }
+                      onOpenStudio({
+                        kind: 'contractor_statement',
+                        presetParty: activeSubcontractor.name,
+                        sourceTab: 'accounts',
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg ${
+                      activeSubcontractor.netBalanceDueInclVat > 0.01
+                        ? 'text-white bg-slate-900 hover:bg-slate-800'
+                        : 'text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{L('إشعار استحقاق وكشف حساب', 'Payable Notice')}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleExportSubcontractorStatement(activeSubcontractor)}
@@ -1470,6 +2172,118 @@ export function AccountsModule({
             </div>
           </div>
 
+          {/* Per-Phase Settlement Breakdown for this Contractor */}
+          {(() => {
+            const cSettlement = computeContractorSettlementSummary(state, activeSubcontractor.name);
+            if (cSettlement.phases.length === 0) return null;
+            return (
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {L('حالة استحقاق المراحل والدفعات', 'Phase Payables & Installments')}
+                  </h4>
+                  <span className="text-xs font-mono-num text-slate-500">
+                    {cSettlement.eligiblePhases.length} / {cSettlement.phases.length}{' '}
+                    {L('مرحلة مفتوحة', 'open')}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-start border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                        <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
+                        <th className="py-3 px-4 text-end">{L('المستحق', 'Earned')}</th>
+                        <th className="py-3 px-4 text-end">{L('المدفوع', 'Paid')}</th>
+                        <th className="py-3 px-4 text-end">{L('المتبقي', 'Remaining')}</th>
+                        <th className="py-3 px-4 text-center">{L('الحالة', 'Status')}</th>
+                        <th className="py-3 px-4 text-end">{t(lang, 'actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {cSettlement.phases.map((ph) => (
+                        <tr key={ph.phaseName}>
+                          <td className="py-3 px-4 font-semibold text-slate-900">
+                            {ph.phaseName}
+                            {ph.isPartialFollowUp && (
+                              <span className="ms-2 inline-flex px-2 py-0.5 text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
+                                {formatInstallmentLabel(ph.nextInstallmentNumber, lang)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
+                            {formatCurrency(ph.earnedInclVat, currency)}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
+                            {formatCurrency(ph.paidInclVat, currency)}
+                          </td>
+                          <td
+                            className={`py-3 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
+                              ph.remainingInclVat > 0.01 ? 'text-red-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            {formatCurrency(ph.remainingInclVat, currency)}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            {ph.isSettled ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md">
+                                <CheckCircle2 className="w-3 h-3" />
+                                {L('مسددة بالكامل', 'Paid in Full')}
+                              </span>
+                            ) : ph.isPartialFollowUp ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md">
+                                <Clock className="w-3 h-3" />
+                                {L('سداد جزئي', 'Partially Paid')}
+                              </span>
+                            ) : (
+                              <span className="inline-flex px-2 py-0.5 text-[11px] font-semibold text-slate-700 bg-slate-100 rounded-md">
+                                {L('مستحقة للصرف', 'Unpaid')}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-end whitespace-nowrap">
+                            {!ph.isSettled && (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openSubPaymentModal(
+                                      activeSubcontractor.name,
+                                      ph.remainingInclVat,
+                                      ph.phaseName
+                                    )
+                                  }
+                                  className="px-2.5 py-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                                >
+                                  {L('سداد', 'Pay')}
+                                </button>
+                                {onOpenStudio && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onOpenStudio({
+                                        kind: 'contractor_statement',
+                                        presetParty: activeSubcontractor.name,
+                                        presetPhase: ph.phaseName,
+                                        sourceTab: 'accounts',
+                                      })
+                                    }
+                                    className="px-2.5 py-1 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-md"
+                                  >
+                                    {L('إشعار استحقاق', 'Notice')}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Assigned BOQ Items Breakdown */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200">
@@ -1479,21 +2293,22 @@ export function AccountsModule({
               <table className="w-full text-sm text-start border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                    <th className="py-3 px-4 text-start">{t(lang, 'itemCode')}</th>
-                    <th className="py-3 px-4 text-start">{t(lang, 'description')}</th>
+                    <th className="py-3 px-4 text-start">{t(lang, 'boqItem')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'allocatedQtyLabel')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'laborUnitRate')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'cumulativeExecuted')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'earnedValueIncl')}</th>
+                    <th className="py-3 px-4 text-end">{t(lang, 'paidAmount')}</th>
+                    <th className="py-3 px-4 text-end">{t(lang, 'remainingBalance')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {activeSubcontractor.assignedItems.map((row) => (
                     <tr key={row.boqItemId}>
-                      <td className="py-3 px-4 font-mono-num font-semibold text-slate-900">
-                        {row.itemCode}
+                      <td className="py-3 px-4 min-w-[180px]">
+                        <div className="font-semibold text-slate-900">{row.description}</div>
+                        <div className="text-[11px] font-mono-num text-slate-400">{row.itemCode}</div>
                       </td>
-                      <td className="py-3 px-4 text-slate-800">{row.description}</td>
                       <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
                         {formatNumber(row.allocatedQty, 0)} {row.unit}
                       </td>
@@ -1505,6 +2320,16 @@ export function AccountsModule({
                       </td>
                       <td className="py-3 px-4 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap">
                         {formatCurrency(row.earnedInclVat, currency)}
+                      </td>
+                      <td className="py-3 px-4 text-end font-mono-num font-medium text-emerald-700 whitespace-nowrap">
+                        {formatCurrency(row.paidInclVat, currency)}
+                      </td>
+                      <td
+                        className={`py-3 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
+                          row.remainingInclVat > 0.01 ? 'text-violet-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatCurrency(row.remainingInclVat, currency)}
                       </td>
                     </tr>
                   ))}
@@ -1530,7 +2355,8 @@ export function AccountsModule({
                   id: string;
                   date: string;
                   kind: 'measurement' | 'payment';
-                  ref: string;
+                  itemTitle: string;
+                  itemCode?: string;
                   desc: string;
                   earnedIncl: number;
                   paidIncl: number;
@@ -1543,7 +2369,10 @@ export function AccountsModule({
                       id: pm.id,
                       date: pm.date,
                       kind: 'measurement' as const,
-                      ref: boq?.itemCode ?? '—',
+                      itemTitle: boq
+                        ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || boq.itemCode
+                        : '—',
+                      itemCode: boq?.itemCode,
                       desc: `${pm.phaseName} · ${formatNumber(pm.newlyExecutedQty)} ${boq?.unit ?? ''}`,
                       earnedIncl,
                       paidIncl: 0,
@@ -1557,7 +2386,10 @@ export function AccountsModule({
                       id: p.id,
                       date: p.date,
                       kind: 'payment' as const,
-                      ref: boq?.itemCode ?? '—',
+                      itemTitle: boq
+                        ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || boq.itemCode
+                        : L('دفعة عامة (على الحساب)', 'General (On Account)'),
+                      itemCode: boq?.itemCode,
                       desc: p.note || (lang === 'ar' ? 'دفعة للمقاول' : 'Contractor Payment'),
                       earnedIncl: 0,
                       paidIncl: p.amountInclVat,
@@ -1576,7 +2408,7 @@ export function AccountsModule({
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                         <th className="py-3 px-4 text-start">{t(lang, 'date')}</th>
-                        <th className="py-3 px-4 text-start">{t(lang, 'itemCode')}</th>
+                        <th className="py-3 px-4 text-start">{t(lang, 'boqItem')}</th>
                         <th className="py-3 px-4 text-start">{t(lang, 'description')}</th>
                         <th className="py-3 px-4 text-end">{t(lang, 'earnedValueIncl')}</th>
                         <th className="py-3 px-4 text-end">{t(lang, 'paidToContractor')}</th>
@@ -1597,8 +2429,15 @@ export function AccountsModule({
                             <td className="py-3 px-4 font-mono-num text-xs text-slate-600 whitespace-nowrap">
                               {row.date}
                             </td>
-                            <td className="py-3 px-4 font-mono-num font-semibold text-slate-900">
-                              {row.ref}
+                            <td className="py-3 px-4 min-w-[160px]">
+                              <div className="font-semibold text-slate-900 text-xs sm:text-sm leading-snug">
+                                {row.itemTitle}
+                              </div>
+                              {row.itemCode && (
+                                <div className="text-[10px] font-mono-num text-slate-400">
+                                  {row.itemCode}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3 px-4 text-slate-800">{row.desc}</td>
                             <td className="py-3 px-4 text-end font-mono-num text-slate-900 whitespace-nowrap">
@@ -1658,6 +2497,7 @@ export function AccountsModule({
       )}
 
       {/* Supplier Directory OR Selected Supplier Statement */}
+
       {accountType === 'suppliers' && !activeSupplier && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-200">
@@ -1701,17 +2541,6 @@ export function AccountsModule({
                     >
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{acc.name}</div>
-                        <div className="text-xs text-slate-500 mt-0.5 font-mono-num">
-                          {(() => {
-                            const profSummary = formatPartnerSummary(
-                              findPartnerProfile(state, 'supplier', acc.name),
-                              lang
-                            );
-                            return profSummary
-                              ? `${profSummary} · ${acc.deliveriesCount} ${t(lang, 'navSupply')}`
-                              : `${acc.deliveriesCount} ${t(lang, 'navSupply')} · ${acc.assignedMaterialsCount} ${t(lang, 'materialsCountLabel')}`;
-                          })()}
-                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-end font-mono-num text-slate-700 whitespace-nowrap">
                         {formatCurrency(acc.totalExclVat, currency)}
@@ -1724,7 +2553,7 @@ export function AccountsModule({
                       </td>
                       <td
                         className={`py-3.5 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
-                          acc.netBalanceDueInclVat > 0 ? 'text-red-700' : 'text-emerald-700'
+                          acc.netBalanceDueInclVat > 0.01 ? 'text-violet-700' : 'text-emerald-700'
                         }`}
                       >
                         {formatCurrency(acc.netBalanceDueInclVat, currency)}
@@ -1733,13 +2562,26 @@ export function AccountsModule({
                         className="py-3.5 px-4 text-end whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPartyName(acc.name)}
-                          className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
-                        >
-                          {t(lang, 'viewStatement')}
-                        </button>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBriefData(buildPartnerAccountBrief(state, 'supplier', acc.name, lang))
+                            }
+                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                            title={L('بطاقة مختصرة', 'Quick Brief')}
+                            aria-label={L('بطاقة مختصرة', 'Quick Brief')}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPartyName(acc.name)}
+                            className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                          >
+                            {t(lang, 'viewStatement')}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -1804,6 +2646,35 @@ export function AccountsModule({
                     <span>{L('دفعة على الحساب', 'Payment on account')}</span>
                   </button>
                 )}
+                {onOpenStudio && (
+                  <button
+                    type="button"
+                    title={
+                      activeSupplier.netBalanceDueInclVat > 0.01
+                        ? undefined
+                        : L('لا توجد مستحقات حالياً', 'No payable balance due')
+                    }
+                    onClick={() => {
+                      if (activeSupplier.netBalanceDueInclVat <= 0.01) {
+                        toast(L('لا توجد بيانات متاحة حالياً.', 'No data currently available.'), { type: 'info' });
+                        return;
+                      }
+                      onOpenStudio({
+                        kind: 'supplier_statement',
+                        presetParty: activeSupplier.name,
+                        sourceTab: 'accounts',
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg ${
+                      activeSupplier.netBalanceDueInclVat > 0.01
+                        ? 'text-white bg-slate-900 hover:bg-slate-800'
+                        : 'text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{L('إشعار استحقاق وكشف حساب', 'Payable Notice')}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleExportSupplierStatement(activeSupplier)}
@@ -1856,7 +2727,7 @@ export function AccountsModule({
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                     <th className="py-3 px-4 text-start">{t(lang, 'deliveryDate')}</th>
-                    <th className="py-3 px-4 text-start">{t(lang, 'itemCode')}</th>
+                    <th className="py-3 px-4 text-start">{t(lang, 'boqItem')}</th>
                     <th className="py-3 px-4 text-start">{t(lang, 'material')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'deliveredQty')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'inclVat')}</th>
@@ -1883,8 +2754,19 @@ export function AccountsModule({
                             <td className="py-3 px-4 font-mono-num text-xs text-slate-600 whitespace-nowrap">
                               {sm.delivery.date}
                             </td>
-                            <td className="py-3 px-4 font-mono-num font-semibold text-slate-900">
-                              {sm.boqItem?.itemCode ?? '—'}
+                            <td className="py-3 px-4 min-w-[160px]">
+                              <div className="font-semibold text-slate-900 text-xs sm:text-sm leading-snug">
+                                {sm.boqItem
+                                  ? (lang === 'ar'
+                                      ? sm.boqItem.descriptionAr
+                                      : sm.boqItem.descriptionEn) || sm.boqItem.itemCode
+                                  : '—'}
+                              </div>
+                              {sm.boqItem?.itemCode && (
+                                <div className="text-[10px] font-mono-num text-slate-400">
+                                  {sm.boqItem.itemCode}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3 px-4 text-slate-800">
                               {sm.material?.materialName ?? '—'}
@@ -1898,23 +2780,23 @@ export function AccountsModule({
                             <td className="py-3 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
                               {formatCurrency(sm.paidAmountInclVat, currency)}
                             </td>
-                            <td className="py-3 px-4 text-end font-mono-num font-bold text-red-700 whitespace-nowrap">
+                            <td
+                              className={`py-3 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
+                                sm.remainingBalanceInclVat <= 0.01
+                                  ? 'text-emerald-700'
+                                  : sm.paymentStatus === 'Partially Paid'
+                                  ? 'text-violet-700'
+                                  : 'text-red-700'
+                              }`}
+                            >
                               {formatCurrency(sm.remainingBalanceInclVat, currency)}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center gap-1 text-xs font-medium ${
-                                  sm.paymentStatus === 'Paid in Full'
-                                    ? 'text-emerald-700'
-                                    : sm.paymentStatus === 'Partially Paid'
-                                    ? 'text-amber-700'
-                                    : 'text-red-700'
-                                }`}
-                              >
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
                                 {sm.paymentStatus === 'Paid in Full' ? (
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" />
                                 ) : (
-                                  <Clock className="w-3.5 h-3.5" />
+                                  <Clock className="w-3.5 h-3.5 text-slate-500" />
                                 )}
                                 <span>
                                   {sm.paymentStatus === 'Paid in Full'
@@ -1990,8 +2872,293 @@ export function AccountsModule({
               </table>
             </div>
           </div>
+
+          {/* Equipment Rentals Section for this Supplier/Lessor (if any) */}
+          {(() => {
+            const supplierRentals = rentalMetrics.filter(
+              (rm) => rm.rental.lessorName === activeSupplier.name
+            );
+            if (supplierRentals.length === 0) return null;
+            return (
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wrench className="w-4 h-4 text-teal-700" />
+                    <h4 className="text-sm font-bold text-slate-900">
+                      {L('تأجير المعدات', 'Equipment Rentals')}
+                    </h4>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('supply')}
+                      className="text-xs font-semibold text-teal-800 hover:underline"
+                    >
+                      {L('إدارة المعدات والدفعات', 'Manage rentals & payments')}
+                    </button>
+                  )}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-start border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                        <th className="py-3 px-4 text-start">{L('المعدة', 'Equipment')}</th>
+                        <th className="py-3 px-4 text-start">{L('الفترة', 'Period')}</th>
+                        <th className="py-3 px-4 text-end">{L('الأيام', 'Days')}</th>
+                        <th className="py-3 px-4 text-end">{L('السعر اليومي', 'Daily Rate')}</th>
+                        <th className="py-3 px-4 text-end">{L('المستحق (شامل)', 'Accrued Incl.')}</th>
+                        <th className="py-3 px-4 text-end">{t(lang, 'paidAmount')}</th>
+                        <th className="py-3 px-4 text-end">{t(lang, 'remainingBalance')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {supplierRentals.map((rm) => (
+                        <tr key={rm.rental.id}>
+                          <td className="py-3 px-4 font-semibold text-slate-900">
+                            <div>{rm.rental.equipmentName}</div>
+                            <div className="text-[11px] font-normal text-slate-500">
+                              {rm.isActive
+                                ? L('بالموقع حالياً (العداد نشط)', 'On site (active)')
+                                : L('مُعادة للمؤجّر', 'Returned')}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 font-mono-num text-xs text-slate-600 whitespace-nowrap">
+                            {rm.rental.startDate} → {rm.rental.returnDate || L('اليوم', 'Today')}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
+                            {rm.activeDays} {L('يوم', 'd')}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
+                            {formatCurrency(rm.dailyRateExclVat, currency)}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap">
+                            {formatCurrency(rm.totalInclVat, currency)}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
+                            {formatCurrency(rm.paidAmountInclVat, currency)}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono-num font-bold text-red-700 whitespace-nowrap">
+                            {formatCurrency(rm.remainingBalanceInclVat, currency)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
+
+      {/* Client Collections (المالك وتحصيلات المستخلصات) */}
+      {accountType === 'client' && (
+        <div className="space-y-6">
+          {/* Phases Settlement Status */}
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <h4 className="text-sm font-bold text-slate-900">
+                {L('مراحل المستخلصات وحالة التحصيل من المالك', 'Client Claim Phases & Collection Status')}
+              </h4>
+              {clientSummary.totalRemainingInclVat > 0.01 && (
+                <button
+                  type="button"
+                  onClick={() => openNewClientReceipt()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{L('تسجيل دفعة محصّلة من المالك', 'Record Client Collection')}</span>
+                </button>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-start border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
+                    <th className="py-3 px-4 text-end">{L('قيمة المرحلة (شامل)', 'Phase Value (Incl.)')}</th>
+                    <th className="py-3 px-4 text-end">{L('المحصّل', 'Collected')}</th>
+                    <th className="py-3 px-4 text-end">{L('المتبقي', 'Remaining')}</th>
+                    <th className="py-3 px-4 text-center">{L('الحالة', 'Status')}</th>
+                    <th className="py-3 px-4 text-end">{t(lang, 'actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {clientSummary.phases.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                        {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                      </td>
+                    </tr>
+                  ) : (
+                    clientSummary.phases.map((ph) => (
+                      <tr key={ph.phaseName}>
+                        <td className="py-3 px-4 font-semibold text-slate-900">
+                          {ph.phaseName}
+                          {ph.isPartialFollowUp && (
+                            <span className="ms-2 inline-flex px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-md">
+                              {formatInstallmentLabel(ph.nextInstallmentNumber, lang)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
+                          {formatCurrency(ph.grossInclVat, currency)}
+                        </td>
+                        <td className="py-3 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
+                          {formatCurrency(ph.collectedInclVat, currency)}
+                        </td>
+                        <td
+                          className={`py-3 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
+                            ph.remainingInclVat > 0.01 ? 'text-violet-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatCurrency(ph.remainingInclVat, currency)}
+                        </td>
+                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                          {ph.isSettled ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-md">
+                              <CheckCircle2 className="w-3 h-3 text-slate-500" />
+                              {L('محصّلة بالكامل', 'Collected in Full')}
+                            </span>
+                          ) : ph.isPartialFollowUp ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-md">
+                              <Clock className="w-3 h-3 text-slate-500" />
+                              {L('تحصيل جزئي', 'Partially Collected')}
+                            </span>
+                          ) : (
+                            <span className="inline-flex px-2 py-0.5 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-md">
+                              {L('معلقة للتحصيل', 'Pending Collection')}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-end whitespace-nowrap">
+                          {!ph.isSettled && (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openNewClientReceipt(ph.phaseName)}
+                                className="px-2.5 py-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                              >
+                                {L('تحصيل دفعة', 'Record Receipt')}
+                              </button>
+                              {onOpenStudio && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onOpenStudio({
+                                      kind: 'client_claim',
+                                      presetPhase: ph.phaseName,
+                                      sourceTab: 'accounts',
+                                    })
+                                  }
+                                  className="px-2.5 py-1 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-md"
+                                >
+                                  {L('مطالبة مستخلص', 'Claim Letter')}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Recorded Client Receipts Ledger */}
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200">
+              <h4 className="text-sm font-bold text-slate-900">
+                {L('سجل الدفعات المحصّلة من المالك', 'Client Receipts Ledger')}
+              </h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-start border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4 text-start">{L('التاريخ', 'Date')}</th>
+                    <th className="py-3 px-4 text-start">{L('المرجع', 'Serial')}</th>
+                    <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
+                    <th className="py-3 px-4 text-end">{L('المبلغ المحصّل', 'Amount')}</th>
+                    <th className="py-3 px-4 text-start">{L('ملاحظة', 'Note')}</th>
+                    <th className="py-3 px-4 text-end">{t(lang, 'actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {clientReceipts.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                        {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                      </td>
+                    </tr>
+                  ) : (
+                    clientReceipts.map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-3 px-4 font-mono-num text-xs text-slate-700 whitespace-nowrap">
+                          {r.date}
+                        </td>
+                        <td className="py-3 px-4 font-mono-num text-xs text-slate-500 whitespace-nowrap">
+                          {r.serialNo || '—'}
+                        </td>
+                        <td className="py-3 px-4 font-medium text-slate-900">
+                          {r.phaseName || L('تحصيل عام (تراكمي)', 'General (Cumulative)')}
+                        </td>
+                        <td className="py-3 px-4 text-end font-mono-num font-bold text-emerald-700 whitespace-nowrap">
+                          {formatCurrency(r.amountInclVat, currency)}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{r.note || '—'}</td>
+                        <td className="py-3 px-4 text-end whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditClientReceipt(r)}
+                              className="p-1 text-slate-400 hover:text-teal-700"
+                              aria-label={L('تعديل', 'Edit')}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: L('حذف دفعة التحصيل؟', 'Delete collection?'),
+                                  message: L(
+                                    'تأكيد حذف هذه الدفعة؟',
+                                    'Confirm deleting this collection?'
+                                  ),
+                                  danger: true,
+                                });
+                                if (ok) onDeleteClientReceipt(r.id);
+                              }}
+                              className="p-1 text-slate-400 hover:text-red-700"
+                              aria-label={t(lang, 'delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+      <QuickPartnerModal
+        open={quickPartnerRole !== null}
+        role={quickPartnerRole ?? 'subcontractor'}
+        lang={lang}
+        onClose={() => setQuickPartnerRole(null)}
+        onSavePartner={(partner) => {
+          onSavePartner(partner);
+          setQuickPartnerRole(null);
+        }}
+      />
+      <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
     </div>
   );
 }

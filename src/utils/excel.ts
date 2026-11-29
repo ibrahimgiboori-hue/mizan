@@ -31,6 +31,7 @@ import {
   getSubcontractorRateForItem,
   round2,
 } from './calculations';
+import { localizeCategory } from './categories';
 import { todayLocal } from './date';
 import { buildDynamicReportTitle, matchesDateFilter } from './reportUtils';
 export { buildDynamicReportTitle, matchesDateFilter };
@@ -122,8 +123,8 @@ export function exportFullProjectWorkbook(
     { Field: 'summary_totalSellInclVat', Label: 'Total Contract Value (Incl. 15% VAT)', Value: totalSellIncl },
     { Field: 'summary_totalCostExclVat', Label: 'Total Estimated Direct Cost (Excl. VAT)', Value: totalCostExcl },
     { Field: 'summary_totalCostInclVat', Label: 'Total Estimated Direct Cost (Incl. 15% VAT)', Value: totalCostIncl },
-    { Field: 'summary_expectedProfitExclVat', Label: 'Expected Profit (Excl. VAT)', Value: totalProfitExcl },
-    { Field: 'summary_expectedProfitInclVat', Label: 'Expected Profit (excl. VAT)', Value: totalProfitIncl },
+    { Field: 'summary_expectedProfitExclVat', Label: 'Estimated Margin (Excl. VAT)', Value: totalProfitExcl },
+    { Field: 'summary_expectedProfitInclVat', Label: 'Estimated Margin (excl. VAT)', Value: totalProfitIncl },
     { Field: 'summary_maxPhasePettyCashInclVat', Label: 'Max Allowed Phase Petty Cash (Incl. 15% VAT)', Value: pettySummary.maxPhaseInclVat },
   ];
   XLSX.utils.book_append_sheet(wb, sheetFromRows(sheet1Rows), '1_Project_Info');
@@ -473,11 +474,9 @@ export async function importFullProjectWorkbook(
     if (r.Field) infoMap.set(String(r.Field), r.Value);
   }
 
-  const projectModeRaw = str(infoMap.get('projectMode'), 'Mixed');
+  const projectModeRaw = str(infoMap.get('projectMode'), 'Supply & Install');
   const projectMode: ProjectMode =
-    projectModeRaw === 'Supply & Install' || projectModeRaw === 'Labor Only'
-      ? projectModeRaw
-      : 'Mixed';
+    projectModeRaw === 'Labor Only' ? 'Labor Only' : 'Supply & Install';
 
   const projectInfo: ProjectInfo = {
     quotationRef: str(infoMap.get('quotationRef'), 'QT-IMPORTED'),
@@ -771,7 +770,7 @@ export function exportCustomReport(
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
     const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل 15%)' : 'Contract Value Incl. 15% VAT';
     const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل 15%)' : 'Total Cost Incl. 15% VAT';
-    const kProfit = lang === 'ar' ? 'الربح المتوقع (قبل الضريبة)' : 'Expected Profit (excl. VAT)';
+    const kProfit = lang === 'ar' ? 'الهامش التقديري (قبل الضريبة)' : 'Estimated Margin (excl. VAT)';
 
     const masterRows: Record<string, unknown>[] = boqMetrics.map((m) => ({
       [kCode]: m.boqItem.itemCode,
@@ -1060,7 +1059,7 @@ export function exportCustomReport(
       [kDate]: e.date,
       [kRef]: c?.custodyRef ?? '',
       [kDesc]: e.description,
-      [kCat]: e.category,
+      [kCat]: localizeCategory(e.category, lang),
       [kReceipt]: e.receiptRef,
       [kExcl]: e.amountExclVat,
       [kIncl]: amounts.incl,

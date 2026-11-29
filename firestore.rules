@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------- Hardened Global Primitives ----------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMapList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isOptStr(m, k, maxLen) {
+      return !(k in m) || (m[k] is string && m[k].size() <= maxLen);
+    }
+
+    function isValidCompanyProfile(cp) {
+      return cp is map
+        && cp.keys().hasOnly([
+          'tradeNameAr', 'tradeNameEn', 'companyCode', 'crNumber', 'vatNumber',
+          'nationalAddress', 'generalManager', 'bankName', 'beneficiaryName', 'accountNumber', 'iban'
+        ])
+        && isOptStr(cp, 'tradeNameAr', 200)
+        && isOptStr(cp, 'tradeNameEn', 200)
+        && isOptStr(cp, 'companyCode', 12)
+        && isOptStr(cp, 'crNumber', 64)
+        && isOptStr(cp, 'vatNumber', 32)
+        && isOptStr(cp, 'nationalAddress', 300)
+        && isOptStr(cp, 'generalManager', 120)
+        && isOptStr(cp, 'bankName', 120)
+        && isOptStr(cp, 'beneficiaryName', 200)
+        && isOptStr(cp, 'accountNumber', 64)
+        && isOptStr(cp, 'iban', 64);
+    }
+
+    // ---------------- Validation Blueprints ----------------
+    function isValidUserWorkspaceMeta(data, userId) {
+      return data.keys().hasAll(['ownerId', 'activeProjectId', 'partners', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'activeProjectId', 'partners', 'companyProfile', 'lastBackupAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.activeProjectId)
+        && isValidMapList(data.partners, 500)
+        && (!('companyProfile' in data) || isValidCompanyProfile(data.companyProfile))
+        && (!('lastBackupAt' in data) || (data.lastBackupAt is string && data.lastBackupAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectDocument(data, userId, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'state', 'snapshots', 'auditLogs', 'generatedReports', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'state', 'snapshots', 'auditLogs', 'generatedReports', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.projectId is string
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && data.state is map
+        && data.state.keys().hasAll(['projectInfo', 'boqItems', 'materialRecipes', 'supplyDeliveries', 'progressMeasurements', 'pettyCashCustodies', 'pettyCashExpenses'])
+        && data.state.projectInfo is map
+        && isValidMapList(data.snapshots, 30)
+        && isValidMapList(data.auditLogs, 500)
+        && isValidMapList(data.generatedReports, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------- Collection Rules ----------------
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspaceMeta(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspaceMeta(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['activeProjectId', 'partners', 'companyProfile', 'lastBackupAt', 'updatedAt']);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /projects/{projectId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidProjectDocument(incoming(), userId, projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidProjectDocument(incoming(), userId, projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['state', 'snapshots', 'auditLogs', 'generatedReports', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

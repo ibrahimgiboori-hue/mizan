@@ -4,6 +4,7 @@ import { toLocalDateString } from '../../utils/date';
 
 interface State {
   error: Error | null;
+  backupNotice: string | null;
 }
 
 /**
@@ -12,9 +13,9 @@ interface State {
  * download before reloading.
  */
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
-  state: State = { error: null };
+  state: State = { error: null, backupNotice: null };
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Partial<State> {
     return { error };
   }
 
@@ -25,10 +26,11 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   private async downloadBackup() {
     const ws = await readRawWorkspaceForRescue();
     if (!ws) {
-      alert('لم يتم العثور على بيانات محفوظة / No saved data found');
+      this.setState({ backupNotice: 'لم يتم العثور على بيانات محفوظة / No saved data found' });
       return;
     }
     downloadBlob(buildBackupBlob(ws), `mizan-backup-${toLocalDateString(new Date())}.json`);
+    this.setState({ backupNotice: null });
   }
 
   render() {
@@ -46,6 +48,11 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           <pre className="text-[11px] text-red-800 bg-red-50 border border-red-200 rounded-lg p-3 overflow-auto max-h-32" dir="ltr">
             {this.state.error.message}
           </pre>
+          {this.state.backupNotice && (
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {this.state.backupNotice}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2.5">
             <button
               type="button"

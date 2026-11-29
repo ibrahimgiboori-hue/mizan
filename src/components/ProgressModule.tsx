@@ -1,8 +1,16 @@
-import { AlertTriangle, Plus } from 'lucide-react';
+import { AlertTriangle, Eye, FileText, Plus } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
-import { AlertActionTarget, Language, PartnerProfile, ProgressMeasurement, ProjectState } from '../types';
+import {
+  ActiveTab,
+  AlertActionTarget,
+  DocumentStudioRequest,
+  Language,
+  PartnerProfile,
+  ProgressMeasurement,
+  ProjectState,
+} from '../types';
 import {
   computeAllBoqMetrics,
   formatCurrency,
@@ -14,8 +22,9 @@ import {
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
 import { computeProgressImpactPreview } from '../utils/impactPreview';
-import { getKnownPartnerNames } from '../utils/partners';
+import { getProjectPartnerNames } from '../utils/partners';
 import { PartnerPicker } from './PartnerPicker';
+import { QuickPartnerModal } from './QuickPartnerModal';
 import {
   DetailsViewHeader,
   FocusedEntryView,
@@ -39,6 +48,11 @@ import {
 } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { computeReportEligibility } from '../utils/reportEligibility';
+import { computeClientCollectionsSummary } from '../utils/settlementLedger';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
+import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
+import { buildProgressBrief } from '../utils/briefBuilders';
 
 interface ProgressModuleProps {
   state: ProjectState;
@@ -49,6 +63,9 @@ interface ProgressModuleProps {
   onUpdateMeasurement: (measurement: ProgressMeasurement) => void;
   onDeleteMeasurement: (id: string) => void;
   onSavePartner: (partner: PartnerProfile) => void;
+  onNavigate?: (tab: ActiveTab) => void;
+  onCreateModuleReport?: (kind: 'progress_report', sourceTab: ActiveTab) => void;
+  onOpenStudio?: (req: DocumentStudioRequest) => void;
   onExportReport?: () => void;
   initialAction?: (AlertActionTarget & { nonce: number }) | null;
   onConsumeAction?: () => void;
@@ -65,6 +82,9 @@ export function ProgressModule({
   onUpdateMeasurement,
   onDeleteMeasurement,
   onSavePartner,
+  onNavigate,
+  onCreateModuleReport,
+  onOpenStudio,
   onExportReport,
   initialAction,
   onConsumeAction,
@@ -80,6 +100,8 @@ export function ProgressModule({
   const [itemFilter, setItemFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [quickAddContractorOpen, setQuickAddContractorOpen] = useState(false);
+  const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
 
   // entry form
   const [entry, setEntry] = useState<EntryState>(null);
@@ -92,32 +114,91 @@ export function ProgressModule({
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const openBoqMetrics = useMemo(
+    () => boqMetrics.filter((m) => m.remainingQty > 0.001),
+    [boqMetrics]
+  );
+  const openBoqItems = useMemo(
+    () => openBoqMetrics.map((m) => m.boqItem),
+    [openBoqMetrics]
+  );
+
+  const settledClientPhases = useMemo(() => {
+    const summary = computeClientCollectionsSummary(state);
+    return new Set(summary.phases.filter((p) => p.isSettled).map((p) => p.phaseName));
+  }, [state]);
+
   const knownPhases = useMemo(
-    () => Array.from(new Set(state.progressMeasurements.map((p) => p.phaseName).filter(Boolean))),
-    [state.progressMeasurements]
+    () =>
+      Array.from(
+        new Set(
+          state.progressMeasurements
+            .map((p) => p.phaseName)
+            .filter((p) => Boolean(p) && !settledClientPhases.has(p))
+        )
+      ),
+    [state.progressMeasurements, settledClientPhases]
   );
   const lastPhase = useMemo(() => {
     const sorted = [...state.progressMeasurements].sort((a, b) => b.date.localeCompare(a.date));
-    return sorted[0]?.phaseName ?? '';
-  }, [state.progressMeasurements]);
+    const open = sorted.find((p) => p.phaseName && !settledClientPhases.has(p.phaseName));
+    return open?.phaseName ?? '';
+  }, [state.progressMeasurements, settledClientPhases]);
 
-  const defaultContractorFor = (id: string) => {
+  const getOpenSplitsFor = (id: string, excludeMeasurementId?: string) => {
     const item = state.boqItems.find((b) => b.id === id);
+    const splits = item?.laborSplits ?? [];
+    if (splits.length === 0) return [];
+    const measurements = state.progressMeasurements.filter(
+      (p) => p.boqItemId === id && p.id !== excludeMeasurementId
+    );
+    return splits.filter((sp) => {
+      const done = measurements
+        .filter((p) => p.subcontractorName === sp.subcontractorName)
+        .reduce((s, p) => s + p.newlyExecutedQty, 0);
+      return sp.allocatedQty - done > 0.001;
+    });
+  };
+
+  const defaultContractorFor = (id: string, onlyOpen = false) => {
+    const item = state.boqItems.find((b) => b.id === id);
+    if (onlyOpen && (item?.laborSplits?.length ?? 0) > 0) {
+      const openSplits = getOpenSplitsFor(id);
+      if (openSplits.length > 0) return openSplits[0].subcontractorName;
+    }
     return item?.laborSplits?.[0]?.subcontractorName ?? item?.laborSubcontractorName ?? '';
   };
 
   const openNewEntry = (presetBoqId?: string) => {
+    if (state.boqItems.length > 0 && openBoqItems.length === 0) {
+      toast(
+        L('جميع بنود المشروع مكتملة التنفيذ (100%).', 'All project BOQ items are 100% completed.'),
+        { type: 'info' }
+      );
+      return;
+    }
     const remembered = recallChoice('progress_boq');
-    const startId =
-      presetBoqId ?? (state.boqItems.some((b) => b.id === remembered) ? remembered : state.boqItems[0]?.id ?? '');
+    const presetIsOpen = presetBoqId && openBoqItems.some((b) => b.id === presetBoqId);
+    const startId = presetIsOpen
+      ? presetBoqId
+      : openBoqItems.some((b) => b.id === remembered)
+      ? remembered
+      : openBoqItems[0]?.id ?? '';
     setBoqItemId(startId);
     const rememberedSub = recallChoice('progress_sub');
     const item = state.boqItems.find((b) => b.id === startId);
-    const splitNames = item?.laborSplits?.map((s) => s.subcontractorName) ?? [];
+    const openSplits = getOpenSplitsFor(startId);
+    const splitNames =
+      (item?.laborSplits?.length ?? 0) > 0
+        ? (openSplits.length > 0 ? openSplits : item!.laborSplits!).map((s) => s.subcontractorName)
+        : [];
     setSubcontractorName(
-      !presetBoqId && rememberedSub && (splitNames.length === 0 || splitNames.includes(rememberedSub)) && startId === remembered
+      !presetBoqId &&
+        rememberedSub &&
+        (splitNames.length === 0 || splitNames.includes(rememberedSub)) &&
+        startId === remembered
         ? rememberedSub
-        : defaultContractorFor(startId)
+        : defaultContractorFor(startId, true)
     );
     setDate(todayLocal());
     setPhaseName(lastPhase);
@@ -210,14 +291,37 @@ export function ProgressModule({
         return;
       }
       onAddMeasurement(record);
-      rememberChoice('progress_boq', boqItemId);
-      rememberChoice('progress_sub', subcontractorName.trim());
-      setSavedNotice(
-        L(
-          `تم تسجيل ${formatNumber(qtyNum)} ${item?.unit ?? ''} للبند ${item?.itemCode ?? ''} (${subcontractorName.trim()}) — مستحق ${formatCurrency(payable.incl, currency)}.`,
-          `Logged ${formatNumber(qtyNum)} ${item?.unit ?? ''} on ${item?.itemCode ?? ''} (${subcontractorName.trim()}) — ${formatCurrency(payable.incl, currency)} earned.`
-        )
+      const itemCompletedNow = item ? priorExecuted + qtyNum >= item.contractQty - 0.001 : false;
+      const splitCompletedNow = split ? priorByThisQty + qtyNum >= split.allocatedQty - 0.001 : false;
+      const noticeMsg = L(
+        `تم تسجيل ${formatNumber(qtyNum)} ${item?.unit ?? ''} للبند ${item?.itemCode ?? ''} (${subcontractorName.trim()}) — مستحق ${formatCurrency(payable.incl, currency)}.`,
+        `Logged ${formatNumber(qtyNum)} ${item?.unit ?? ''} on ${item?.itemCode ?? ''} (${subcontractorName.trim()}) — ${formatCurrency(payable.incl, currency)} earned.`
       );
+      if (itemCompletedNow) {
+        const nextOpen = openBoqItems.find((b) => b.id !== boqItemId);
+        if (!nextOpen) {
+          toast(noticeMsg);
+          close();
+          return;
+        }
+        setBoqItemId(nextOpen.id);
+        setSubcontractorName(defaultContractorFor(nextOpen.id, true));
+        rememberChoice('progress_boq', nextOpen.id);
+      } else {
+        rememberChoice('progress_boq', boqItemId);
+        if (splitCompletedNow) {
+          const nextOpenSplit = getOpenSplitsFor(boqItemId).find(
+            (sp) => sp.subcontractorName !== subcontractorName
+          );
+          if (nextOpenSplit) {
+            setSubcontractorName(nextOpenSplit.subcontractorName);
+            rememberChoice('progress_sub', nextOpenSplit.subcontractorName);
+          }
+        } else {
+          rememberChoice('progress_sub', subcontractorName.trim());
+        }
+      }
+      setSavedNotice(noticeMsg);
       setQty('');
       setNotes('');
     };
@@ -272,33 +376,49 @@ export function ProgressModule({
         }
       >
         <form onSubmit={submit} className="p-6 space-y-5" noValidate>
+          {(() => {
+            const selectableBoqItems = isEdit ? state.boqItems : openBoqItems;
+            const openSplits = isEdit ? splits : getOpenSplitsFor(boqItemId);
+            const selectableSplits = isEdit ? splits : openSplits.length > 0 ? openSplits : splits;
+            return (
+              <>
           <div>
             <label className={LABEL_CLS}>{t(lang, 'boqItem')}</label>
             <select
               value={boqItemId}
               onChange={(e) => {
                 setBoqItemId(e.target.value);
-                setSubcontractorName(defaultContractorFor(e.target.value));
+                setSubcontractorName(defaultContractorFor(e.target.value, !isEdit));
               }}
               className={INPUT_CLS}
             >
-              {state.boqItems.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.itemCode} — {lang === 'ar' ? b.descriptionAr : b.descriptionEn}
-                </option>
-              ))}
+              {selectableBoqItems.map((b) => {
+                const bm = boqMetrics.find((m) => m.boqItem.id === b.id);
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.itemCode} — {lang === 'ar' ? b.descriptionAr : b.descriptionEn}
+                    {!isEdit && bm ? ` (${L('متبقي', 'rem.')} ${formatNumber(bm.remainingQty, 0)} ${b.unit})` : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
           <div>
             <label className={LABEL_CLS}>{t(lang, 'subcontractor')}</label>
-            {splits.length > 0 ? (
+            {selectableSplits.length > 0 ? (
               <select value={subcontractorName} onChange={(e) => setSubcontractorName(e.target.value)} className={INPUT_CLS}>
-                {splits.map((sp) => (
-                  <option key={sp.id} value={sp.subcontractorName}>
-                    {sp.subcontractorName} — {formatNumber(sp.allocatedQty, 0)} {item?.unit} × {formatNumber(sp.laborUnitRate)}
-                  </option>
-                ))}
+                {selectableSplits.map((sp) => {
+                  const done = priorForItem
+                    .filter((p) => p.subcontractorName === sp.subcontractorName)
+                    .reduce((s, p) => s + p.newlyExecutedQty, 0);
+                  const rem = round2(Math.max(0, sp.allocatedQty - done));
+                  return (
+                    <option key={sp.id} value={sp.subcontractorName}>
+                      {sp.subcontractorName} — {L('متبقي', 'rem.')} {formatNumber(rem, 0)} / {formatNumber(sp.allocatedQty, 0)} {item?.unit}
+                    </option>
+                  );
+                })}
               </select>
             ) : (
               <PartnerPicker
@@ -317,6 +437,9 @@ export function ProgressModule({
               </p>
             )}
           </div>
+              </>
+            );
+          })()}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -405,7 +528,12 @@ export function ProgressModule({
   const logButton = (
     <button
       onClick={() => openNewEntry()}
-      disabled={state.boqItems.length === 0}
+      disabled={state.boqItems.length === 0 || openBoqItems.length === 0}
+      title={
+        state.boqItems.length > 0 && openBoqItems.length === 0
+          ? L('جميع بنود المشروع مكتملة التنفيذ (100%)', 'All BOQ items are 100% completed')
+          : undefined
+      }
       className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
     >
       <Plus className="w-4 h-4" />
@@ -417,7 +545,7 @@ export function ProgressModule({
   // DETAILS
   // =====================================================================
   if (subView === 'details') {
-    const contractors = getKnownPartnerNames(state, 'subcontractor');
+    const contractors = getProjectPartnerNames(state, 'subcontractor');
     const q = searchQuery.trim().toLowerCase();
     const filtered = state.progressMeasurements
       .filter((pm) => {
@@ -468,11 +596,11 @@ export function ProgressModule({
         <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={t(lang, 'searchProgress')} />
-            <select value={itemFilter} onChange={(e) => setItemFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg max-w-[240px]">
+            <select value={itemFilter} onChange={(e) => setItemFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg max-w-[280px]">
               <option value="">{t(lang, 'allItems')}</option>
               {state.boqItems.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.itemCode}
+                  {(lang === 'ar' ? b.descriptionAr : b.descriptionEn) || b.itemCode} ({b.itemCode})
                 </option>
               ))}
             </select>
@@ -514,7 +642,7 @@ export function ProgressModule({
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
                   <th className={`${TH} text-start`}>{t(lang, 'measurementDate')}</th>
-                  <th className={`${TH} text-start`}>{t(lang, 'itemCode')}</th>
+                  <th className={`${TH} text-start`}>{t(lang, 'boqItem')}</th>
                   <th className={`${TH} text-start`}>{t(lang, 'subcontractor')}</th>
                   <th className={`${TH} text-start`}>{t(lang, 'phaseName')}</th>
                   <th className={`${TH} text-end`}>{t(lang, 'newlyExecutedQty')}</th>
@@ -530,12 +658,15 @@ export function ProgressModule({
                     </td>
                   </tr>
                 ) : (
-                  rows.map(({ pm, boq, pay }) => (
+                  rows.map(({ pm, boq, pay }) => {
+                    const boqTitle = boq
+                      ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || boq.itemCode
+                      : '—';
+                    return (
                     <tr key={pm.id} className="hover:bg-slate-50/70">
                       <td className={`${TD} font-mono-num text-xs text-slate-600 whitespace-nowrap`}>{pm.date}</td>
-                      <td className={`${TD} whitespace-nowrap`}>
-                        <div className="font-mono-num font-semibold text-slate-900">{boq?.itemCode ?? '—'}</div>
-                        {pm.notes && <div className="text-[11px] text-slate-500 max-w-[200px] truncate">{pm.notes}</div>}
+                      <td className={`${TD} min-w-[170px] max-w-[260px]`}>
+                        <div className="font-semibold text-slate-900 leading-snug">{boqTitle}</div>
                       </td>
                       <td className={`${TD} min-w-[160px] max-w-[240px] text-slate-800`}>{pm.subcontractorName}</td>
                       <td className={`${TD} text-slate-700 whitespace-nowrap`}>{pm.phaseName}</td>
@@ -544,7 +675,6 @@ export function ProgressModule({
                       </td>
                       <td className={`${TD} text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap`}>
                         {formatCurrency(pay.incl, currency)}
-                        {pay.vatRate === 0 && <div className="text-[10px] font-normal text-slate-500">{L('بدون ضريبة', 'no VAT')}</div>}
                       </td>
                       <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
                         <RowActions
@@ -553,21 +683,33 @@ export function ProgressModule({
                           onDelete={async () => {
                             const ok = await confirm({
                               title: L('حذف هذا القياس؟', 'Delete this measurement?'),
-                              message: `${boq?.itemCode ?? ''} · ${pm.date} · ${formatNumber(pm.newlyExecutedQty)} ${boq?.unit ?? ''} · ${pm.subcontractorName}`,
+                              message: `${boqTitle} · ${pm.date} · ${formatNumber(pm.newlyExecutedQty)} ${boq?.unit ?? ''} · ${pm.subcontractorName}`,
                               confirmLabel: L('حذف', 'Delete'),
                               danger: true,
                             });
                             if (ok) onDeleteMeasurement(pm.id);
                           }}
-                        />
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setBriefData(buildProgressBrief(state, pm, lang))}
+                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                            title={L('بطاقة مختصرة', 'Quick Brief')}
+                            aria-label={L('بطاقة مختصرة', 'Quick Brief')}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        </RowActions>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </div>
+        <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
       </div>
     );
   }
@@ -575,12 +717,87 @@ export function ProgressModule({
   // =====================================================================
   // HOME
   // =====================================================================
+  const reportElig = computeReportEligibility(state);
+
   return (
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'progressTitle')}
-        subtitle={L('سجّل الكميات المنفذة في الموقع وتابع مستحقات المقاولين.', 'Log executed quantities and track subcontractor dues.')}
-        actions={logButton}
+        subtitle={t(lang, 'progressSubtitle')}
+        actions={
+          <>
+            {onOpenStudio && (
+              <button
+                type="button"
+                title={
+                  reportElig.clientClaim.available
+                    ? undefined
+                    : L('لا توجد بيانات متاحة حالياً', 'No data currently available')
+                }
+                onClick={() => {
+                  if (!reportElig.clientClaim.available) {
+                    toast(L('لا توجد بيانات متاحة حالياً.', 'No data currently available.'), { type: 'info' });
+                    return;
+                  }
+                  onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' });
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  reportElig.clientClaim.available
+                    ? 'text-teal-900 bg-teal-50 border border-teal-200 hover:bg-teal-100'
+                    : 'text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{L('مطالبة مالية للمالك', 'Client Financial Claim')}</span>
+              </button>
+            )}
+            {(onCreateModuleReport || onOpenStudio) && (
+              <ModuleReportsMenu
+                lang={lang}
+                items={[
+                  ...(onOpenStudio
+                    ? [
+                        {
+                          id: 'prog-claim',
+                          kind: 'letter' as const,
+                          label: L('مطالبة مالية للمالك (مرحلي / تراكمي)', 'Client Financial Claim (IPC)'),
+                          disabled: !reportElig.clientClaim.available,
+                          onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' }),
+                        },
+                        {
+                          id: 'prog-sub-stmt',
+                          kind: 'letter' as const,
+                          label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
+                          disabled: !reportElig.contractorStatement.available,
+                          onSelect: () => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' }),
+                        },
+                      ]
+                    : []),
+                  ...(onCreateModuleReport
+                    ? [
+                        {
+                          id: 'prog-rpt',
+                          kind: 'report' as const,
+                          label: L('تقرير الإنجاز ومستحقات المقاولين', 'Progress & Payables Report'),
+                          disabled: !reportElig.moduleReports.progress_report.available,
+                          onSelect: () => onCreateModuleReport('progress_report', 'progress'),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+            {logButton}
+          </>
+        }
+      />
+
+      <QuickPartnerModal
+        open={quickAddContractorOpen}
+        role="subcontractor"
+        lang={lang}
+        onClose={() => setQuickAddContractorOpen(false)}
+        onSavePartner={onSavePartner}
       />
 
       <LedgerStatStrip
@@ -608,7 +825,7 @@ export function ProgressModule({
       {boqMetrics.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
-            {L('نسبة الإنجاز حسب البند', 'Progress by item')}
+            {L('إنجاز البنود', 'Progress by Item')}
           </div>
           <ul className="divide-y divide-slate-100">
             {boqMetrics.map((m) => (

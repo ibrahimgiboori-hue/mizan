@@ -1,13 +1,17 @@
 import { Language, PartnerProfile, PartnerRole, ProjectState } from '../types';
 
-export function getKnownPartnerNames(state: ProjectState, role: PartnerRole): string[] {
+/**
+ * Returns ONLY partners actively linked to THIS project (assigned in BOQ/materials,
+ * present in deliveries/equipment rentals/progress/payments, or explicitly added to this project).
+ * Keeps brand-new empty projects clean in Accounts & Workflow Guidance!
+ */
+export function getProjectPartnerNames(state: ProjectState, role: PartnerRole): string[] {
   const set = new Set<string>();
 
-  (state.partners ?? [])
-    .filter((p) => p.role === role && p.name.trim() !== '')
-    .forEach((p) => set.add(p.name.trim()));
-
   if (role === 'subcontractor') {
+    (state.projectPartnerNames?.subcontractors ?? []).forEach((n) => {
+      if (n.trim()) set.add(n.trim());
+    });
     state.boqItems.forEach((b) => {
       if (b.laborSubcontractorName.trim()) set.add(b.laborSubcontractorName.trim());
       b.laborSplits?.forEach((sp) => {
@@ -21,6 +25,9 @@ export function getKnownPartnerNames(state: ProjectState, role: PartnerRole): st
       if (sp.subcontractorName.trim()) set.add(sp.subcontractorName.trim());
     });
   } else {
+    (state.projectPartnerNames?.suppliers ?? []).forEach((n) => {
+      if (n.trim()) set.add(n.trim());
+    });
     state.boqItems.forEach((b) => {
       if (
         b.primarySupplierName.trim() &&
@@ -36,7 +43,24 @@ export function getKnownPartnerNames(state: ProjectState, role: PartnerRole): st
     state.supplyDeliveries.forEach((d) => {
       if (d.supplierName.trim()) set.add(d.supplierName.trim());
     });
+    (state.equipmentRentals ?? []).forEach((r) => {
+      if (r.lessorName.trim()) set.add(r.lessorName.trim());
+    });
   }
+
+  return Array.from(set);
+}
+
+/**
+ * Returns all known partners across the shared company directory + this project
+ * (used for autocomplete picklists when assigning a partner).
+ */
+export function getKnownPartnerNames(state: ProjectState, role: PartnerRole): string[] {
+  const set = new Set<string>(getProjectPartnerNames(state, role));
+
+  (state.partners ?? [])
+    .filter((p) => p.role === role && p.name.trim() !== '')
+    .forEach((p) => set.add(p.name.trim()));
 
   return Array.from(set);
 }

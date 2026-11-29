@@ -44,6 +44,12 @@
   --color-orange-700: #b54708;
   --color-orange-800: #93370d;
 
+  --color-violet-50: #f2edf7;
+  --color-violet-200: #d4c3e4;
+  --color-violet-600: #7c3aed;
+  --color-violet-700: #6b21a8;
+  --color-violet-800: #581c87;
+
   --color-red-50: #f6e5e3;
   --color-red-200: #e1b1ab;
   --color-red-700: #b42318;
@@ -219,15 +225,21 @@ html[dir="rtl"] .drawer-panel {
   display: none;
 }
 
+.luxury-print-root {
+  display: none;
+}
+
 @media print {
   @page {
-    size: A4 landscape;
-    margin: 12mm;
+    size: A4 portrait;
+    margin: 10mm;
   }
   html,
   body {
-    background: #fff !important;
+    background: #ffffff !important;
     font-size: 11px;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .no-print,
   aside,
@@ -235,6 +247,13 @@ html[dir="rtl"] .drawer-panel {
     display: none !important;
   }
   .print-only {
+    display: block !important;
+  }
+  /* When printing a dedicated executive document, hide app shell completely */
+  body[data-printing-doc='1'] #mizan-app-shell {
+    display: none !important;
+  }
+  body[data-printing-doc='1'] .luxury-print-root {
     display: block !important;
   }
   main {
@@ -248,6 +267,9 @@ html[dir="rtl"] .drawer-panel {
     font-size: 10px;
   }
   tr {
+    break-inside: avoid;
+  }
+  .avoid-break {
     break-inside: avoid;
   }
   .sticky {

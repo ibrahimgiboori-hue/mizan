@@ -2,19 +2,62 @@ import { todayLocal } from './date';
 import { findPartnerProfile } from './partners';
 import {
   BoqItem,
-  PartnerRole,
-  PettyCashExpense,
+  BudgetBucketStatus,
+  BudgetPolicy,
   ComputedBoqMetrics,
+  ComputedEquipmentRentalMetrics,
   ComputedSupplyMetrics,
   MaterialRecipeItem,
   MaterialVarianceAlert,
+  PartnerRole,
   PaymentStatus,
+  PettyCashExpense,
   ProjectAlert,
+  ProjectBudgetControlSummary,
   ProjectState,
   RiskLevel,
 } from '../types';
 
 export const VAT_RATE_DEFAULT = 0.15;
+
+export const DEFAULT_BUDGET_POLICY: BudgetPolicy = {
+  minProfitPct: 25,
+  maxTotalCostPct: 75,
+  materialsCapPct: 35,
+  laborCapPct: 25,
+  equipmentCapPct: 5,
+  pettyCashCapPct: 5,
+  otherCapPct: 5,
+};
+
+export function getEffectiveBudgetPolicy(state: ProjectState): BudgetPolicy {
+  const p = state.projectInfo.budgetPolicy;
+  if (!p) {
+    if (state.projectInfo.projectMode === 'Labor Only') {
+      return {
+        minProfitPct: 25,
+        maxTotalCostPct: 75,
+        materialsCapPct: 0,
+        laborCapPct: 55,
+        equipmentCapPct: 10,
+        pettyCashCapPct: 5,
+        otherCapPct: 5,
+      };
+    }
+    return { ...DEFAULT_BUDGET_POLICY };
+  }
+  const minProfitPct = Math.max(0, Math.min(95, Number(p.minProfitPct) || 0));
+  const maxTotalCostPct = round2(100 - minProfitPct);
+  return {
+    minProfitPct,
+    maxTotalCostPct,
+    materialsCapPct: Math.max(0, Number(p.materialsCapPct) || 0),
+    laborCapPct: Math.max(0, Number(p.laborCapPct) || 0),
+    equipmentCapPct: Math.max(0, Number(p.equipmentCapPct) || 0),
+    pettyCashCapPct: Math.max(0, Number(p.pettyCashCapPct) || 0),
+    otherCapPct: Math.max(0, Number(p.otherCapPct) || 0),
+  };
+}
 
 export function round2(val: number): number {
   return Math.round((val + Number.EPSILON) * 100) / 100;
@@ -140,9 +183,7 @@ export function computeBoqItemMetrics(
 
   const effectiveLaborUnitRate = getEffectiveLaborUnitRate(item);
 
-  const totalDirectUnitCost = round2(
-    materialUnitCost + effectiveLaborUnitRate + item.pettyCashUnitAllowance
-  );
+  const totalDirectUnitCost = round2(materialUnitCost + effectiveLaborUnitRate);
 
   const costRatioPct =
     item.sellRateExclVat > 0
@@ -261,6 +302,238 @@ export function computeSupplyMetrics(state: ProjectState): ComputedSupplyMetrics
   });
 }
 
+/**
+ * Computes accrued equipment rental days & costs automatically up to returnDate
+ * (or todayLocal() while equipment is still on site). Monthly rates auto-divide by 30.
+ */
+export function computeEquipmentRentalMetrics(
+  state: ProjectState,
+  referenceDate?: string
+): ComputedEquipmentRentalMetrics[] {
+  const todayIso = referenceDate || todayLocal();
+
+  return (state.equipmentRentals ?? []).map((rental) => {
+    const boqItem = rental.boqItemId
+      ? state.boqItems.find((b) => b.id === rental.boqItemId)
+      : undefined;
+    const isActive = !rental.returnDate?.trim();
+    const effectiveEndDate = isActive ? todayIso : rental.returnDate!.trim();
+
+    // Inclusive day count: minimum 1 day once rented
+    const startMs = Date.parse(rental.startDate);
+    const endMs = Date.parse(effectiveEndDate);
+    const activeDays =
+      Number.isNaN(startMs) || Number.isNaN(endMs)
+        ? 1
+        : Math.max(1, Math.floor((endMs - startMs) / 86400000) + 1);
+
+    const dailyRateExclVat =
+      rental.rateType === 'monthly'
+        ? round2(rental.rateExclVat / 30)
+        : round2(rental.rateExclVat);
+
+    const totalExclVat = round2(activeDays * dailyRateExclVat);
+    const vatRate = getPartnerVatRate(state, 'supplier', rental.lessorName);
+    const vatAmount = round2(totalExclVat * vatRate);
+    const totalInclVat = round2(totalExclVat + vatAmount);
+
+    const paidAmountInclVat = round2(
+      (rental.payments ?? []).reduce((sum, p) => sum + p.amountInclVat, 0)
+    );
+    const remainingBalanceInclVat = round2(Math.max(0, totalInclVat - paidAmountInclVat));
+
+    let paymentStatus: PaymentStatus = 'Unpaid';
+    if (paidAmountInclVat >= totalInclVat - 0.05 && totalInclVat > 0) {
+      paymentStatus = 'Paid in Full';
+    } else if (paidAmountInclVat > 0) {
+      paymentStatus = 'Partially Paid';
+    }
+
+    return {
+      rental,
+      boqItem,
+      isActive,
+      effectiveEndDate,
+      activeDays,
+      dailyRateExclVat,
+      totalExclVat,
+      vatAmount,
+      totalInclVat,
+      paidAmountInclVat,
+      remainingBalanceInclVat,
+      paymentStatus,
+    };
+  });
+}
+
+/**
+ * Evaluates actual & committed project costs against the user's percentage-based BudgetPolicy.
+ */
+export function computeBudgetControlSummary(
+  state: ProjectState,
+  referenceDate?: string
+): ProjectBudgetControlSummary {
+  const policy = getEffectiveBudgetPolicy(state);
+  const boqMetrics = computeAllBoqMetrics(state);
+  const supplyMetrics = computeSupplyMetrics(state);
+  const rentalMetrics = computeEquipmentRentalMetrics(state, referenceDate);
+
+  const contractValueExclVat = round2(
+    boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0)
+  );
+  const minProfitAmountExclVat = round2(contractValueExclVat * (policy.minProfitPct / 100));
+  const maxCostAmountExclVat = round2(contractValueExclVat * (policy.maxTotalCostPct / 100));
+
+  // Actual/committed cost per bucket (Excl. VAT for clean apples-to-apples against contract sell value Excl. VAT)
+  const plannedMaterials = round2(
+    boqMetrics.reduce((s, m) => s + m.boqItem.contractQty * m.materialUnitCost, 0)
+  );
+  const actualSuppliedMaterials = round2(
+    supplyMetrics.reduce((s, sm) => s + sm.totalExclVat, 0)
+  );
+  const materialsActual = Math.max(plannedMaterials, actualSuppliedMaterials);
+
+  const plannedLabor = round2(
+    boqMetrics.reduce(
+      (s, m) => s + m.boqItem.contractQty * getEffectiveLaborUnitRate(m.boqItem),
+      0
+    )
+  );
+  const executedLabor = round2(
+    boqMetrics.reduce((s, m) => s + m.subcontractorPayableExclVat, 0)
+  );
+  const laborActual = Math.max(plannedLabor, executedLabor);
+
+  const equipmentActual = round2(
+    rentalMetrics.reduce((s, rm) => s + rm.totalExclVat, 0)
+  );
+
+  // Split petty cash expenses: "other" category goes to other bucket; rest to operational petty cash
+  const otherExpenseExcl = round2(
+    state.pettyCashExpenses
+      .filter((e) => {
+        const c = (e.category || '').trim().toLowerCase();
+        return c === 'أخرى' || c === 'اخرى' || c === 'other' || c === 'misc';
+      })
+      .reduce((s, e) => s + e.amountExclVat, 0)
+  );
+  const pettyCashActual = round2(
+    state.pettyCashExpenses.reduce((s, e) => s + e.amountExclVat, 0) - otherExpenseExcl
+  );
+
+  const actualTotalCostExclVat = round2(
+    materialsActual + laborActual + equipmentActual + pettyCashActual + otherExpenseExcl
+  );
+  const actualCostPct =
+    contractValueExclVat > 0
+      ? round2((actualTotalCostExclVat / contractValueExclVat) * 100)
+      : 0;
+
+  const isProjectClosed = state.projectInfo.projectStatus === 'completed';
+
+  const makeBucket = (
+    key: BudgetBucketStatus['key'],
+    capPct: number,
+    actualAmountExclVat: number
+  ): BudgetBucketStatus => {
+    const capAmountExclVat = round2(contractValueExclVat * (capPct / 100));
+    const reservedRemainingExclVat = isProjectClosed
+      ? 0
+      : round2(Math.max(0, capAmountExclVat - actualAmountExclVat));
+    const overrunAmountExclVat = round2(Math.max(0, actualAmountExclVat - capAmountExclVat));
+    const actualPctOfContract =
+      contractValueExclVat > 0
+        ? round2((actualAmountExclVat / contractValueExclVat) * 100)
+        : 0;
+    const utilizationPct =
+      capAmountExclVat > 0
+        ? round2((actualAmountExclVat / capAmountExclVat) * 100)
+        : actualAmountExclVat > 0
+        ? 999
+        : 0;
+    const isExceeded = contractValueExclVat > 0 && actualAmountExclVat > capAmountExclVat + 0.01;
+    const isWarning = !isExceeded && utilizationPct >= 85 && actualAmountExclVat > 0;
+    return {
+      key,
+      capPct,
+      capAmountExclVat,
+      actualAmountExclVat,
+      reservedRemainingExclVat,
+      overrunAmountExclVat,
+      actualPctOfContract,
+      utilizationPct,
+      isExceeded,
+      isWarning,
+    };
+  };
+
+  const buckets: BudgetBucketStatus[] = [
+    makeBucket('materials', policy.materialsCapPct, materialsActual),
+    makeBucket('labor', policy.laborCapPct, laborActual),
+    makeBucket('equipment', policy.equipmentCapPct, equipmentActual),
+    makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual),
+    makeBucket('other', policy.otherCapPct, otherExpenseExcl),
+  ];
+
+  const totalBucketCaps = round2(buckets.reduce((s, b) => s + b.capAmountExclVat, 0));
+  const unallocatedCostPool = round2(Math.max(0, maxCostAmountExclVat - totalBucketCaps));
+  const totalOverrunsExclVat = round2(buckets.reduce((s, b) => s + b.overrunAmountExclVat, 0));
+
+  // While project is active: every allocated cost bucket stays reserved for costs (and any unallocated part of the cost pool stays reserved).
+  // Any bucket overrun immediately adds to forecast cost and reduces projected margin.
+  // Once project is closed ('completed'): all unspent cost reserves are released and added to realized profit.
+  const activeForecastCost = round2(
+    buckets.reduce((s, b) => s + Math.max(b.capAmountExclVat, b.actualAmountExclVat), 0) +
+      unallocatedCostPool
+  );
+  const forecastTotalCostExclVat = isProjectClosed
+    ? actualTotalCostExclVat
+    : contractValueExclVat > 0
+    ? activeForecastCost
+    : actualTotalCostExclVat;
+
+  const reservedUnspentCostExclVat = isProjectClosed
+    ? 0
+    : round2(Math.max(0, forecastTotalCostExclVat - actualTotalCostExclVat));
+
+  const releasedSurplusExclVat = isProjectClosed
+    ? round2(Math.max(0, maxCostAmountExclVat - actualTotalCostExclVat))
+    : 0;
+
+  const forecastCostPct =
+    contractValueExclVat > 0
+      ? round2((forecastTotalCostExclVat / contractValueExclVat) * 100)
+      : 0;
+
+  const projectedProfitExclVat = round2(contractValueExclVat - forecastTotalCostExclVat);
+  const projectedProfitPct =
+    contractValueExclVat > 0
+      ? round2((projectedProfitExclVat / contractValueExclVat) * 100)
+      : 0;
+
+  return {
+    policy,
+    isProjectClosed,
+    contractValueExclVat,
+    minProfitAmountExclVat,
+    maxCostAmountExclVat,
+    actualTotalCostExclVat,
+    actualCostPct,
+    reservedUnspentCostExclVat,
+    totalOverrunsExclVat,
+    forecastTotalCostExclVat,
+    forecastCostPct,
+    releasedSurplusExclVat,
+    projectedProfitExclVat,
+    projectedProfitPct,
+    isProfitBelowTarget:
+      contractValueExclVat > 0 && projectedProfitPct < policy.minProfitPct - 0.05,
+    isTotalCostExceeded:
+      contractValueExclVat > 0 && forecastCostPct > policy.maxTotalCostPct + 0.05,
+    buckets,
+  };
+}
+
 export function computeMaterialVariances(state: ProjectState): MaterialVarianceAlert[] {
   const boqMetricsMap = new Map<string, ComputedBoqMetrics>();
   for (const m of computeAllBoqMetrics(state)) {
@@ -325,28 +598,30 @@ export function computeMaterialVariances(state: ProjectState): MaterialVarianceA
 export function computeMaxPhasePettyCash(state: ProjectState): {
   exclVat: number;
   inclVat: number;
+  capPct: number;
+  source: 'policy_pct' | 'unit_allowance';
 } {
   const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
-  const exclVat = round2(
-    state.boqItems.reduce(
-      (sum, item) => sum + item.contractQty * item.pettyCashUnitAllowance,
-      0
-    )
+  const policy = getEffectiveBudgetPolicy(state);
+  const totalContractSellExcl = round2(
+    state.boqItems.reduce((sum, item) => sum + item.contractQty * item.sellRateExclVat, 0)
   );
+  const exclVat = round2(totalContractSellExcl * (policy.pettyCashCapPct / 100));
   const inclVat = round2(exclVat * (1 + vatRate));
-  return { exclVat, inclVat };
+  return { exclVat, inclVat, capPct: policy.pettyCashCapPct, source: 'policy_pct' };
 }
 
 export function computePettyCashSummary(state: ProjectState) {
   const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const maxPhase = computeMaxPhasePettyCash(state);
   const boqMetrics = computeAllBoqMetrics(state);
-  const earnedAllowanceExclVat = round2(
+  const executedSellExclVat = round2(
     boqMetrics.reduce(
-      (sum, m) => sum + m.cumulativeExecutedQty * m.boqItem.pettyCashUnitAllowance,
+      (sum, m) => sum + m.cumulativeExecutedQty * m.boqItem.sellRateExclVat,
       0
     )
   );
+  const earnedAllowanceExclVat = round2(executedSellExclVat * (maxPhase.capPct / 100));
   const earnedAllowanceInclVat = round2(earnedAllowanceExclVat * (1 + vatRate));
 
   const totalIssuedInclVat = round2(
@@ -401,6 +676,8 @@ export function computePettyCashSummary(state: ProjectState) {
   return {
     maxPhaseExclVat: maxPhase.exclVat,
     maxPhaseInclVat: maxPhase.inclVat,
+    capPct: maxPhase.capPct,
+    capSource: maxPhase.source,
     earnedAllowanceExclVat,
     earnedAllowanceInclVat,
     totalIssuedInclVat,
@@ -528,8 +805,8 @@ export function computeProjectAlerts(
           m.riskLevel === 'loss'
             ? `Loss-Making BOQ Item: ${item.descriptionEn}`
             : `High Cost Ratio Alert: ${item.descriptionEn}`,
-        detailAr: `نسبة التكلفة المباشرة ${m.costRatioPct}% من سعر البيع — الربح المتوقع ${formatCurrency(m.expectedProfitExclVat, currency)}`,
-        detailEn: `Direct cost is ${m.costRatioPct}% of sell rate — expected profit ${formatCurrency(m.expectedProfitExclVat, currency)}`,
+        detailAr: `نسبة التكلفة المباشرة ${m.costRatioPct}% من سعر البيع — الهامش التقديري ${formatCurrency(m.expectedProfitExclVat, currency)}`,
+        detailEn: `Direct cost is ${m.costRatioPct}% of sell rate — estimated margin ${formatCurrency(m.expectedProfitExclVat, currency)}`,
         metricBadgeAr: `${m.costRatioPct}% تكلفة`,
         metricBadgeEn: `${m.costRatioPct}% Cost`,
         actionTarget: {
@@ -922,6 +1199,90 @@ export function computeProjectAlerts(
           custodyId: cust.id,
           actionLabelAr: 'مراجعة العهدة',
           actionLabelEn: 'Review Custody',
+        },
+      });
+    }
+  }
+
+  // 8. Equipment Rental Overdue Payments & Long-Running Active Rentals
+  const rentalMetrics = computeEquipmentRentalMetrics(state, todayIso);
+  for (const rm of rentalMetrics) {
+    if (rm.remainingBalanceInclVat > 1) {
+      const daysAged = diffDaysSafe(rm.rental.startDate, todayIso);
+      if (daysAged >= 7 || !rm.isActive) {
+        alerts.push({
+          id: `eq-pay-${rm.rental.id}`,
+          category: 'payment_delay',
+          severity: rm.paidAmountInclVat === 0 && daysAged >= 14 ? 'critical' : 'warning',
+          refCode: rm.boqItem?.itemCode || 'EQ',
+          titleAr: `مستحق تأجير معدة: ${rm.rental.equipmentName}`,
+          titleEn: `Equipment Rental Payable: ${rm.rental.equipmentName}`,
+          detailAr: `المؤجّر ${rm.rental.lessorName} (${rm.activeDays} يوم) — المتبقي ${formatCurrency(rm.remainingBalanceInclVat, currency)}`,
+          detailEn: `Lessor ${rm.rental.lessorName} (${rm.activeDays}d) — ${formatCurrency(rm.remainingBalanceInclVat, currency)} due`,
+          metricBadgeAr: `${rm.activeDays} يوم`,
+          metricBadgeEn: `${rm.activeDays}d`,
+          actionTarget: {
+            tab: 'supply',
+            intent: 'inspect_supply',
+            actionLabelAr: 'مراجعة المعدات',
+            actionLabelEn: 'Review Equipment',
+          },
+        });
+      }
+    }
+  }
+
+  // 9. Project Budget Policy Guardrails (Percentage Caps & Min Profit)
+  const budget = computeBudgetControlSummary(state, todayIso);
+  if (budget.contractValueExclVat > 0) {
+    if (budget.isTotalCostExceeded || budget.isProfitBelowTarget) {
+      alerts.push({
+        id: 'budget-profit-breach',
+        category: 'budget',
+        severity: 'critical',
+        refCode: 'BUDGET',
+        titleAr: `تجاوز سقف التكاليف المستهدف (الهامش التقديري ${budget.projectedProfitPct}%)`,
+        titleEn: `Target Cost Ceiling Exceeded (Estimated Margin ${budget.projectedProfitPct}%)`,
+        detailAr: `إجمالي التكاليف المتوقعة ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) مقابل السقف ${round2(budget.policy.maxTotalCostPct)}% — الهامش المستهدف ${round2(budget.policy.minProfitPct)}%.`,
+        detailEn: `Forecast total cost is ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) vs. ceiling ${round2(budget.policy.maxTotalCostPct)}% — target margin is ${round2(budget.policy.minProfitPct)}%.`,
+        metricBadgeAr: `${budget.forecastCostPct}% / ${round2(budget.policy.maxTotalCostPct)}%`,
+        metricBadgeEn: `${budget.forecastCostPct}% / ${round2(budget.policy.maxTotalCostPct)}%`,
+        actionTarget: {
+          tab: 'boq',
+          intent: 'inspect_boq',
+          actionLabelAr: 'مراجعة الميزانية',
+          actionLabelEn: 'Review Budget',
+        },
+      });
+    }
+
+    const bucketNames: Record<BudgetBucketStatus['key'], { ar: string; en: string; tab: 'boq' | 'supply' | 'pettyCash' }> = {
+      materials: { ar: 'المواد', en: 'Materials', tab: 'supply' },
+      labor: { ar: 'المصنعية', en: 'Labor', tab: 'boq' },
+      equipment: { ar: 'تأجير المعدات', en: 'Equipment Rentals', tab: 'supply' },
+      pettyCash: { ar: 'العهد التشغيلية', en: 'Petty Cash', tab: 'pettyCash' },
+      other: { ar: 'المصاريف الأخرى', en: 'Other Expenses', tab: 'pettyCash' },
+    };
+
+    for (const b of budget.buckets) {
+      if (!b.isExceeded) continue;
+      const meta = bucketNames[b.key];
+      alerts.push({
+        id: `budget-bucket-${b.key}`,
+        category: 'budget',
+        severity: 'warning',
+        refCode: `${b.capPct}%`,
+        titleAr: `تجاوز نسبة ميزانية ${meta.ar} (${b.actualPctOfContract}% مقابل ${b.capPct}%)`,
+        titleEn: `${meta.en} Budget Cap Exceeded (${b.actualPctOfContract}% vs. ${b.capPct}%)`,
+        detailAr: `القيمة الفعلية/المخططة ${formatCurrency(b.actualAmountExclVat, currency)} تجاوزت الحد المعتمد ${formatCurrency(b.capAmountExclVat, currency)}.`,
+        detailEn: `Actual/planned ${formatCurrency(b.actualAmountExclVat, currency)} exceeded target cap ${formatCurrency(b.capAmountExclVat, currency)}.`,
+        metricBadgeAr: `+${round2(b.actualPctOfContract - b.capPct)}%`,
+        metricBadgeEn: `+${round2(b.actualPctOfContract - b.capPct)}%`,
+        actionTarget: {
+          tab: meta.tab,
+          intent: meta.tab === 'pettyCash' ? 'petty_cash_manage' : meta.tab === 'supply' ? 'inspect_supply' : 'inspect_boq',
+          actionLabelAr: `مراجعة ${meta.ar}`,
+          actionLabelEn: `Review ${meta.en}`,
         },
       });
     }

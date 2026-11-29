@@ -108,7 +108,7 @@ export interface LedgerStatItem {
   value: string;
   subValue?: string;
   trailing?: React.ReactNode;
-  tone?: 'default' | 'teal' | 'emerald' | 'amber' | 'red';
+  tone?: 'default' | 'teal' | 'emerald' | 'amber' | 'violet' | 'red';
   progressPct?: number;
 }
 
@@ -121,7 +121,8 @@ const TONE_TEXT: Record<NonNullable<LedgerStatItem['tone']>, string> = {
   default: 'text-slate-900',
   teal: 'text-teal-700',
   emerald: 'text-emerald-700',
-  amber: 'text-amber-700',
+  amber: 'text-violet-700',
+  violet: 'text-violet-700',
   red: 'text-red-700',
 };
 
@@ -248,7 +249,7 @@ export function FocusedEntryView({
                 onClick={onDismissSavedNotice}
                 className="px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 hover:bg-emerald-100/60 rounded-lg whitespace-nowrap"
               >
-                {lang === 'ar' ? 'تسجيل حركة أخرى' : 'Record Another'}
+                {lang === 'ar' ? 'إضافة أخرى' : 'Add Another'}
               </button>
             )}
             <button
@@ -289,7 +290,7 @@ export function FocusedEntryView({
 export interface PriorSummaryItem {
   label: string;
   value: string;
-  tone?: 'default' | 'teal' | 'emerald' | 'amber' | 'red';
+  tone?: 'default' | 'teal' | 'emerald' | 'amber' | 'violet' | 'red';
 }
 
 interface PriorSummaryCardProps {
@@ -382,7 +383,7 @@ export function DetailsViewHeader({
           className="no-print mt-0.5 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap shrink-0"
         >
           <BackIcon className="w-3.5 h-3.5" />
-          <span>{backLabel ?? (lang === 'ar' ? 'رجوع للملخص' : 'Back to summary')}</span>
+          <span>{backLabel ?? (lang === 'ar' ? 'رجوع' : 'Back')}</span>
         </button>
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
@@ -414,7 +415,7 @@ export function ViewDetailsButton({
       className="w-full flex items-center justify-between gap-3 px-5 py-4 bg-white border border-slate-200 hover:border-teal-300 hover:bg-teal-50/40 rounded-xl transition-colors text-start"
     >
       <span className="text-sm font-semibold text-slate-800">
-        {label ?? (lang === 'ar' ? 'السجل التفصيلي والتقارير' : 'Detailed records & reports')}
+        {label ?? (lang === 'ar' ? 'السجل التفصيلي' : 'Detailed Ledger')}
       </span>
       <span className="inline-flex items-center gap-2 text-xs font-semibold text-teal-800">
         <span className="font-mono-num">

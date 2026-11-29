@@ -1,9 +1,12 @@
-import { AlertTriangle, CheckCircle2, CreditCard, Plus } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CreditCard, Eye, Package, Plus, Wrench } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
 import {
+  ActiveTab,
   AlertActionTarget,
+  DocumentStudioRequest,
+  EquipmentRental,
   Language,
   PartnerProfile,
   PaymentInstallment,
@@ -12,6 +15,7 @@ import {
   SupplyDelivery,
 } from '../types';
 import {
+  computeEquipmentRentalMetrics,
   computeMaterialVariances,
   computeSupplyMetrics,
   formatCurrency,
@@ -22,7 +26,9 @@ import {
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
 import { computeSupplierPaymentImpactPreview, computeSupplyImpactPreview } from '../utils/impactPreview';
+import { EquipmentRentalsPanel } from './EquipmentRentalsPanel';
 import { PartnerPicker } from './PartnerPicker';
+import { QuickPartnerModal } from './QuickPartnerModal';
 import {
   DetailsViewHeader,
   FocusedEntryView,
@@ -47,6 +53,10 @@ import {
 } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { computeReportEligibility } from '../utils/reportEligibility';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
+import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
+import { buildSupplyDeliveryBrief } from '../utils/briefBuilders';
 
 interface SupplyModuleProps {
   state: ProjectState;
@@ -59,7 +69,14 @@ interface SupplyModuleProps {
   onAddPayment: (deliveryId: string, payment: PaymentInstallment) => void;
   onUpdatePayment: (deliveryId: string, payment: PaymentInstallment) => void;
   onDeletePayment: (deliveryId: string, paymentId: string) => void;
+  onAddRental: (rental: EquipmentRental) => void;
+  onUpdateRental: (rental: EquipmentRental) => void;
+  onDeleteRental: (id: string) => void;
+  onAddRentalPayment: (rentalId: string, payment: PaymentInstallment) => void;
   onSavePartner: (partner: PartnerProfile) => void;
+  onNavigate?: (tab: ActiveTab) => void;
+  onCreateModuleReport?: (kind: 'supply_ledger' | 'supply_variance', sourceTab: ActiveTab) => void;
+  onOpenStudio?: (req: DocumentStudioRequest) => void;
   onExportReport?: () => void;
   initialAction?: (AlertActionTarget & { nonce: number }) | null;
   onConsumeAction?: () => void;
@@ -78,7 +95,14 @@ export function SupplyModule({
   onAddPayment,
   onUpdatePayment,
   onDeletePayment,
+  onAddRental,
+  onUpdateRental,
+  onDeleteRental,
+  onAddRentalPayment,
   onSavePartner,
+  onNavigate,
+  onCreateModuleReport,
+  onOpenStudio,
   onExportReport,
   initialAction,
   onConsumeAction,
@@ -86,8 +110,11 @@ export function SupplyModule({
   const { confirm, toast } = useFeedback();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
+  const [activeSection, setActiveSection] = useState<'materials' | 'equipment'>('materials');
+  const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
 
   const supplyMetrics = useMemo(() => computeSupplyMetrics(state), [state]);
+  const rentalMetrics = useMemo(() => computeEquipmentRentalMetrics(state), [state]);
   const variances = useMemo(() => computeMaterialVariances(state), [state]);
 
   const supplyCapableItems = useMemo(
@@ -107,6 +134,7 @@ export function SupplyModule({
   const [supplierFilter, setSupplierFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [quickAddSupplierOpen, setQuickAddSupplierOpen] = useState(false);
 
   // ---------------- Entry form state ----------------
   const [entry, setEntry] = useState<EntryState>(null);
@@ -849,8 +877,8 @@ export function SupplyModule({
         />
         <DetailsViewHeader
           lang={lang}
-          title={L('سجل التوريدات التفصيلي', 'Supply records')}
-          subtitle={L('ابحث وفلتر، عدّل أي حركة، أو صدّر تقريراً.', 'Search, filter, edit any entry, or export a report.')}
+          title={L('سجل التوريدات', 'Supply Ledger')}
+          subtitle={L('بحث، تعديل، وتصدير.', 'Search, edit, and export.')}
           onBack={() => onSubViewChange('home')}
           actions={
             <>
@@ -931,20 +959,18 @@ export function SupplyModule({
                   filtered.map((sm) => (
                     <tr key={sm.delivery.id} className="hover:bg-slate-50/70">
                       <td className={`${TD} font-mono-num text-xs text-slate-600 whitespace-nowrap`}>{sm.delivery.date}</td>
-                      <td className={`${TD} min-w-[170px] max-w-[260px]`}>
+                      <td className={`${TD} min-w-[190px] max-w-[280px]`}>
                         <div className="font-medium text-slate-900">{sm.material?.materialName ?? '—'}</div>
-                        <div className="text-xs text-slate-500">
-                          <span className="font-mono-num font-semibold">{sm.boqItem?.itemCode}</span>
+                        <div className="text-xs text-slate-500 leading-snug">
+                          {sm.boqItem
+                            ? (lang === 'ar' ? sm.boqItem.descriptionAr : sm.boqItem.descriptionEn) || sm.boqItem.itemCode
+                            : '—'}
                         </div>
-                        {sm.delivery.notes && <div className="text-[11px] text-slate-500 truncate" title={sm.delivery.notes}>{sm.delivery.notes}</div>}
                       </td>
                       <td className={`${TD} min-w-[160px] max-w-[240px]`}>
                         <div className="text-slate-900 font-medium leading-snug" title={sm.delivery.supplierName}>
                           {sm.delivery.supplierName}
                         </div>
-                        {sm.delivery.isAlternativeSupplier && (
-                          <div className="text-[11px] text-amber-800">{t(lang, 'altSupplierLabel')}</div>
-                        )}
                       </td>
                       <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>
                         {formatNumber(sm.delivery.deliveredQty)} {sm.material?.unit}
@@ -953,11 +979,16 @@ export function SupplyModule({
                         {formatCurrency(sm.totalInclVat, currency)}
                       </td>
                       <td className={`${TD} text-end whitespace-nowrap`}>
-                        <div className={`font-mono-num font-semibold ${sm.remainingBalanceInclVat > 0 ? 'text-red-700' : 'text-slate-500'}`}>
+                        <div
+                          className={`font-mono-num font-semibold ${
+                            sm.remainingBalanceInclVat <= 0.01
+                              ? 'text-emerald-700'
+                              : sm.paymentStatus === 'Partially Paid'
+                              ? 'text-violet-700'
+                              : 'text-red-700'
+                          }`}
+                        >
                           {formatCurrency(sm.remainingBalanceInclVat, currency)}
-                        </div>
-                        <div className="mt-1">
-                          <PaymentBadge lang={lang} status={sm.paymentStatus} />
                         </div>
                       </td>
                       <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
@@ -979,12 +1010,31 @@ export function SupplyModule({
                         >
                           <button
                             type="button"
-                            onClick={() => openLedger(sm.delivery.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                            onClick={() => setBriefData(buildSupplyDeliveryBrief(state, sm, lang))}
+                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                            title={L('بطاقة مختصرة', 'Quick Brief')}
+                            aria-label={L('بطاقة مختصرة', 'Quick Brief')}
                           >
-                            <CreditCard className="w-3.5 h-3.5" />
-                            <span>{L('الدفعات', 'Payments')}</span>
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
+                          {sm.remainingBalanceInclVat > 0.01 ? (
+                            <button
+                              type="button"
+                              onClick={() => openLedger(sm.delivery.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                            >
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>{L('سداد', 'Pay')}</span>
+                            </button>
+                          ) : sm.delivery.payments.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => openLedger(sm.delivery.id)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-md"
+                            >
+                              <span>{L('السجل', 'History')} ({sm.delivery.payments.length})</span>
+                            </button>
+                          ) : null}
                         </RowActions>
                       </td>
                     </tr>
@@ -995,20 +1045,119 @@ export function SupplyModule({
           </div>
         </div>
 
-        <VarianceTable lang={lang} variances={variances} />
+        <VarianceTable lang={lang} variances={variances} boqItems={state.boqItems} />
+        <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
       </div>
     );
   }
 
   // =====================================================================
-  // HOME: summary only
+  // HOME: Materials Supply + Equipment Rentals tabs
   // =====================================================================
+  const activeRentalsCount = rentalMetrics.filter((r) => r.isActive).length;
+
   return (
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'supplyTitle')}
-        subtitle={L('سجّل التوريد اليومي وتابع ما على الموردين.', 'Record daily deliveries and track supplier balances.')}
-        actions={recordButton}
+        subtitle={t(lang, 'supplySubtitle')}
+        actions={
+          <>
+            {(onCreateModuleReport || onOpenStudio) && (() => {
+              const elig = computeReportEligibility(state);
+              return (
+                <ModuleReportsMenu
+                  lang={lang}
+                  items={[
+                    ...(onCreateModuleReport
+                      ? [
+                          {
+                            id: 'sup-ledger',
+                            kind: 'report' as const,
+                            label: L('تقرير المواد والمعدات والسداد', 'Materials & Equipment Report'),
+                            disabled: !elig.moduleReports.supply_ledger.available,
+                            onSelect: () => onCreateModuleReport('supply_ledger', 'supply'),
+                          },
+                          {
+                            id: 'sup-var',
+                            kind: 'report' as const,
+                            label: L('تقرير فروقات الاستهلاك', 'Consumption Variance Report'),
+                            disabled: !elig.moduleReports.supply_variance.available,
+                            onSelect: () => onCreateModuleReport('supply_variance', 'supply'),
+                          },
+                        ]
+                      : []),
+                    ...(onOpenStudio
+                      ? [
+                          {
+                            id: 'sup-stmt',
+                            kind: 'letter' as const,
+                            label: L('إشعار استحقاق وكشف حساب مورد / مؤجّر', 'Supplier / Lessor Payable Notice'),
+                            disabled: !elig.supplierStatement.available,
+                            onSelect: () => onOpenStudio({ kind: 'supplier_statement', sourceTab: 'supply' }),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              );
+            })()}
+            {activeSection === 'materials' && recordButton}
+          </>
+        }
+      />
+
+      {/* Clean 2-tab switch: Materials Supply vs. Equipment Rentals */}
+      <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl">
+        <button
+          type="button"
+          onClick={() => setActiveSection('materials')}
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
+            activeSection === 'materials'
+              ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Package className="w-3.5 h-3.5" />
+          <span>{L('توريد المواد', 'Materials Supply')}</span>
+          <span className="font-mono-num text-[11px] text-slate-500">({supplyMetrics.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('equipment')}
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
+            activeSection === 'equipment'
+              ? 'bg-white text-teal-800 shadow-sm border border-slate-200'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Wrench className="w-3.5 h-3.5" />
+          <span>{L('تأجير المعدات', 'Equipment Rentals')}</span>
+          <span className="font-mono-num text-[11px] text-teal-700">
+            ({rentalMetrics.length}
+            {activeRentalsCount > 0 ? ` · ${activeRentalsCount} ${L('بالموقع', 'on site')}` : ''})
+          </span>
+        </button>
+      </div>
+
+      {activeSection === 'equipment' ? (
+        <EquipmentRentalsPanel
+          state={state}
+          lang={lang}
+          onAddRental={onAddRental}
+          onUpdateRental={onUpdateRental}
+          onDeleteRental={onDeleteRental}
+          onAddRentalPayment={onAddRentalPayment}
+          onSavePartner={onSavePartner}
+        />
+      ) : (
+        <>
+      <QuickPartnerModal
+        open={quickAddSupplierOpen}
+        role="supplier"
+        lang={lang}
+        onClose={() => setQuickAddSupplierOpen(false)}
+        onSavePartner={onSavePartner}
       />
 
       <LedgerStatStrip
@@ -1042,19 +1191,25 @@ export function SupplyModule({
         <div className="bg-red-50/60 border border-red-200 rounded-xl p-4 space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold text-red-900">
             <AlertTriangle className="w-4 h-4" />
-            {L('مواد موردة أكثر من نسبة الإنجاز', 'Materials supplied ahead of progress')}
+            {L('تجاوز الاستهلاك', 'Over-Consumption')}
           </div>
           <ul className="space-y-1">
-            {overConsumed.slice(0, 3).map((v) => (
-              <li key={v.materialId} className="text-xs text-red-900 flex flex-wrap gap-x-2">
-                <span className="font-mono-num font-semibold">{v.itemCode}</span>
-                <span>{v.materialName}</span>
-                <span className="font-mono-num">
-                  {L('توريد', 'supply')} {v.materialSupplyPct.toFixed(0)}% / {L('إنجاز', 'progress')} {v.itemWorkProgressPct.toFixed(0)}% ·{' '}
-                  {L('زائد', 'excess')} {formatNumber(v.excessQty)} {v.unit}
-                </span>
-              </li>
-            ))}
+            {overConsumed.slice(0, 3).map((v) => {
+              const boq = state.boqItems.find((b) => b.id === v.boqItemId);
+              const boqName = boq
+                ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || v.itemCode
+                : v.itemCode;
+              return (
+                <li key={v.materialId} className="text-xs text-red-900 flex flex-wrap gap-x-2">
+                  <span className="font-semibold">{boqName}</span>
+                  <span>— {v.materialName}</span>
+                  <span className="font-mono-num">
+                    {L('توريد', 'supply')} {v.materialSupplyPct.toFixed(0)}% / {L('إنجاز', 'progress')} {v.itemWorkProgressPct.toFixed(0)}% ·{' '}
+                    {L('زائد', 'excess')} {formatNumber(v.excessQty)} {v.unit}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -1062,7 +1217,7 @@ export function SupplyModule({
       {supplierSummary.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
-            {L('ملخص حسب المورد', 'By supplier')}
+            {L('ملخص الموردين', 'By Supplier')}
           </div>
           <ul className="divide-y divide-slate-100">
             {supplierSummary.slice(0, 6).map((s) => (
@@ -1104,89 +1259,95 @@ export function SupplyModule({
           onSubViewChange('details');
         }}
       />
+        </>
+      )}
     </div>
   );
 }
 
 function PaymentBadge({ lang, status }: { lang: Language; status: string }) {
-  const style =
-    status === 'Paid in Full'
-      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-      : status === 'Partially Paid'
-      ? 'bg-amber-50 text-amber-800 border-amber-200'
-      : 'bg-red-50 text-red-800 border-red-200';
   const label =
     status === 'Paid in Full'
       ? t(lang, 'paidInFull')
       : status === 'Partially Paid'
       ? t(lang, 'partiallyPaid')
       : t(lang, 'unpaid');
-  return <span className={`inline-flex items-center px-2 py-0.5 text-xs font-semibold border rounded-md ${style}`}>{label}</span>;
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-md whitespace-nowrap">
+      {label}
+    </span>
+  );
 }
 
 function VarianceTable({
   lang,
   variances,
+  boqItems,
 }: {
   lang: Language;
   variances: ReturnType<typeof computeMaterialVariances>;
+  boqItems: ProjectState['boqItems'];
 }) {
   if (variances.length === 0) return null;
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-5 py-3.5 bg-slate-100/60 border-b border-slate-200">
         <h2 className="text-sm font-bold text-slate-900">{t(lang, 'varianceMonitorTitle')}</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          {lang === 'ar'
-            ? 'ينبه إذا تجاوزت نسبة توريد المادة نسبة إنجاز البند بأكثر من 5%.'
-            : 'Flags when material supply % exceeds item progress % by more than 5%.'}
-        </p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-start border-collapse">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
-              <th className={`${TH} text-start`}>{t(lang, 'itemCode')}</th>
+              <th className={`${TH} text-start`}>{t(lang, 'boqItem')}</th>
               <th className={`${TH} text-start`}>{t(lang, 'material')}</th>
               <th className={`${TH} text-end`}>{t(lang, 'totalRequiredContract')}</th>
               <th className={`${TH} text-end`}>{t(lang, 'deliveredQty')}</th>
               <th className={`${TH} text-end`}>{t(lang, 'supplyPct')}</th>
               <th className={`${TH} text-end`}>{t(lang, 'workProgressPct')}</th>
               <th className={`${TH} text-end`}>{t(lang, 'excessQty')}</th>
-              <th className={`${TH} text-start`} aria-label={lang === 'ar' ? 'الحالة' : 'Status'} />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {variances.map((v) => (
-              <tr key={v.materialId} className={v.isOverConsumed ? 'bg-red-50/40' : ''}>
-                <td className={`${TD} font-mono-num font-semibold whitespace-nowrap`}>{v.itemCode}</td>
-                <td className={`${TD} font-medium text-slate-900 min-w-[160px]`}>{v.materialName}</td>
-                <td className={`${TD} text-end font-mono-num text-slate-600 whitespace-nowrap`}>
-                  {formatNumber(v.totalRequiredContractQty)} {v.unit}
-                </td>
-                <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>
-                  {formatNumber(v.cumulativeDeliveredQty)} {v.unit}
-                </td>
-                <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{v.materialSupplyPct.toFixed(1)}%</td>
-                <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{v.itemWorkProgressPct.toFixed(1)}%</td>
-                <td className={`${TD} text-end font-mono-num text-red-700 whitespace-nowrap`}>
-                  {v.isOverConsumed ? `${formatNumber(v.excessQty)} ${v.unit}` : '—'}
-                </td>
-                <td className={`${TD} whitespace-nowrap`}>
-                  {v.isOverConsumed ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold bg-red-50 text-red-800 border border-red-200 rounded-md">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      {t(lang, 'overConsumptionWarning')}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {t(lang, 'normalConsumption')}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {variances.map((v) => {
+              const boq = boqItems.find((b) => b.id === v.boqItemId);
+              const boqTitle = boq
+                ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || v.itemCode
+                : v.itemCode;
+              const isNear = !v.isOverConsumed && v.materialSupplyPct > v.itemWorkProgressPct;
+              const supplyTone = v.isOverConsumed
+                ? 'text-red-700'
+                : isNear
+                ? 'text-violet-700'
+                : 'text-emerald-700';
+              return (
+                <tr key={v.materialId} className="hover:bg-slate-50/70">
+                  <td className={`${TD} min-w-[160px]`}>
+                    <div className="font-semibold text-slate-900 leading-snug">{boqTitle}</div>
+                    <div className="text-[10px] font-mono-num text-slate-400">{v.itemCode}</div>
+                  </td>
+                  <td className={`${TD} font-medium text-slate-900 min-w-[160px]`}>{v.materialName}</td>
+                  <td className={`${TD} text-end font-mono-num text-slate-600 whitespace-nowrap`}>
+                    {formatNumber(v.totalRequiredContractQty)} {v.unit}
+                  </td>
+                  <td className={`${TD} text-end font-mono-num font-semibold whitespace-nowrap ${supplyTone}`}>
+                    {formatNumber(v.cumulativeDeliveredQty)} {v.unit}
+                  </td>
+                  <td className={`${TD} text-end font-mono-num font-semibold whitespace-nowrap ${supplyTone}`}>
+                    {v.materialSupplyPct.toFixed(1)}%
+                  </td>
+                  <td className={`${TD} text-end font-mono-num text-slate-700 whitespace-nowrap`}>
+                    {v.itemWorkProgressPct.toFixed(1)}%
+                  </td>
+                  <td
+                    className={`${TD} text-end font-mono-num font-semibold whitespace-nowrap ${
+                      v.isOverConsumed ? 'text-red-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {v.isOverConsumed ? `${formatNumber(v.excessQty)} ${v.unit}` : '—'}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -3,6 +3,8 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  Eye,
+  Percent,
   Plus,
   Save,
   Search,
@@ -14,6 +16,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
 import {
+  ActiveTab,
   AlertActionTarget,
   BoqItem,
   LaborSplit,
@@ -35,14 +38,19 @@ import {
 } from '../utils/calculations';
 import {
   computeBoqItemImpactPreview,
+  computeBulkAssignImpactPreview,
   computeMaterialRecipeImpactPreview,
 } from '../utils/impactPreview';
+import { getBoqUnitOptions, getMaterialUnitOptions } from '../utils/categories';
 import { findPartnerProfile, getKnownPartnerNames } from '../utils/partners';
+import { buildBoqItemBrief } from '../utils/briefBuilders';
 import { PartnerPicker } from './PartnerPicker';
-import { RiskBadge } from './RiskBadge';
 import { FocusedEntryView, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { computeReportEligibility } from '../utils/reportEligibility';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
+import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 
 interface BoqModuleProps {
   state: ProjectState;
@@ -64,6 +72,8 @@ interface BoqModuleProps {
     newSubcontractorProfile?: PartnerProfile;
     newSupplierProfile?: PartnerProfile;
   }) => void;
+  onCreateModuleReport?: (kind: 'boq_profitability' | 'materials_plan', sourceTab: ActiveTab) => void;
+  onOpenBudgetPolicy?: () => void;
   initialAction?: (AlertActionTarget & { nonce: number }) | null;
   onConsumeAction?: () => void;
 }
@@ -73,13 +83,13 @@ const EMPTY_BOQ_ITEM: Omit<BoqItem, 'id'> = {
   descriptionAr: '',
   descriptionEn: '',
   scopeType: 'Supply & Install',
-  unit: 'm²',
+  unit: '',
   contractQty: 100,
   sellRateExclVat: 100,
   laborSubcontractorName: '',
   laborUnitRate: 20,
   primarySupplierName: '',
-  pettyCashUnitAllowance: 5,
+  pettyCashUnitAllowance: 0,
 };
 
 export function BoqModule({
@@ -92,6 +102,8 @@ export function BoqModule({
   onDeleteMaterial,
   onSavePartner,
   onBulkAssign,
+  onCreateModuleReport,
+  onOpenBudgetPolicy,
   initialAction,
   onConsumeAction,
 }: BoqModuleProps) {
@@ -101,8 +113,8 @@ export function BoqModule({
   const [showProjectSettings, setShowProjectSettings] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [boqFilter, setBoqFilter] = useState<'all' | 'attention' | 'labor'>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
     'boq-2': true,
@@ -147,10 +159,12 @@ export function BoqModule({
     boqItemId: string;
     editingMatId: string | null;
   }>({ open: false, boqItemId: '', editingMatId: null });
+  const [matQtyMode, setMatQtyMode] = useState<'total' | 'per_unit'>('total');
   const [matDrawerForm, setMatDrawerForm] = useState({
     materialName: '',
-    unit: 'Kg',
-    qtyPerBoqUnit: 1,
+    unit: '',
+    totalQty: 0,
+    qtyPerBoqUnit: 0,
     approvedUnitPriceExclVat: 0,
     assignedSupplierName: '',
   });
@@ -175,12 +189,6 @@ export function BoqModule({
   const filteredMetrics = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allMetrics.filter((m) => {
-      if (boqFilter === 'attention' && m.riskLevel !== 'high' && m.riskLevel !== 'loss') {
-        return false;
-      }
-      if (boqFilter === 'labor' && m.boqItem.scopeType !== 'Labor Only') {
-        return false;
-      }
       if (q) {
         const splitNames = (m.boqItem.laborSplits ?? [])
           .map((sp) => sp.subcontractorName)
@@ -190,7 +198,7 @@ export function BoqModule({
       }
       return true;
     });
-  }, [allMetrics, boqFilter, searchQuery]);
+  }, [allMetrics, searchQuery]);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -468,10 +476,12 @@ export function BoqModule({
   };
 
   const openAddMaterialDrawer = (boqItemId: string) => {
+    setMatQtyMode('total');
     setMatDrawerForm({
       materialName: '',
-      unit: 'Kg',
-      qtyPerBoqUnit: 1,
+      unit: '',
+      totalQty: 0,
+      qtyPerBoqUnit: 0,
       approvedUnitPriceExclVat: 0,
       assignedSupplierName: '',
     });
@@ -479,9 +489,13 @@ export function BoqModule({
   };
 
   const openEditMaterialDrawer = (mat: MaterialRecipeItem) => {
+    const parent = state.boqItems.find((b) => b.id === mat.boqItemId);
+    const totalReq = parent ? round2(parent.contractQty * mat.qtyPerBoqUnit) : mat.qtyPerBoqUnit;
+    setMatQtyMode('total');
     setMatDrawerForm({
       materialName: mat.materialName,
       unit: mat.unit,
+      totalQty: totalReq,
       qtyPerBoqUnit: mat.qtyPerBoqUnit,
       approvedUnitPriceExclVat: mat.approvedUnitPriceExclVat,
       assignedSupplierName: mat.assignedSupplierName ?? '',
@@ -496,12 +510,20 @@ export function BoqModule({
   const submitMaterialDrawer = (e: React.FormEvent) => {
     e.preventDefault();
     if (!matDrawerForm.materialName.trim() || !materialDrawerState.boqItemId) return;
+    const parent = state.boqItems.find((b) => b.id === materialDrawerState.boqItemId);
+    const computedQtyPerBoqUnit =
+      matQtyMode === 'total'
+        ? parent && parent.contractQty > 0
+          ? Number((Math.max(0, Number(matDrawerForm.totalQty) || 0) / parent.contractQty).toFixed(6))
+          : Math.max(0, Number(matDrawerForm.totalQty) || 0)
+        : Math.max(0, Number(matDrawerForm.qtyPerBoqUnit) || 0);
+
     onSaveMaterial({
       id: materialDrawerState.editingMatId ?? `mat-${Date.now()}`,
       boqItemId: materialDrawerState.boqItemId,
       materialName: matDrawerForm.materialName.trim(),
-      unit: matDrawerForm.unit.trim() || 'Unit',
-      qtyPerBoqUnit: Math.max(0, Number(matDrawerForm.qtyPerBoqUnit) || 0),
+      unit: matDrawerForm.unit.trim() || (lang === 'ar' ? 'وحدة' : 'Unit'),
+      qtyPerBoqUnit: computedQtyPerBoqUnit,
       approvedUnitPriceExclVat: Math.max(
         0,
         Number(matDrawerForm.approvedUnitPriceExclVat) || 0
@@ -568,15 +590,25 @@ export function BoqModule({
                 {t(lang, 'scopeType')}
               </label>
               <select
-                value={boqForm.scopeType}
+                value={state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : boqForm.scopeType}
+                disabled={state.projectInfo.projectMode === 'Labor Only'}
                 onChange={(e) =>
                   setBoqForm({ ...boqForm, scopeType: e.target.value as ScopeType })
                 }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600"
               >
-                <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
+                {state.projectInfo.projectMode !== 'Labor Only' && (
+                  <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
+                )}
                 <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
               </select>
+              {state.projectInfo.projectMode === 'Labor Only' && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {lang === 'ar'
+                    ? 'العقد مصنعية فقط — لا تُضاف مواد لهذا البند.'
+                    : 'Labor Only contract — no materials allowed.'}
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -584,11 +616,18 @@ export function BoqModule({
               </label>
               <input
                 type="text"
+                list="mizan-boq-units"
                 required
                 value={boqForm.unit}
                 onChange={(e) => setBoqForm({ ...boqForm, unit: e.target.value })}
+                placeholder={lang === 'ar' ? 'مثال: م²، م³، م.ط، عدد، مقطوعية' : 'e.g. m², m³, LM, No., LS'}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
+              <datalist id="mizan-boq-units">
+                {getBoqUnitOptions(lang).map((u) => (
+                  <option key={u} value={u} />
+                ))}
+              </datalist>
             </div>
           </div>
 
@@ -836,7 +875,7 @@ export function BoqModule({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {state.projectInfo.projectMode !== 'Labor Only' && boqForm.scopeType !== 'Labor Only' && (
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'primarySupplier')}
@@ -852,26 +891,7 @@ export function BoqModule({
                 onSavePartner={onSavePartner}
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                {t(lang, 'pettyCashAllowance')}
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={boqForm.pettyCashUnitAllowance}
-                onChange={(e) =>
-                  setBoqForm({
-                    ...boqForm,
-                    pettyCashUnitAllowance: Number(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
-              />
-            </div>
-          </div>
+          )}
 
           <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
             <button
@@ -898,12 +918,28 @@ export function BoqModule({
     const parentBoq = state.boqItems.find(
       (b) => b.id === materialDrawerState.boqItemId
     );
+    const contractQty = parentBoq?.contractQty ?? 0;
+    const effectiveTotalQty =
+      matQtyMode === 'total'
+        ? round2(Math.max(0, Number(matDrawerForm.totalQty) || 0))
+        : round2(contractQty * Math.max(0, Number(matDrawerForm.qtyPerBoqUnit) || 0));
+    const effectiveQtyPerBoqUnit =
+      matQtyMode === 'total'
+        ? contractQty > 0
+          ? Number((effectiveTotalQty / contractQty).toFixed(6))
+          : effectiveTotalQty
+        : Math.max(0, Number(matDrawerForm.qtyPerBoqUnit) || 0);
+    const totalMaterialCostExcl = round2(
+      effectiveTotalQty * Math.max(0, Number(matDrawerForm.approvedUnitPriceExclVat) || 0)
+    );
+
     const preview = computeMaterialRecipeImpactPreview(state, lang, {
       boqItemId: materialDrawerState.boqItemId,
       editingMatId: materialDrawerState.editingMatId,
       materialName: matDrawerForm.materialName,
       unit: matDrawerForm.unit,
-      qtyPerBoqUnit: matDrawerForm.qtyPerBoqUnit,
+      qtyPerBoqUnit: effectiveQtyPerBoqUnit,
+      totalQty: effectiveTotalQty,
       approvedUnitPriceExclVat: matDrawerForm.approvedUnitPriceExclVat,
     });
 
@@ -933,10 +969,12 @@ export function BoqModule({
             <input
               type="text"
               required
+              autoFocus
               value={matDrawerForm.materialName}
               onChange={(e) =>
                 setMatDrawerForm({ ...matDrawerForm, materialName: e.target.value })
               }
+              placeholder={lang === 'ar' ? 'مثال: أسمنت بورتلاندي، حديد تسليح، بلك، دهان...' : 'e.g. Portland Cement, Rebar, Block, Paint...'}
               className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
             />
           </div>
@@ -960,77 +998,175 @@ export function BoqModule({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                {t(lang, 'unit')}
-              </label>
-              <input
-                type="text"
-                required
-                value={matDrawerForm.unit}
-                onChange={(e) =>
-                  setMatDrawerForm({ ...matDrawerForm, unit: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
-              />
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600">
+                {lang === 'ar' ? 'طريقة إدخال الكمية' : 'Quantity Entry Basis'}
+              </span>
+              <div className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (matQtyMode === 'total') return;
+                    setMatDrawerForm((prev) => ({
+                      ...prev,
+                      totalQty: round2(contractQty * (Number(prev.qtyPerBoqUnit) || 0)),
+                    }));
+                    setMatQtyMode('total');
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                    matQtyMode === 'total'
+                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {lang === 'ar' ? 'إجمالي الكمية للبند' : 'Total Qty for Item'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (matQtyMode === 'per_unit') return;
+                    setMatDrawerForm((prev) => ({
+                      ...prev,
+                      qtyPerBoqUnit:
+                        contractQty > 0
+                          ? Number(((Number(prev.totalQty) || 0) / contractQty).toFixed(4))
+                          : prev.totalQty,
+                    }));
+                    setMatQtyMode('per_unit');
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                    matQtyMode === 'per_unit'
+                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {lang === 'ar'
+                    ? `لكل 1 ${parentBoq?.unit || 'وحدة بند'}`
+                    : `Per 1 ${parentBoq?.unit || 'BOQ unit'}`}
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                {t(lang, 'qtyPerBoqUnit')}
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={matDrawerForm.qtyPerBoqUnit}
-                onChange={(e) =>
-                  setMatDrawerForm({
-                    ...matDrawerForm,
-                    qtyPerBoqUnit: Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                {t(lang, 'approvedUnitPrice')}
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={matDrawerForm.approvedUnitPriceExclVat}
-                onChange={(e) =>
-                  setMatDrawerForm({
-                    ...matDrawerForm,
-                    approvedUnitPriceExclVat: Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                  {t(lang, 'unit')} <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  list="mizan-mat-units"
+                  required
+                  value={matDrawerForm.unit}
+                  onChange={(e) =>
+                    setMatDrawerForm({ ...matDrawerForm, unit: e.target.value })
+                  }
+                  placeholder={lang === 'ar' ? 'كيس، حبة، طن، م³، كجم...' : 'Bag, Piece, Ton, m³...'}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
+                />
+                <datalist id="mizan-mat-units">
+                  {getMaterialUnitOptions(lang).map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                  {matQtyMode === 'total'
+                    ? lang === 'ar'
+                      ? 'الكمية الإجمالية'
+                      : 'Total Quantity'
+                    : t(lang, 'qtyPerBoqUnit')}
+                </label>
+                {matQtyMode === 'total' ? (
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    value={matDrawerForm.totalQty || ''}
+                    onChange={(e) => {
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      setMatDrawerForm({
+                        ...matDrawerForm,
+                        totalQty: val,
+                        qtyPerBoqUnit:
+                          contractQty > 0 ? Number((val / contractQty).toFixed(6)) : val,
+                      });
+                    }}
+                    onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
+                  />
+                ) : (
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    value={matDrawerForm.qtyPerBoqUnit || ''}
+                    onChange={(e) => {
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      setMatDrawerForm({
+                        ...matDrawerForm,
+                        qtyPerBoqUnit: val,
+                        totalQty: round2(contractQty * val),
+                      });
+                    }}
+                    onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
+                  />
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                  {t(lang, 'approvedUnitPrice')}
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  required
+                  value={matDrawerForm.approvedUnitPriceExclVat || ''}
+                  onChange={(e) =>
+                    setMatDrawerForm({
+                      ...matDrawerForm,
+                      approvedUnitPriceExclVat: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                  placeholder="0"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                setMaterialDrawerState({ open: false, boqItemId: '', editingMatId: null })
-              }
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
-            >
-              {t(lang, 'cancel')}
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
-            >
-              {t(lang, 'save')}
-            </button>
+          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-slate-600">
+              {lang === 'ar' ? 'إجمالي تكلفة المادة' : 'Total Material Cost'}:{' '}
+              <strong className="font-mono-num text-slate-900">
+                {formatCurrency(totalMaterialCostExcl, currency)}
+              </strong>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setMaterialDrawerState({ open: false, boqItemId: '', editingMatId: null })
+                }
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+              >
+                {t(lang, 'cancel')}
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+              >
+                {t(lang, 'save')}
+              </button>
+            </div>
           </div>
         </form>
       </FocusedEntryView>
@@ -1039,6 +1175,17 @@ export function BoqModule({
 
   // Focused, distraction-free Quick Labor & Materials Assignment View
   if (assignModalOpen) {
+    const assignPreview = computeBulkAssignImpactPreview(state, lang, {
+      boqItemIds: assignTargetIds,
+      laborUnitRate:
+        !assignUseSplits && assignLaborRate.trim() !== ''
+          ? Math.max(0, Number(assignLaborRate) || 0)
+          : undefined,
+      laborSplits:
+        assignTargetIds.length === 1 && assignUseSplits ? assignSplits : undefined,
+      clearSplits: assignTargetIds.length === 1 && !assignUseSplits,
+    });
+
     return (
       <FocusedEntryView
         lang={lang}
@@ -1048,6 +1195,7 @@ export function BoqModule({
           .filter(Boolean)
           .join(' · ')}
         onBack={() => setAssignModalOpen(false)}
+        preview={<ImpactPreviewCard preview={assignPreview} lang={lang} />}
       >
         <form onSubmit={handleAssignSubmit} className="space-y-5">
           {assignError && (
@@ -1658,6 +1806,16 @@ export function BoqModule({
                   : t(lang, 'editProjectDetailsBtn')}
               </span>
             </button>
+            {onOpenBudgetPolicy && (
+              <button
+                type="button"
+                onClick={onOpenBudgetPolicy}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-800 bg-white border border-teal-200 hover:bg-teal-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <Percent className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'نسب الميزانية' : 'Budget %'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openAssignModal(selectedIds)}
@@ -1670,6 +1828,30 @@ export function BoqModule({
                   : t(lang, 'assignQuickBtn')}
               </span>
             </button>
+            {onCreateModuleReport && (() => {
+              const elig = computeReportEligibility(state);
+              return (
+                <ModuleReportsMenu
+                  lang={lang}
+                  items={[
+                    {
+                      id: 'boq-prof',
+                      kind: 'report',
+                      label: lang === 'ar' ? 'تقرير جدول الكميات والربحية' : 'BOQ & Profitability Report',
+                      disabled: !elig.moduleReports.boq_profitability.available,
+                      onSelect: () => onCreateModuleReport('boq_profitability', 'boq'),
+                    },
+                    {
+                      id: 'mat-plan',
+                      kind: 'report',
+                      label: lang === 'ar' ? 'جدول احتياجات المواد' : 'Materials Requirement Plan',
+                      disabled: !elig.moduleReports.materials_plan.available,
+                      onSelect: () => onCreateModuleReport('materials_plan', 'boq'),
+                    },
+                  ]}
+                />
+              );
+            })()}
             <button
               onClick={openAddBoq}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
@@ -1724,7 +1906,7 @@ export function BoqModule({
                   {t(lang, 'projectMode')}
                 </label>
                 <select
-                  value={infoForm.projectMode}
+                  value={infoForm.projectMode === 'Labor Only' ? 'Labor Only' : 'Supply & Install'}
                   onChange={(e) =>
                     setInfoForm({ ...infoForm, projectMode: e.target.value as ProjectMode })
                   }
@@ -1732,7 +1914,6 @@ export function BoqModule({
                 >
                   <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
                   <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
-                  <option value="Mixed">{t(lang, 'modeMixed')}</option>
                 </select>
               </div>
               <div>
@@ -1799,31 +1980,43 @@ export function BoqModule({
       )}
 
       {/* Unified BOQ Financial Strip */}
-      <LedgerStatStrip
-        items={[
-          {
-            label: `${t(lang, 'contractRevenue')} (${t(lang, 'exclVat')})`,
-            value: formatCurrency(totalSellExcl, currency),
-            subValue: `${allMetrics.length} ${lang === 'ar' ? 'بند في جدول الكميات' : 'BOQ items'}`,
-          },
-          {
-            label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
-            value: formatCurrency(totalSellIncl, currency),
-            subValue: `${lang === 'ar' ? 'شامل ضريبة 15%' : 'Incl. 15% VAT'}`,
-          },
-          {
-            label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
-            value: formatCurrency(totalProfitExcl, currency),
-            tone: totalProfitExcl >= 0 ? 'emerald' : 'red',
-            subValue: `${t(lang, 'totalDirectUnitCost')}: ${formatCurrency(totalCostExcl, currency)}`,
-          },
-        ]}
-      />
+      {(() => {
+        const minProfitPct = state.projectInfo.budgetPolicy?.minProfitPct ?? 25;
+        const marginPct = totalSellExcl > 0 ? round2((totalProfitExcl / totalSellExcl) * 100) : 0;
+        const marginTone: 'emerald' | 'violet' | 'red' =
+          totalProfitExcl < 0 || (totalSellExcl > 0 && marginPct < minProfitPct)
+            ? 'red'
+            : totalSellExcl > 0 && marginPct < minProfitPct + 5
+            ? 'violet'
+            : 'emerald';
+        return (
+          <LedgerStatStrip
+            items={[
+              {
+                label: `${t(lang, 'contractRevenue')} (${t(lang, 'exclVat')})`,
+                value: formatCurrency(totalSellExcl, currency),
+                subValue: `${allMetrics.length} ${lang === 'ar' ? 'بند في جدول الكميات' : 'BOQ items'}`,
+              },
+              {
+                label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
+                value: formatCurrency(totalSellIncl, currency),
+                subValue: `${lang === 'ar' ? 'شامل ضريبة 15%' : 'Incl. 15% VAT'}`,
+              },
+              {
+                label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
+                value: formatCurrency(totalProfitExcl, currency),
+                tone: marginTone,
+                subValue: `${t(lang, 'totalDirectUnitCost')}: ${formatCurrency(totalCostExcl, currency)}`,
+              },
+            ]}
+          />
+        );
+      })()}
 
       {/* BOQ Section Table-First */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 space-y-3">
-          {/* Search & Familiar Filter Tabs */}
+          {/* Clean Search Bar */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute top-2.5 start-3" />
@@ -1834,41 +2027,6 @@ export function BoqModule({
                 placeholder={t(lang, 'searchBoq')}
                 className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
-            </div>
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg self-start">
-              <button
-                type="button"
-                onClick={() => setBoqFilter('all')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  boqFilter === 'all'
-                    ? 'bg-white text-slate-900 border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t(lang, 'filterAll')} ({allMetrics.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setBoqFilter('attention')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  boqFilter === 'attention'
-                    ? 'bg-white text-red-700 border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t(lang, 'filterRiskAttention')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBoqFilter('labor')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  boqFilter === 'labor'
-                    ? 'bg-white text-slate-900 border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t(lang, 'modeLaborOnly')}
-              </button>
             </div>
           </div>
 
@@ -1917,7 +2075,6 @@ export function BoqModule({
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'contractQty')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'sellRateExclVat')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'totalDirectUnitCost')}</th>
-                <th className="py-3 px-3 text-start whitespace-nowrap">{t(lang, 'riskRating')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'expectedProfit')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap sticky end-0 bg-slate-50">{t(lang, 'actions')}</th>
               </tr>
@@ -1925,7 +2082,7 @@ export function BoqModule({
             <tbody className="divide-y divide-slate-200">
               {filteredMetrics.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-8 text-center text-xs text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-xs text-slate-500">
                     {t(lang, 'noData')}
                   </td>
                 </tr>
@@ -1975,20 +2132,9 @@ export function BoqModule({
                         <td className="py-3 px-3 font-mono-num font-semibold text-slate-900 whitespace-nowrap">
                           {item.itemCode}
                         </td>
-                        <td className="py-3 px-3 min-w-[220px] max-w-[360px]">
+                        <td className="py-3 px-3 min-w-[200px] max-w-[340px]">
                           <div className="font-medium text-slate-900">
                             {lang === 'ar' ? item.descriptionAr : item.descriptionEn}
-                          </div>
-                          <div className="text-xs text-slate-500 mt-0.5">
-                            {item.scopeType === 'Labor Only'
-                              ? t(lang, 'modeLaborOnly')
-                              : t(lang, 'modeSupplyInstall')}{' '}
-                            ·{' '}
-                            <span className="text-slate-700">
-                              {item.laborSplits && item.laborSplits.length > 1
-                                ? `${item.laborSplits.length} ${t(lang, 'multipleContractorsLabel')}`
-                                : (item.laborSplits?.[0]?.subcontractorName ?? item.laborSubcontractorName) || (lang === 'ar' ? 'بدون مقاول' : 'No contractor')}
-                            </span>
                           </div>
                         </td>
                         <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
@@ -1997,27 +2143,40 @@ export function BoqModule({
                         <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
                           {formatNumber(item.sellRateExclVat)}
                         </td>
-                        <td
-                          className="py-3 px-3 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap"
-                          title={`${t(lang, 'materialUnitCost')}: ${formatNumber(m.materialUnitCost)} · ${t(lang, 'laborUnitRate')}: ${formatNumber(getEffectiveLaborUnitRate(item))}`}
-                        >
-                          <div>{formatNumber(m.totalDirectUnitCost)}</div>
-                          <div className="text-[11px] font-normal text-slate-500">
-                            {lang === 'ar' ? 'مواد' : 'mat'} {formatNumber(m.materialUnitCost)} · {lang === 'ar' ? 'مصنعية' : 'labor'} {formatNumber(getEffectiveLaborUnitRate(item))}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <RiskBadge level={m.riskLevel} ratioPct={m.costRatioPct} lang={lang} />
-                        </td>
-                        <td
-                          className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${
-                            m.expectedProfitExclVat >= 0 ? 'text-emerald-700' : 'text-red-700'
-                          }`}
-                        >
-                          {formatCurrency(m.expectedProfitExclVat, currency)}
-                        </td>
+                        {(() => {
+                          const valueTone =
+                            m.riskLevel === 'loss'
+                              ? 'text-red-700'
+                              : m.riskLevel === 'high' || m.riskLevel === 'medium'
+                              ? 'text-violet-700'
+                              : 'text-emerald-700';
+                          return (
+                            <>
+                              <td className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${valueTone}`}>
+                                {formatNumber(m.totalDirectUnitCost)}
+                                <span className="ms-1.5 text-[11px] font-medium">
+                                  ({m.costRatioPct.toFixed(0)}%)
+                                </span>
+                              </td>
+                              <td
+                                className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${valueTone}`}
+                              >
+                                {formatCurrency(m.expectedProfitExclVat, currency)}
+                              </td>
+                            </>
+                          );
+                        })()}
                         <td className={`py-3 px-3 text-end whitespace-nowrap sticky end-0 ${isChecked ? 'bg-teal-50' : 'bg-white'}`}>
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setBriefData(buildBoqItemBrief(state, m, lang))}
+                              title={lang === 'ar' ? 'ملخص البند' : 'Item Brief'}
+                              aria-label={lang === 'ar' ? 'ملخص البند' : 'Item Brief'}
+                              className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => openAssignModal([item.id])}
                               title={t(lang, 'assignModalTitle')}
@@ -2043,11 +2202,9 @@ export function BoqModule({
                                   message:
                                     nDel + nPm + nMat > 0
                                       ? lang === 'ar'
-                                        ? `سيُحذف معه: ${nMat} مادة، ${nDel} توريد، ${nPm} قياس إنجاز. يمكنك التراجع خلال ثوانٍ بعد الحذف.`
-                                        : `This also removes ${nMat} materials, ${nDel} deliveries and ${nPm} measurements. You can undo for a few seconds.`
-                                      : lang === 'ar'
-                                      ? 'لا توجد حركات مسجلة على هذا البند.'
-                                      : 'No entries recorded on this item.',
+                                        ? `سيُحذف معه: ${nMat} مادة، ${nDel} توريد، ${nPm} قياس إنجاز.`
+                                        : `Also removes ${nMat} materials, ${nDel} deliveries, and ${nPm} progress logs.`
+                                      : undefined,
                                   confirmLabel: lang === 'ar' ? 'حذف البند' : 'Delete item',
                                   danger: true,
                                 });
@@ -2065,32 +2222,21 @@ export function BoqModule({
                       {/* Expandable Material Breakdown with Per-Material Supplier Assignment */}
                       {isExpanded && (
                         <tr className="bg-slate-50/70">
-                          <td colSpan={10} className="px-6 py-4">
+                          <td colSpan={9} className="px-6 py-4">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                               <div className="text-xs font-semibold text-slate-700">
                                 {t(lang, 'materialBreakdown')} —{' '}
                                 <span className="font-mono-num text-teal-700">{item.itemCode}</span>
-                                {item.primarySupplierName && !isLaborOnly && (
-                                  <span className="text-slate-500 font-normal">
-                                    {' '}
-                                    · {t(lang, 'primarySupplier')}: {item.primarySupplierName}
-                                  </span>
-                                )}
                               </div>
                               {!isLaborOnly && (
-                                <div className="flex items-center gap-3">
-                                  <span className="text-[11px] text-slate-500 hidden md:inline">
-                                    {t(lang, 'readOnlyModeLabel')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => openAddMaterialDrawer(item.id)}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md transition-colors whitespace-nowrap shrink-0"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>{t(lang, 'addMaterial')}</span>
-                                  </button>
-                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openAddMaterialDrawer(item.id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>{t(lang, 'addMaterial')}</span>
+                                </button>
                               )}
                             </div>
 
@@ -2105,18 +2251,20 @@ export function BoqModule({
                                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
                                       <th className="py-2.5 px-3 text-start">{t(lang, 'materialName')}</th>
                                       <th className="py-2.5 px-3 text-start">{t(lang, 'assignedSupplierCol')}</th>
-                                      <th className="py-2.5 px-3 text-start">{t(lang, 'unit')}</th>
-                                      <th className="py-2.5 px-3 text-end">{t(lang, 'qtyPerBoqUnit')}</th>
+                                      <th className="py-2.5 px-3 text-end">
+                                        {lang === 'ar' ? 'إجمالي الكمية' : 'Total Qty'}
+                                      </th>
                                       <th className="py-2.5 px-3 text-end">{t(lang, 'approvedUnitPrice')}</th>
-                                      <th className="py-2.5 px-3 text-end">{t(lang, 'lineCostPerUnit')}</th>
-                                      <th className="py-2.5 px-3 text-end">{t(lang, 'totalRequiredContract')}</th>
+                                      <th className="py-2.5 px-3 text-end">
+                                        {lang === 'ar' ? 'إجمالي التكلفة' : 'Total Cost'}
+                                      </th>
                                       <th className="py-2.5 px-3 text-end">{t(lang, 'actions')}</th>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-slate-100">
                                     {m.materials.length === 0 ? (
                                       <tr>
-                                        <td colSpan={8} className="py-6 text-center text-slate-500">
+                                        <td colSpan={6} className="py-6 text-center text-slate-500">
                                           {lang === 'ar'
                                             ? 'لا توجد مواد مسجلة لهذا البند بعد.'
                                             : 'No recipe materials added for this item yet.'}
@@ -2124,10 +2272,10 @@ export function BoqModule({
                                       </tr>
                                     ) : (
                                       m.materials.map((mat) => {
-                                        const lineCost = round2(
-                                          mat.qtyPerBoqUnit * mat.approvedUnitPriceExclVat
-                                        );
                                         const totalReq = round2(item.contractQty * mat.qtyPerBoqUnit);
+                                        const totalCost = round2(
+                                          totalReq * mat.approvedUnitPriceExclVat
+                                        );
                                         const supplierLabel =
                                           mat.assignedSupplierName || item.primarySupplierName;
                                         return (
@@ -2149,18 +2297,15 @@ export function BoqModule({
                                                 <span className="text-slate-400">—</span>
                                               )}
                                             </td>
-                                            <td className="py-2.5 px-3 text-slate-600">{mat.unit}</td>
                                             <td className="py-2.5 px-3 text-end font-mono-num text-slate-800">
-                                              {formatNumber(mat.qtyPerBoqUnit)}
+                                              {formatNumber(totalReq)}{' '}
+                                              <span className="text-slate-500">{mat.unit}</span>
                                             </td>
                                             <td className="py-2.5 px-3 text-end font-mono-num text-slate-800">
                                               {formatNumber(mat.approvedUnitPriceExclVat)}
                                             </td>
                                             <td className="py-2.5 px-3 text-end font-mono-num font-semibold text-slate-900">
-                                              {formatNumber(lineCost)}
-                                            </td>
-                                            <td className="py-2.5 px-3 text-end font-mono-num text-slate-700">
-                                              {formatNumber(totalReq)} {mat.unit}
+                                              {formatCurrency(totalCost, currency)}
                                             </td>
                                             <td className="py-2.5 px-3 text-end">
                                               <div className="inline-flex items-center gap-1">
@@ -2216,6 +2361,8 @@ export function BoqModule({
           </table>
         </div>
       </div>
+
+      <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
     </div>
   );
 }

@@ -1,9 +1,12 @@
 import {
+  Building2,
   Camera,
+  Check,
   Download,
   GitCompare,
   HardDrive,
   History,
+  Landmark,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -18,6 +21,7 @@ import { t } from '../i18n';
 import {
   AuditCategory,
   AuditLogEntry,
+  CompanyProfile,
   Language,
   ProjectSnapshot,
   ProjectState,
@@ -29,13 +33,16 @@ import {
   formatCurrency,
   round2,
 } from '../utils/calculations';
-import { SectionHeader } from './ui/ArchitecturalKit';
+import { formatSerialDateStamp, sanitizeCompanyCode } from '../utils/serials';
+import { INPUT_CLS, LABEL_CLS, SectionHeader } from './ui/ArchitecturalKit';
 
 interface AuditLogModuleProps {
   state: ProjectState;
   lang: Language;
   snapshots: ProjectSnapshot[];
   auditLogs: AuditLogEntry[];
+  companyProfile?: CompanyProfile;
+  onSaveCompanyProfile: (profile: CompanyProfile) => void;
   onOpenSaveSnapshot: () => void;
   onRestoreSnapshot: (snapshot: ProjectSnapshot) => void;
   onDeleteSnapshot: (id: string) => void;
@@ -54,6 +61,8 @@ export function AuditLogModule({
   lang,
   snapshots,
   auditLogs,
+  companyProfile,
+  onSaveCompanyProfile,
   onOpenSaveSnapshot,
   onRestoreSnapshot,
   onDeleteSnapshot,
@@ -81,6 +90,65 @@ export function AuditLogModule({
   const [categoryFilter, setCategoryFilter] = useState<'all' | AuditCategory>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+
+  // Company & Payment Profile form state
+  const [cpTradeAr, setCpTradeAr] = useState(
+    companyProfile?.tradeNameAr ?? state.projectInfo.companyNameAr ?? ''
+  );
+  const [cpTradeEn, setCpTradeEn] = useState(
+    companyProfile?.tradeNameEn ?? state.projectInfo.companyNameEn ?? ''
+  );
+  const [cpCode, setCpCode] = useState(companyProfile?.companyCode || 'ARK');
+  const [cpCr, setCpCr] = useState(companyProfile?.crNumber ?? '');
+  const [cpVat, setCpVat] = useState(companyProfile?.vatNumber ?? '');
+  const [cpAddress, setCpAddress] = useState(companyProfile?.nationalAddress ?? '');
+  const [cpGm, setCpGm] = useState(companyProfile?.generalManager ?? '');
+  const [cpBank, setCpBank] = useState(companyProfile?.bankName ?? '');
+  const [cpBeneficiary, setCpBeneficiary] = useState(companyProfile?.beneficiaryName ?? '');
+  const [cpAccount, setCpAccount] = useState(companyProfile?.accountNumber ?? '');
+  const [cpIban, setCpIban] = useState(companyProfile?.iban ?? '');
+  const [cpSavedFlash, setCpSavedFlash] = useState(false);
+
+  useEffect(() => {
+    if (!companyProfile) return;
+    setCpTradeAr(companyProfile.tradeNameAr ?? '');
+    setCpTradeEn(companyProfile.tradeNameEn ?? '');
+    setCpCode(companyProfile.companyCode || 'ARK');
+    setCpCr(companyProfile.crNumber ?? '');
+    setCpVat(companyProfile.vatNumber ?? '');
+    setCpAddress(companyProfile.nationalAddress ?? '');
+    setCpGm(companyProfile.generalManager ?? '');
+    setCpBank(companyProfile.bankName ?? '');
+    setCpBeneficiary(companyProfile.beneficiaryName ?? '');
+    setCpAccount(companyProfile.accountNumber ?? '');
+    setCpIban(companyProfile.iban ?? '');
+  }, [companyProfile]);
+
+  const handleCompanySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedCode = sanitizeCompanyCode(cpCode);
+    const cleanedIban = cpIban.toUpperCase().replace(/\s+/g, '');
+    onSaveCompanyProfile({
+      tradeNameAr: cpTradeAr.trim(),
+      tradeNameEn: cpTradeEn.trim(),
+      companyCode: cleanedCode,
+      crNumber: cpCr.trim(),
+      vatNumber: cpVat.trim(),
+      nationalAddress: cpAddress.trim(),
+      generalManager: cpGm.trim(),
+      bankName: cpBank.trim(),
+      beneficiaryName: cpBeneficiary.trim() || cpTradeAr.trim(),
+      accountNumber: cpAccount.trim(),
+      iban: cleanedIban,
+    });
+    setCpCode(cleanedCode);
+    setCpIban(cleanedIban);
+    setCpSavedFlash(true);
+    window.setTimeout(() => setCpSavedFlash(false), 2200);
+  };
+
+  const todayStamp = formatSerialDateStamp();
+  const previewCode = sanitizeCompanyCode(cpCode);
 
   // Compute live summary for snapshot comparison
   const liveSummary = useMemo(() => {
@@ -123,6 +191,7 @@ export function AuditLogModule({
     project: t(lang, 'catProject'),
     boq: t(lang, 'catBoq'),
     supply: t(lang, 'catSupply'),
+    equipment: lang === 'ar' ? 'المعدات' : 'Equipment',
     payment: t(lang, 'catPayment'),
     progress: t(lang, 'catProgress'),
     petty_cash: t(lang, 'catPettyCash'),
@@ -134,6 +203,7 @@ export function AuditLogModule({
     project: 'bg-slate-100 text-slate-700 border-slate-200',
     boq: 'bg-teal-50 text-teal-800 border-teal-200',
     supply: 'bg-amber-50 text-amber-800 border-amber-200',
+    equipment: 'bg-cyan-50 text-cyan-800 border-cyan-200',
     payment: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     progress: 'bg-sky-50 text-sky-800 border-sky-200',
     petty_cash: 'bg-orange-50 text-orange-800 border-orange-200',
@@ -146,8 +216,8 @@ export function AuditLogModule({
   return (
     <div className="space-y-6">
       <SectionHeader
-        title={L('الإعدادات والنسخ الاحتياطي', 'Settings & Backup')}
-        subtitle={L('احمِ بياناتك بنسخة احتياطية، واحفظ لقطات للمشروع، وراجع سجل كل التعديلات.', 'Protect your data with backups, save project snapshots and review the full change log.')}
+        title={t(lang, 'auditTitle')}
+        subtitle={t(lang, 'auditSubtitle')}
         meta={
           <>
             <span className="font-mono-num font-semibold text-teal-800">
@@ -191,11 +261,185 @@ export function AuditLogModule({
         }
       />
 
+      {/* Company Commercial Profile & Bank Transfer Details */}
+      <form
+        onSubmit={handleCompanySubmit}
+        className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+      >
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-teal-700" />
+            <h3 className="text-sm font-bold text-slate-900">
+              {L('بيانات الشركة وبيانات التحويل البنكي', 'Company Identity & Bank Payment Details')}
+            </h3>
+          </div>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap"
+          >
+            {cpSavedFlash && <Check className="w-3.5 h-3.5" />}
+            <span>{cpSavedFlash ? L('تم الحفظ', 'Saved') : L('حفظ بيانات الشركة', 'Save Company Details')}</span>
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {/* Commercial Identity */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{L('الاسم التجاري (بالعربية)', 'Trade Name (Arabic)')}</label>
+              <input
+                type="text"
+                value={cpTradeAr}
+                onChange={(e) => setCpTradeAr(e.target.value)}
+                placeholder={L('مثال: شركة أركان للمقاولات', 'e.g. Arkan Contracting Co.')}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{L('الاسم التجاري (بالإنجليزية — اختياري)', 'Trade Name (English — Optional)')}</label>
+              <input
+                type="text"
+                value={cpTradeEn}
+                onChange={(e) => setCpTradeEn(e.target.value)}
+                placeholder="Arkan Contracting Co."
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{L('اختصار الشركة للترقيم', 'Serial Prefix Code')}</label>
+              <input
+                type="text"
+                maxLength={6}
+                value={cpCode}
+                onChange={(e) => setCpCode(e.target.value.toUpperCase())}
+                placeholder="ARK"
+                className={`${INPUT_CLS} font-mono-num uppercase`}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>
+                {L('السجل التجاري / الرقم الوطني الموحد', 'CR / Unified National No.')}
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={cpCr}
+                onChange={(e) => setCpCr(e.target.value)}
+                placeholder="7042008503"
+                className={`${INPUT_CLS} font-mono-num`}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{L('الرقم الضريبي (VAT)', 'VAT Number')}</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={cpVat}
+                onChange={(e) => setCpVat(e.target.value)}
+                placeholder="300XXXXXXXXX003"
+                className={`${INPUT_CLS} font-mono-num`}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{L('المدير العام', 'General Manager')}</label>
+              <input
+                type="text"
+                value={cpGm}
+                onChange={(e) => setCpGm(e.target.value)}
+                placeholder={L('الاسم الكامل للاعتماد والتوقيع', 'Full name for approval signature')}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div className="md:col-span-3">
+              <label className={LABEL_CLS}>{L('العنوان الوطني', 'National Address')}</label>
+              <input
+                type="text"
+                value={cpAddress}
+                onChange={(e) => setCpAddress(e.target.value)}
+                placeholder={L('المدينة، الحي، الشارع، الرمز البريدي', 'City, District, Street, Postal Code')}
+                className={INPUT_CLS}
+              />
+            </div>
+          </div>
+
+          {/* Bank / Payment Details */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+              <Landmark className="w-4 h-4 text-teal-700" />
+              <span>{L('بيانات الدفع والتحويل البنكي', 'Bank Transfer & Payment Details')}</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className={LABEL_CLS}>{L('اسم البنك', 'Bank Name')}</label>
+                <input
+                  type="text"
+                  value={cpBank}
+                  onChange={(e) => setCpBank(e.target.value)}
+                  placeholder={L('مثال: مصرف الراجحي / البنك الأهلي', 'e.g. Al Rajhi Bank / SNB')}
+                  className={INPUT_CLS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{L('اسم المستفيد', 'Beneficiary Name')}</label>
+                <input
+                  type="text"
+                  value={cpBeneficiary}
+                  onChange={(e) => setCpBeneficiary(e.target.value)}
+                  placeholder={L('الاسم المطابق للحساب البنكي', 'Exact bank account holder name')}
+                  className={INPUT_CLS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{L('رقم الحساب البنكي', 'Bank Account Number')}</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={cpAccount}
+                  onChange={(e) => setCpAccount(e.target.value)}
+                  placeholder="00000000000000"
+                  className={`${INPUT_CLS} font-mono-num`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{L('رقم الآيبان (IBAN)', 'IBAN Number')}</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={cpIban}
+                  onChange={(e) => setCpIban(e.target.value.toUpperCase())}
+                  placeholder="SA00 0000 0000 0000 0000 0000"
+                  className={`${INPUT_CLS} font-mono-num uppercase`}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Serial Numbering Convention Preview */}
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-500">
+            <span className="font-semibold text-slate-700">
+              {L('نمط الترقيم الموحد:', 'Serial Format:')}
+            </span>
+            <span>
+              {L('المشاريع', 'Projects')}:{' '}
+              <strong className="font-mono-num text-teal-800">{previewCode}-PRJ-{todayStamp}-0001</strong>
+            </span>
+            <span>
+              {L('المطالبات / التوريد / الدفعات', 'Claims / Supply / Pay')}:{' '}
+              <strong className="font-mono-num text-slate-700">CLM-{todayStamp}-0001</strong>
+            </span>
+            <span>
+              {L('العمليات الداخلية', 'Internal Ops')}:{' '}
+              <strong className="font-mono-num text-slate-700">TXN-{todayStamp}-0001</strong>
+            </span>
+          </div>
+        </div>
+      </form>
+
       {/* Backup & storage health */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-teal-700" />
-          <h3 className="text-sm font-bold text-slate-900">{L('حماية البيانات والنسخ الاحتياطي', 'Data protection & backup')}</h3>
+          <h3 className="text-sm font-bold text-slate-900">{L('النسخ الاحتياطي', 'Backup & Storage')}</h3>
         </div>
         <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2 text-sm text-slate-700">
@@ -240,7 +484,7 @@ export function AuditLogModule({
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg w-full lg:w-72"
             >
               <Download className="w-4 h-4" />
-              {L('تنزيل نسخة احتياطية كاملة', 'Download full backup')}
+              {L('تنزيل نسخة احتياطية', 'Download Backup')}
             </button>
             <input
               ref={backupInputRef}
@@ -254,7 +498,7 @@ export function AuditLogModule({
                 try {
                   onRestoreBackup(await parseBackupFile(file));
                 } catch {
-                  toast(L('الملف ليس نسخة احتياطية صالحة من ميزان.', 'Not a valid Mizan backup file.'), { type: 'error' });
+                  toast(L('ملف النسخة الاحتياطية غير صالح.', 'Invalid backup file.'), { type: 'error' });
                 }
               }}
             />
@@ -264,10 +508,10 @@ export function AuditLogModule({
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg w-full lg:w-72"
             >
               <Upload className="w-4 h-4" />
-              {L('استعادة من ملف نسخة احتياطية', 'Restore from backup file')}
+              {L('استعادة نسخة احتياطية', 'Restore Backup')}
             </button>
             <p className="text-[11px] text-slate-500 lg:w-72">
-              {L('النسخة تشمل كل المشاريع واللقطات والسجل ودليل الشركاء.', 'Includes all projects, snapshots, logs and partners.')}
+              {L('تشمل جميع المشاريع واللقطات ودليل الشركاء.', 'Includes all projects, snapshots, and partners.')}
             </p>
           </div>
         </div>
@@ -563,7 +807,8 @@ export function AuditLogModule({
                     </div>
                     <div className="text-xs text-slate-500 font-mono-num mt-0.5">
                       {formatDateTime(log.timestamp)}
-                      {log.entityRef ? ` · ${log.entityRef}` : ''}
+                      {log.serialNo ? ` · ${log.serialNo}` : ''}
+                      {log.entityRef && log.entityRef !== log.serialNo ? ` · ${log.entityRef}` : ''}
                     </div>
                   </div>
                 </div>

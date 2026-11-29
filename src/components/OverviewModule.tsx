@@ -4,37 +4,66 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Eye,
+  Lock,
+  LockOpen,
+  Percent,
   ShieldAlert,
   TrendingUp,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
-import { AlertActionTarget, Language, ProjectAlertCategory, ProjectState } from '../types';
+import { ActiveTab, AlertActionTarget, DocumentStudioRequest, Language, ProjectAlertCategory, ProjectInfo, ProjectState } from '../types';
+import { buildBoqItemBrief } from '../utils/briefBuilders';
 import {
   computeAllBoqMetrics,
+  computeBudgetControlSummary,
+  computeEquipmentRentalMetrics,
   computePettyCashSummary,
   computeProjectAlerts,
   computeSupplyMetrics,
   formatCurrency,
   round2,
 } from '../utils/calculations';
-import { RiskBadge } from './RiskBadge';
+import { computeReportEligibility } from '../utils/reportEligibility';
 import { LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
+import { useFeedback } from './ui/Feedback';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
+import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 
 interface OverviewModuleProps {
   state: ProjectState;
   lang: Language;
   onExecuteAlertAction: (target: AlertActionTarget) => void;
+  onNavigate: (tab: ActiveTab) => void;
+  onCreateModuleReport: (kind: 'executive_summary', sourceTab: ActiveTab) => void;
+  onOpenStudio: (req: DocumentStudioRequest) => void;
+  onOpenBudgetPolicy?: () => void;
+  onUpdateProjectInfo?: (info: ProjectInfo) => void;
 }
 
-export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewModuleProps) {
+export function OverviewModule({
+  state,
+  lang,
+  onExecuteAlertAction,
+  onNavigate,
+  onCreateModuleReport,
+  onOpenStudio,
+  onOpenBudgetPolicy,
+  onUpdateProjectInfo,
+}: OverviewModuleProps) {
+  const { confirm } = useFeedback();
   const currency = state.projectInfo.currency || 'SAR';
   const boqMetrics = computeAllBoqMetrics(state);
   const supplyMetrics = computeSupplyMetrics(state);
+  const rentalMetrics = useMemo(() => computeEquipmentRentalMetrics(state), [state]);
   const pettySummary = computePettyCashSummary(state);
+  const budgetSummary = useMemo(() => computeBudgetControlSummary(state), [state]);
+  const reportEligibility = useMemo(() => computeReportEligibility(state), [state]);
 
   const [alertCategoryFilter, setAlertCategoryFilter] = useState<'all' | ProjectAlertCategory>('all');
   const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
   const ALERTS_PREVIEW = 4;
   const allAlerts = useMemo(() => computeProjectAlerts(state), [state]);
   const filteredAlerts = useMemo(
@@ -50,12 +79,14 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
 
   const totalSellExcl = round2(boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0));
   const totalSellIncl = round2(boqMetrics.reduce((s, m) => s + m.totalSellInclVat, 0));
-  const totalCostExcl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
-  const totalCostIncl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0));
-  const expectedProfitExcl = round2(totalSellExcl - totalCostExcl);
-  const profitMarginPct = totalSellExcl > 0 ? round2((expectedProfitExcl / totalSellExcl) * 100) : 0;
-  const directCostSharePct =
-    totalSellExcl > 0 ? Math.min(100, Math.max(0, round2((totalCostExcl / totalSellExcl) * 100))) : 0;
+  const boqDirectCostExcl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
+  const boqDirectSpreadExcl = round2(totalSellExcl - boqDirectCostExcl);
+  const boqDirectCostPct =
+    totalSellExcl > 0 ? Math.min(100, Math.max(0, round2((boqDirectCostExcl / totalSellExcl) * 100))) : 0;
+  const forecastCostExcl = budgetSummary.forecastTotalCostExclVat;
+  const expectedProfitExcl = budgetSummary.projectedProfitExclVat;
+  const profitMarginPct = budgetSummary.projectedProfitPct;
+  const forecastCostSharePct = Math.min(100, Math.max(0, budgetSummary.forecastCostPct));
 
   const weightedProgressPct =
     totalSellExcl > 0
@@ -71,11 +102,53 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
 
   const totalSuppliedExcl = round2(supplyMetrics.reduce((s, d) => s + d.totalExclVat, 0));
   const totalSuppliedIncl = round2(supplyMetrics.reduce((s, d) => s + d.totalInclVat, 0));
-  const totalUnpaidIncl = round2(supplyMetrics.reduce((s, d) => s + d.remainingBalanceInclVat, 0));
+  const totalRentalsIncl = round2(rentalMetrics.reduce((s, r) => s + r.totalInclVat, 0));
+  const totalUnpaidIncl = round2(
+    supplyMetrics.reduce((s, d) => s + d.remainingBalanceInclVat, 0) +
+      rentalMetrics.reduce((s, r) => s + r.remainingBalanceInclVat, 0)
+  );
 
-  const atRiskCount = boqMetrics.filter(
-    (m) => m.riskLevel === 'high' || m.riskLevel === 'loss'
-  ).length;
+  const minProfitTargetPct = budgetSummary.policy.minProfitPct;
+  const maxCostTargetPct = budgetSummary.policy.maxTotalCostPct;
+  const overviewMarginTone: 'emerald' | 'violet' | 'red' =
+    expectedProfitExcl < 0 || budgetSummary.isProfitBelowTarget
+      ? 'red'
+      : totalSellExcl > 0 && profitMarginPct < minProfitTargetPct - 0.05 + 5 && budgetSummary.totalOverrunsExclVat > 0
+      ? 'violet'
+      : 'emerald';
+  const overviewCostTone: 'emerald' | 'violet' | 'red' =
+    budgetSummary.isTotalCostExceeded
+      ? 'red'
+      : totalSellExcl > 0 && budgetSummary.actualCostPct >= maxCostTargetPct * 0.85
+      ? 'violet'
+      : 'emerald';
+
+  const handleToggleProjectStatus = async () => {
+    if (!onUpdateProjectInfo) return;
+    if (budgetSummary.isProjectClosed) {
+      const ok = await confirm({
+        title: lang === 'ar' ? 'إعادة فتح المشروع؟' : 'Reopen Project?',
+        message:
+          lang === 'ar'
+            ? 'سيعود المشروع لحالة قيد التنفيذ وتُحجز مخصصات التكاليف المتبقية من جديد.'
+            : 'The project will return to active status and unspent cost budgets will be reserved again.',
+      });
+      if (ok) {
+        onUpdateProjectInfo({ ...state.projectInfo, projectStatus: 'active' });
+      }
+    } else {
+      const ok = await confirm({
+        title: lang === 'ar' ? 'إغلاق المشروع وتحرير الفائض؟' : 'Close Project & Release Savings?',
+        message:
+          lang === 'ar'
+            ? `عند إغلاق المشروع سيُحرّر الفائض غير المصروف من مخصصات التكاليف (${formatCurrency(budgetSummary.reservedUnspentCostExclVat, currency)}) ويُضاف إلى صافي الربح النهائي.`
+            : `Closing the project releases unspent cost reserves (${formatCurrency(budgetSummary.reservedUnspentCostExclVat, currency)}) into final realized profit.`,
+      });
+      if (ok) {
+        onUpdateProjectInfo({ ...state.projectInfo, projectStatus: 'completed' });
+      }
+    }
+  };
 
   const phaseCapPct =
     pettySummary.maxPhaseInclVat > 0
@@ -99,11 +172,14 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
         return t(lang, 'alertCatBoqRisk');
       case 'petty_cash':
         return t(lang, 'alertCatPettyCash');
+      case 'budget':
+        return lang === 'ar' ? 'الميزانية والنسب' : 'Budget Caps';
     }
   };
 
   const alertFilterTabs: Array<{ id: 'all' | ProjectAlertCategory; label: string; count: number }> = [
     { id: 'all', label: t(lang, 'alertsAllCategories'), count: allAlerts.length },
+    { id: 'budget', label: lang === 'ar' ? 'الميزانية والنسب' : 'Budget Caps', count: allAlerts.filter((a) => a.category === 'budget').length },
     { id: 'waste', label: t(lang, 'alertCatWaste'), count: allAlerts.filter((a) => a.category === 'waste').length },
     { id: 'progress_delay', label: t(lang, 'alertCatProgress'), count: allAlerts.filter((a) => a.category === 'progress_delay').length },
     { id: 'supply_delay', label: t(lang, 'alertCatSupply'), count: allAlerts.filter((a) => a.category === 'supply_delay').length },
@@ -111,6 +187,14 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
     { id: 'boq_risk', label: t(lang, 'alertCatBoqRisk'), count: allAlerts.filter((a) => a.category === 'boq_risk').length },
     { id: 'petty_cash', label: t(lang, 'alertCatPettyCash'), count: allAlerts.filter((a) => a.category === 'petty_cash').length },
   ];
+
+  const bucketLabels: Record<string, { ar: string; en: string }> = {
+    materials: { ar: 'المواد والتوريدات', en: 'Materials' },
+    labor: { ar: 'المصنعية والمقاولين', en: 'Labor' },
+    equipment: { ar: 'تأجير المعدات', en: 'Equipment Rentals' },
+    pettyCash: { ar: 'العهد التشغيلية', en: 'Petty Cash' },
+    other: { ar: 'أخرى / احتياطي', en: 'Other / Buffer' },
+  };
 
   return (
     <div className="space-y-6">
@@ -139,15 +223,46 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
           </>
         }
         actions={
-          <div className="flex items-center gap-3 text-xs text-slate-500 font-mono-num">
-            <span>
-              {t(lang, 'startDate')}:{' '}
-              <strong className="text-slate-800">{state.projectInfo.startDate || '—'}</strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {boqMetrics.length} {lang === 'ar' ? 'بند' : 'BOQ'}
-            </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 text-xs text-slate-500 font-mono-num">
+              <span>
+                {t(lang, 'startDate')}:{' '}
+                <strong className="text-slate-800">{state.projectInfo.startDate || '—'}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {boqMetrics.length} {lang === 'ar' ? 'بند' : 'BOQ'}
+              </span>
+            </div>
+            {onOpenBudgetPolicy && (
+              <button
+                type="button"
+                onClick={onOpenBudgetPolicy}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Percent className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'ميزانية المشروع المبدئية' : 'Preliminary Budget'}</span>
+              </button>
+            )}
+            <ModuleReportsMenu
+              lang={lang}
+              items={[
+                {
+                  id: 'exec-rpt',
+                  kind: 'report',
+                  label: lang === 'ar' ? 'التقرير التنفيذي للمشروع' : 'Executive Project Report',
+                  disabled: !reportEligibility.moduleReports.executive_summary.available,
+                  onSelect: () => onCreateModuleReport('executive_summary', 'overview'),
+                },
+                {
+                  id: 'owner-claim',
+                  kind: 'letter',
+                  label: lang === 'ar' ? 'خطاب مستخلص للمالك' : 'Client Payment Certificate',
+                  disabled: !reportEligibility.clientClaim.available,
+                  onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'overview' }),
+                },
+              ]}
+            />
           </div>
         }
       />
@@ -161,24 +276,54 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
             subValue: `${t(lang, 'exclVat')}: ${formatCurrency(totalSellExcl, currency)}`,
           },
           {
-            label: t(lang, 'estimatedDirectCost'),
-            value: formatCurrency(totalCostIncl, currency),
-            subValue: `${t(lang, 'exclVat')}: ${formatCurrency(totalCostExcl, currency)}`,
+            label: budgetSummary.isProjectClosed
+              ? lang === 'ar'
+                ? 'التكلفة الفعلية النهائية'
+                : 'Final Actual Cost'
+              : lang === 'ar'
+              ? 'إجمالي التكاليف (فعلي + محجوز)'
+              : 'Total Cost (Actual + Reserved)',
+            value: formatCurrency(forecastCostExcl, currency),
+            tone: overviewCostTone,
+            subValue: budgetSummary.isProjectClosed
+              ? `${lang === 'ar' ? 'قبل الضريبة' : 'Excl. VAT'}`
+              : `${lang === 'ar' ? 'فعلي' : 'Actual'}: ${formatCurrency(budgetSummary.actualTotalCostExclVat, currency)} · ${lang === 'ar' ? 'محجوز' : 'Reserved'}: ${formatCurrency(budgetSummary.reservedUnspentCostExclVat, currency)}`,
             trailing: (
-              <span className="font-mono-num text-xs font-semibold text-slate-600">
-                {directCostSharePct.toFixed(1)}%
+              <span
+                className={`font-mono-num text-xs font-semibold ${
+                  overviewCostTone === 'red'
+                    ? 'text-red-700'
+                    : overviewCostTone === 'violet'
+                    ? 'text-violet-700'
+                    : 'text-emerald-700'
+                }`}
+              >
+                {forecastCostSharePct.toFixed(1)}%
               </span>
             ),
           },
           {
-            label: t(lang, 'expectedGrossProfit'),
+            label: budgetSummary.isProjectClosed
+              ? lang === 'ar'
+                ? 'صافي الربح الفعلي'
+                : 'Final Realized Profit'
+              : t(lang, 'expectedGrossProfit'),
             value: formatCurrency(expectedProfitExcl, currency),
-            subValue: lang === 'ar' ? 'قبل الضريبة — الضريبة ليست ربحاً' : 'Before VAT — VAT is not profit',
-            tone: expectedProfitExcl >= 0 ? 'emerald' : 'red',
+            subValue:
+              budgetSummary.isProjectClosed && budgetSummary.releasedSurplusExclVat > 0
+                ? `${lang === 'ar' ? 'شامل فائض تكاليف' : 'Incl. cost savings'}: +${formatCurrency(budgetSummary.releasedSurplusExclVat, currency)}`
+                : lang === 'ar'
+                ? 'صافي قبل الضريبة'
+                : 'Net excl. VAT',
+            tone: overviewMarginTone,
             trailing: (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-semibold font-mono-num ${
-                  expectedProfitExcl >= 0 ? 'text-emerald-700' : 'text-red-700'
+                  overviewMarginTone === 'red'
+                    ? 'text-red-700'
+                    : overviewMarginTone === 'violet'
+                    ? 'text-violet-700'
+                    : 'text-emerald-700'
                 }`}
               >
                 <TrendingUp className="w-3.5 h-3.5" />
@@ -201,13 +346,31 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                 {lang === 'ar' ? 'هيكل العقد' : 'Contract Split'}
               </span>
               <span className="font-mono-num">
-                {lang === 'ar' ? 'تكلفة مباشرة' : 'Direct Cost'}:{' '}
-                <strong className="text-slate-900">{directCostSharePct.toFixed(1)}%</strong>
+                {lang === 'ar' ? 'التكاليف' : 'Costs'}:{' '}
+                <strong
+                  className={
+                    overviewCostTone === 'red'
+                      ? 'text-red-700'
+                      : overviewCostTone === 'violet'
+                      ? 'text-violet-700'
+                      : 'text-emerald-700'
+                  }
+                >
+                  {forecastCostSharePct.toFixed(1)}%
+                </strong>
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num">
                 {t(lang, 'profitMargin')}:{' '}
-                <strong className={expectedProfitExcl >= 0 ? 'text-emerald-700' : 'text-red-700'}>
+                <strong
+                  className={
+                    overviewMarginTone === 'red'
+                      ? 'text-red-700'
+                      : overviewMarginTone === 'violet'
+                      ? 'text-violet-700'
+                      : 'text-emerald-700'
+                  }
+                >
                   {profitMarginPct.toFixed(1)}%
                 </strong>
               </span>
@@ -215,13 +378,13 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
             <div className="flex-1 h-2 bg-slate-200 rounded-sm overflow-hidden flex">
               <div
                 className="bg-slate-700 h-full transition-all"
-                style={{ width: `${directCostSharePct}%` }}
-                title={`${t(lang, 'estimatedDirectCost')} ${directCostSharePct}%`}
+                style={{ width: `${forecastCostSharePct}%` }}
+                title={`${lang === 'ar' ? 'التكاليف' : 'Costs'} ${forecastCostSharePct}%`}
               />
               {expectedProfitExcl > 0 && (
                 <div
                   className="bg-teal-700 h-full transition-all"
-                  style={{ width: `${Math.max(0, 100 - directCostSharePct)}%` }}
+                  style={{ width: `${Math.max(0, 100 - forecastCostSharePct)}%` }}
                   title={`${t(lang, 'expectedGrossProfit')} ${profitMarginPct}%`}
                 />
               )}
@@ -229,6 +392,187 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
           </div>
         }
       />
+
+      {/* Project Percentage-Based Budget Guardrails Card */}
+      {budgetSummary.contractValueExclVat > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-slate-100/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                {lang === 'ar'
+                  ? 'ميزانية المشروع المبدئية وحدود التنبيه'
+                  : 'Preliminary Project Budget & Alert Guardrails'}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {lang === 'ar'
+                  ? `الهامش المستهدف: ${round2(budgetSummary.policy.minProfitPct)}% (${formatCurrency(budgetSummary.minProfitAmountExclVat, currency)}) · ميزانية التكاليف: ${round2(budgetSummary.policy.maxTotalCostPct)}% (${formatCurrency(budgetSummary.maxCostAmountExclVat, currency)})`
+                  : `Target margin: ${round2(budgetSummary.policy.minProfitPct)}% (${formatCurrency(budgetSummary.minProfitAmountExclVat, currency)}) · Cost budget: ${round2(budgetSummary.policy.maxTotalCostPct)}% (${formatCurrency(budgetSummary.maxCostAmountExclVat, currency)})`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {onUpdateProjectInfo && (
+                <button
+                  type="button"
+                  onClick={handleToggleProjectStatus}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  {budgetSummary.isProjectClosed ? (
+                    <>
+                      <LockOpen className="w-3.5 h-3.5 text-teal-700" />
+                      <span>{lang === 'ar' ? 'إعادة فتح المشروع' : 'Reopen Project'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5 text-slate-600" />
+                      <span>{lang === 'ar' ? 'إغلاق المشروع' : 'Close Project'}</span>
+                    </>
+                  )}
+                </button>
+              )}
+              {onOpenBudgetPolicy && (
+                <button
+                  type="button"
+                  onClick={onOpenBudgetPolicy}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <Percent className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'تعديل الميزانية وحدود التنبيه' : 'Edit Budget Thresholds'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="p-5 space-y-4">
+            {(() => {
+              const projMarginNear =
+                !budgetSummary.isProfitBelowTarget &&
+                budgetSummary.totalOverrunsExclVat > 0 &&
+                budgetSummary.projectedProfitPct < budgetSummary.policy.minProfitPct + 5;
+              const projMarginColor = budgetSummary.isProfitBelowTarget
+                ? 'text-red-700'
+                : projMarginNear
+                ? 'text-violet-700'
+                : 'text-emerald-700';
+              const actualCostNear =
+                !budgetSummary.isTotalCostExceeded &&
+                budgetSummary.actualCostPct >= budgetSummary.policy.maxTotalCostPct * 0.85;
+              const actualCostColor = budgetSummary.isTotalCostExceeded
+                ? 'text-red-700'
+                : actualCostNear
+                ? 'text-violet-700'
+                : 'text-emerald-700';
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-3.5 rounded-lg border bg-slate-50/70 border-slate-200">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-700">
+                        {budgetSummary.isProjectClosed
+                          ? lang === 'ar'
+                            ? 'صافي الربح الفعلي (بعد تحرير الفائض)'
+                            : 'Final Realized Profit (Closed)'
+                          : lang === 'ar'
+                          ? 'الهامش التقديري المرتقب'
+                          : 'Projected Estimated Margin'}
+                      </span>
+                      <span className={`font-mono-num font-bold ${projMarginColor}`}>
+                        {budgetSummary.projectedProfitPct.toFixed(1)}% / {round2(budgetSummary.policy.minProfitPct)}%
+                      </span>
+                    </div>
+                    <div className={`mt-1 font-mono-num text-base font-bold ${projMarginColor}`}>
+                      {formatCurrency(budgetSummary.projectedProfitExclVat, currency)}
+                      {budgetSummary.isProjectClosed && budgetSummary.releasedSurplusExclVat > 0 && (
+                        <span className="text-[11px] font-normal text-slate-500 ms-2">
+                          ({lang === 'ar' ? 'فائض محرّر' : 'released'}: +{formatCurrency(budgetSummary.releasedSurplusExclVat, currency)})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-lg border bg-slate-50/70 border-slate-200">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-700">
+                        {budgetSummary.isProjectClosed
+                          ? lang === 'ar'
+                            ? 'إجمالي التكاليف الفعلية النهائية'
+                            : 'Final Actual Costs'
+                          : lang === 'ar'
+                          ? 'إجمالي التكاليف (فعلي + محجوز)'
+                          : 'Total Costs (Actual + Reserved)'}
+                      </span>
+                      <span className={`font-mono-num font-bold ${actualCostColor}`}>
+                        {budgetSummary.forecastCostPct.toFixed(1)}% / {round2(budgetSummary.policy.maxTotalCostPct)}%
+                      </span>
+                    </div>
+                    <div className={`mt-1 font-mono-num text-base font-bold ${actualCostColor}`}>
+                      {formatCurrency(budgetSummary.forecastTotalCostExclVat, currency)}
+                      {!budgetSummary.isProjectClosed && (
+                        <span className="text-[11px] font-normal text-slate-500 ms-2">
+                          ({lang === 'ar' ? 'فعلي' : 'actual'}: {formatCurrency(budgetSummary.actualTotalCostExclVat, currency)} · {lang === 'ar' ? 'محجوز' : 'reserved'}: {formatCurrency(budgetSummary.reservedUnspentCostExclVat, currency)})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {budgetSummary.buckets
+                .filter((b) => !(state.projectInfo.projectMode === 'Labor Only' && b.key === 'materials'))
+                .map((b) => {
+                  const lbl = bucketLabels[b.key];
+                  const valColor = b.isExceeded
+                    ? 'text-red-700'
+                    : b.isWarning
+                    ? 'text-violet-700'
+                    : 'text-emerald-700';
+                  const barColor = b.isExceeded
+                    ? 'bg-red-700'
+                    : b.isWarning
+                    ? 'bg-violet-700'
+                    : 'bg-emerald-700';
+                    const shareOfCostPct =
+                      budgetSummary.policy.maxTotalCostPct > 0
+                        ? round2((b.capPct / budgetSummary.policy.maxTotalCostPct) * 100)
+                        : 0;
+                    return (
+                      <div
+                        key={b.key}
+                        className="p-3 rounded-lg border bg-slate-50/70 border-slate-200"
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className="font-semibold text-slate-700 truncate">
+                            {lang === 'ar' ? lbl.ar : lbl.en}
+                          </span>
+                          <span className="font-mono-num font-bold text-slate-600 shrink-0">
+                            {shareOfCostPct}%
+                          </span>
+                        </div>
+                        <div className={`mt-1.5 font-mono-num text-xs font-bold ${valColor}`}>
+                          {formatCurrency(b.actualAmountExclVat, currency)}
+                        </div>
+                        <div className="text-[10px] font-mono-num text-slate-500">
+                          {lang === 'ar' ? 'المخصص' : 'Budget'}: {formatCurrency(b.capAmountExclVat, currency)}
+                        </div>
+                        <div className="mt-2 h-1.5 bg-slate-200 rounded-sm overflow-hidden">
+                          <div
+                            className={`h-full ${barColor} transition-all`}
+                            style={{ width: `${Math.min(100, b.utilizationPct)}%` }}
+                          />
+                        </div>
+                        <div className="mt-1 text-[10px] text-slate-500">
+                          <span className={`font-mono-num font-semibold ${valColor}`}>
+                            {Math.min(999, b.utilizationPct).toFixed(1)}%
+                          </span>{' '}
+                          {lang === 'ar' ? 'من المخصص' : 'of budget'}
+                        </div>
+                      </div>
+                    );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Actionable Operational Radar + Petty Cash & Payables Dossier */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
@@ -252,7 +596,7 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                   </span>
                 )}
                 {warningCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-amber-700">
+                  <span className="inline-flex items-center gap-1 text-violet-700">
                     <Clock className="w-3.5 h-3.5" />
                     {warningCount} {t(lang, 'alertsSeverityWarning')}
                   </span>
@@ -304,15 +648,11 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span
-                          className={`inline-flex items-center gap-1 font-semibold ${
-                            isCritical ? 'text-red-700' : 'text-amber-700'
-                          }`}
-                        >
+                        <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
                           {isCritical ? (
-                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <AlertTriangle className="w-3.5 h-3.5 text-red-700" />
                           ) : (
-                            <Clock className="w-3.5 h-3.5" />
+                            <Clock className="w-3.5 h-3.5 text-violet-700" />
                           )}
                           {categoryLabel(alert.category)}
                         </span>
@@ -329,7 +669,7 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                             </span>
                             <span
                               className={`font-mono-num font-bold ${
-                                isCritical ? 'text-red-700' : 'text-amber-800'
+                                isCritical ? 'text-red-700' : 'text-violet-700'
                               }`}
                             >
                               {lang === 'ar' ? alert.metricBadgeAr : alert.metricBadgeEn}
@@ -392,7 +732,15 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
               <h2 className="text-sm font-bold text-slate-900">
                 {t(lang, 'phasePettyCashLimit')}
               </h2>
-              <span className="font-mono-num text-xs font-semibold text-slate-600">
+              <span
+                className={`font-mono-num text-xs font-semibold ${
+                  pettySummary.isOverPhaseLimit
+                    ? 'text-red-700'
+                    : phaseCapPct >= 80
+                    ? 'text-violet-700'
+                    : 'text-emerald-700'
+                }`}
+              >
                 {phaseCapPct.toFixed(0)}%
               </span>
             </div>
@@ -404,43 +752,65 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                     className={`h-full transition-all ${
                       pettySummary.isOverPhaseLimit
                         ? 'bg-red-700'
-                        : phaseCapPct > 80
-                        ? 'bg-amber-700'
-                        : 'bg-teal-700'
+                        : phaseCapPct >= 80
+                        ? 'bg-violet-700'
+                        : 'bg-emerald-700'
                     }`}
                     style={{ width: `${phaseCapPct}%` }}
                   />
                 </div>
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 font-mono-num">
-                  <span>{formatCurrency(pettySummary.totalExposureAgainstPhase, currency)}</span>
-                  <span>{formatCurrency(pettySummary.maxPhaseInclVat, currency)}</span>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono-num">
+                  <span
+                    className={`font-semibold ${
+                      pettySummary.isOverPhaseLimit
+                        ? 'text-red-700'
+                        : phaseCapPct >= 80
+                        ? 'text-violet-700'
+                        : 'text-emerald-700'
+                    }`}
+                  >
+                    {formatCurrency(pettySummary.totalExposureAgainstPhase, currency)}
+                  </span>
+                  <span className="text-slate-500">
+                    {formatCurrency(pettySummary.maxPhaseInclVat, currency)}
+                  </span>
                 </div>
               </div>
 
               <div className="divide-y divide-slate-200/80 text-sm">
                 <div className="py-2.5 flex items-center justify-between gap-2">
-                  <span className="text-slate-600 text-xs">{t(lang, 'earnedFromProgressLabel')}</span>
+                  <span className="text-slate-600 text-xs">
+                    {lang === 'ar'
+                      ? `سقف العهد (${pettySummary.capPct}% من العقد)`
+                      : `Petty Cash Cap (${pettySummary.capPct}% of contract)`}
+                  </span>
                   <span className="font-mono-num font-semibold text-slate-900">
-                    {formatCurrency(pettySummary.earnedAllowanceInclVat, currency)}
+                    {formatCurrency(pettySummary.maxPhaseInclVat, currency)}
                   </span>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-2">
                   <span className="text-slate-600 text-xs">{t(lang, 'activeCustodyBalance')}</span>
-                  <span className="font-mono-num font-semibold text-teal-700">
+                  <span className="font-mono-num font-semibold text-emerald-700">
                     {formatCurrency(pettySummary.activeCustodyRemaining, currency)}
                   </span>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-2">
                   <span className="text-slate-600 text-xs">{t(lang, 'statusCarriedForward')}</span>
-                  <span className="font-mono-num font-semibold text-amber-700">
+                  <span
+                    className={`font-mono-num font-semibold ${
+                      pettySummary.totalCarriedForwardInclVat > 0
+                        ? 'text-violet-700'
+                        : 'text-emerald-700'
+                    }`}
+                  >
                     {formatCurrency(pettySummary.totalCarriedForwardInclVat, currency)}
                   </span>
                 </div>
               </div>
 
               {pettySummary.isOverPhaseLimit && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-start gap-2">
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 flex items-start gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
                   <span>{t(lang, 'policyWarningExceeded')}</span>
                 </div>
               )}
@@ -448,7 +818,9 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
           </div>
 
           <div className="px-5 py-3.5 bg-slate-100/60 border-t border-slate-200 flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-medium">{t(lang, 'totalRemainingSuppliers')}</span>
+            <span className="text-slate-600 font-medium">
+              {lang === 'ar' ? 'المتبقي للموردين والمؤجّرين' : 'Remaining Suppliers & Lessors'}
+            </span>
             <span className="font-mono-num font-bold text-slate-900">
               {formatCurrency(totalUnpaidIncl, currency)}
             </span>
@@ -459,18 +831,9 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
       {/* Executive BOQ Cost & Progress Ledger */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 bg-slate-100/60 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-sm font-bold text-slate-900">
-              {lang === 'ar'
-                ? 'ملخص بنود العقد والربحية والإنجاز'
-                : 'Master BOQ Profitability & Execution Summary'}
-            </h2>
-            {atRiskCount > 0 && (
-              <span className="text-xs font-semibold text-red-700">
-                · {atRiskCount} {t(lang, 'filterRiskAttention')}
-              </span>
-            )}
-          </div>
+          <h2 className="text-sm font-bold text-slate-900">
+            {lang === 'ar' ? 'ملخص بنود العقد' : 'BOQ Summary'}
+          </h2>
           <span className="text-xs text-slate-600 font-mono-num">
             {t(lang, 'actualSupplySpend')} ({t(lang, 'exclVat')}):{' '}
             <strong className="text-slate-900">{formatCurrency(totalSuppliedExcl, currency)}</strong>
@@ -485,11 +848,11 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                 <th className="py-3 px-4 text-start">{t(lang, 'description')}</th>
                 <th className="py-3 px-4 text-end whitespace-nowrap">{t(lang, 'sellRateExclVat')}</th>
                 <th className="py-3 px-4 text-end whitespace-nowrap">{t(lang, 'totalDirectUnitCost')}</th>
-                <th className="py-3 px-4 text-start whitespace-nowrap">{t(lang, 'riskRating')}</th>
                 <th className="py-3 px-4 text-end whitespace-nowrap">
                   {t(lang, 'expectedProfit')} ({t(lang, 'exclVat')})
                 </th>
                 <th className="py-3 px-4 text-end whitespace-nowrap">{t(lang, 'completionPct')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap w-10" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70">
@@ -500,56 +863,62 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                   </td>
                 </tr>
               ) : (
-                boqMetrics.map((m) => (
-                  <tr key={m.boqItem.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 font-mono-num font-bold text-slate-900 whitespace-nowrap">
-                      {m.boqItem.itemCode}
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">
-                        {lang === 'ar' ? m.boqItem.descriptionAr : m.boqItem.descriptionEn}
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        {m.boqItem.scopeType === 'Labor Only'
-                          ? t(lang, 'modeLaborOnly')
-                          : t(lang, 'modeSupplyInstall')}{' '}
-                        ·{' '}
-                        <span className="font-mono-num">
-                          {m.boqItem.contractQty} {m.boqItem.unit}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-end font-mono-num text-slate-700 whitespace-nowrap">
-                      {formatCurrency(m.boqItem.sellRateExclVat, currency)}
-                    </td>
-                    <td className="py-3 px-4 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap">
-                      {formatCurrency(m.totalDirectUnitCost, currency)}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <RiskBadge level={m.riskLevel} ratioPct={m.costRatioPct} lang={lang} />
-                    </td>
-                    <td
-                      className={`py-3 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
-                        m.expectedProfitExclVat >= 0 ? 'text-emerald-700' : 'text-red-700'
-                      }`}
-                    >
-                      {formatCurrency(m.expectedProfitExclVat, currency)}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-2.5">
-                        <div className="w-16 h-1.5 bg-slate-100 rounded-sm overflow-hidden">
-                          <div
-                            className="h-full bg-teal-700"
-                            style={{ width: `${Math.min(100, m.completionPct)}%` }}
-                          />
+                boqMetrics.map((m) => {
+                  const valTone =
+                    m.riskLevel === 'loss'
+                      ? 'text-red-700'
+                      : m.riskLevel === 'high' || m.riskLevel === 'medium'
+                      ? 'text-violet-700'
+                      : 'text-emerald-700';
+                  return (
+                    <tr key={m.boqItem.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-4 font-mono-num font-bold text-slate-900 whitespace-nowrap">
+                        {m.boqItem.itemCode}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">
+                          {lang === 'ar' ? m.boqItem.descriptionAr : m.boqItem.descriptionEn}
                         </div>
-                        <span className="font-mono-num text-xs font-semibold text-slate-800 w-11 text-end">
-                          {m.completionPct.toFixed(1)}%
+                      </td>
+                      <td className="py-3 px-4 text-end font-mono-num text-slate-700 whitespace-nowrap">
+                        {formatCurrency(m.boqItem.sellRateExclVat, currency)}
+                      </td>
+                      <td className={`py-3 px-4 text-end font-mono-num font-semibold whitespace-nowrap ${valTone}`}>
+                        {formatCurrency(m.totalDirectUnitCost, currency)}
+                        <span className="ms-1.5 text-[11px] font-medium">
+                          ({m.costRatioPct.toFixed(0)}%)
                         </span>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className={`py-3 px-4 text-end font-mono-num font-bold whitespace-nowrap ${valTone}`}>
+                        {formatCurrency(m.expectedProfitExclVat, currency)}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2.5">
+                          <div className="w-16 h-1.5 bg-slate-100 rounded-sm overflow-hidden">
+                            <div
+                              className="h-full bg-teal-700"
+                              style={{ width: `${Math.min(100, m.completionPct)}%` }}
+                            />
+                          </div>
+                          <span className="font-mono-num text-xs font-semibold text-slate-800 w-11 text-end">
+                            {m.completionPct.toFixed(1)}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-end whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setBriefData(buildBoqItemBrief(state, m, lang))}
+                          title={lang === 'ar' ? 'ملخص البند' : 'Item Brief'}
+                          aria-label={lang === 'ar' ? 'ملخص البند' : 'Item Brief'}
+                          className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
             {boqMetrics.length > 0 && (
@@ -561,28 +930,39 @@ export function OverviewModule({ state, lang, onExecuteAlertAction }: OverviewMo
                   <td className="py-3 px-4 text-end font-mono-num">
                     {formatCurrency(totalSellExcl, currency)}
                   </td>
-                  <td className="py-3 px-4 text-end font-mono-num">
-                    {formatCurrency(totalCostExcl, currency)}
-                  </td>
-                  <td className="py-3 px-4 font-mono-num text-slate-600">
-                    {directCostSharePct.toFixed(1)}%
+                  <td
+                    className={`py-3 px-4 text-end font-mono-num ${
+                      overviewCostTone === 'red'
+                        ? 'text-red-700'
+                        : overviewCostTone === 'violet'
+                        ? 'text-violet-700'
+                        : 'text-emerald-700'
+                    }`}
+                  >
+                    {formatCurrency(boqDirectCostExcl, currency)}
+                    <span className="ms-1.5 text-[11px] font-medium">
+                      ({boqDirectCostPct.toFixed(0)}%)
+                    </span>
                   </td>
                   <td
                     className={`py-3 px-4 text-end font-mono-num ${
-                      expectedProfitExcl >= 0 ? 'text-emerald-700' : 'text-red-700'
+                      boqDirectSpreadExcl < 0 ? 'text-red-700' : 'text-emerald-700'
                     }`}
                   >
-                    {formatCurrency(expectedProfitExcl, currency)}
+                    {formatCurrency(boqDirectSpreadExcl, currency)}
                   </td>
                   <td className="py-3 px-4 text-end font-mono-num text-teal-700">
                     {weightedProgressPct.toFixed(1)}%
                   </td>
+                  <td />
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
       </div>
+
+      <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
     </div>
   );
 }

@@ -7,12 +7,61 @@ export const SAMPLE_PROJECT_STATE: ProjectState = {
     projectNameEn: 'AL-URAIJA INDUSTRIAL PROJECT – MOBCO',
     clientName: 'MOBCO Industrial Contracting',
     location: 'Al-Uraija Industrial District, Riyadh',
-    projectMode: 'Mixed',
+    projectMode: 'Supply & Install',
     currency: 'SAR',
     vatRate: 0.15,
     siteSupervisor: 'م. طارق المنصور / Eng. Tariq Al-Mansour',
     startDate: '2026-11-15',
+    budgetPolicy: {
+      minProfitPct: 25,
+      maxTotalCostPct: 75,
+      materialsCapPct: 38,
+      laborCapPct: 22,
+      equipmentCapPct: 5,
+      pettyCashCapPct: 5,
+      otherCapPct: 5,
+    },
   },
+  supervisors: [
+    {
+      id: 'supv-1',
+      name: 'م. طارق المنصور / Eng. Tariq Al-Mansour',
+      roleTitle: 'مشرف موقع أول',
+      mobile: '0554128890',
+      status: 'active',
+      joinedDate: '2026-11-15',
+    },
+  ],
+  equipmentRentals: [
+    {
+      id: 'eq-1',
+      equipmentName: 'رافعة شوكية 5 طن / Forklift 5T',
+      lessorName: 'شركة الرواد لتأجير المعدات / Al-Ruwad Equipment Rental',
+      boqItemId: 'boq-4',
+      startDate: '2026-11-20',
+      rateType: 'daily',
+      rateExclVat: 650,
+      payments: [
+        {
+          id: 'eqpay-1',
+          date: '2026-11-25',
+          amountInclVat: 2500,
+          note: 'دفعة تحت الحساب',
+        },
+      ],
+      notes: 'تعمل في موقع تركيب ألواح الساندوتش بانل',
+    },
+    {
+      id: 'eq-2',
+      equipmentName: 'مولد كهرباء 150 ك.ف.أ / Diesel Generator 150kVA',
+      lessorName: 'شركة الرواد لتأجير المعدات / Al-Ruwad Equipment Rental',
+      startDate: '2026-11-15',
+      rateType: 'monthly',
+      rateExclVat: 9000,
+      payments: [],
+      notes: 'تشغيل الموقع الرئيسي — 300 ر.س يومياً',
+    },
+  ],
   boqItems: [
     {
       id: 'boq-1',
@@ -41,7 +90,7 @@ export const SAMPLE_PROJECT_STATE: ProjectState = {
         },
       ],
       primarySupplierName: 'N/A (Labor Only)',
-      pettyCashUnitAllowance: 4,
+      pettyCashUnitAllowance: 0,
     },
     {
       id: 'boq-2',
@@ -56,7 +105,7 @@ export const SAMPLE_PROJECT_STATE: ProjectState = {
       laborSubcontractorName: 'مقاولات النخبة للخرسانة / Elite Concrete Works',
       laborUnitRate: 95,
       primarySupplierName: 'شركة اليمامة للخرسانة والأسمنت / Al-Yamama Concrete',
-      pettyCashUnitAllowance: 15,
+      pettyCashUnitAllowance: 0,
     },
     {
       id: 'boq-3',
@@ -71,7 +120,7 @@ export const SAMPLE_PROJECT_STATE: ProjectState = {
       laborSubcontractorName: 'فنيو الدقة للأرضيات / Precision Floor Tech',
       laborUnitRate: 24,
       primarySupplierName: 'دهانات الجزيرة الصناعية / Al-Jazeera Industrial Coatings',
-      pettyCashUnitAllowance: 6,
+      pettyCashUnitAllowance: 0,
     },
     {
       id: 'boq-4',
@@ -86,7 +135,7 @@ export const SAMPLE_PROJECT_STATE: ProjectState = {
       laborSubcontractorName: 'مؤسسة الشاهين للتركيبات / Al-Shaheen Steel Erectors',
       laborUnitRate: 32,
       primarySupplierName: 'مصنع الخليج للألواح المعدنية / Gulf Metal Panels Co.',
-      pettyCashUnitAllowance: 5,
+      pettyCashUnitAllowance: 0,
     },
     {
       id: 'boq-5',
@@ -101,7 +150,7 @@ export const SAMPLE_PROJECT_STATE: ProjectState = {
       laborSubcontractorName: 'شركة الأمان للأعمال الميكانيكية / Aman MEP',
       laborUnitRate: 55,
       primarySupplierName: 'أنابيب الشرق للمعدات / Sharq Pipes & Fittings',
-      pettyCashUnitAllowance: 10,
+      pettyCashUnitAllowance: 0,
     },
   ],
   materialRecipes: [

@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "UserWorkspaceMeta": {
+      "title": "User Workspace Metadata",
+      "description": "Stores a verified user's active project selection and shared partner directory across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeProjectId": {
+          "type": "string",
+          "description": "Currently active project identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partners": {
+          "type": "array",
+          "description": "Bounded company-wide directory of subcontractors and suppliers (max 500)."
+        },
+        "companyProfile": {
+          "type": "object",
+          "description": "Company commercial identity (tradeNameAr, tradeNameEn, companyCode, crNumber, vatNumber, nationalAddress, generalManager) and bank transfer details (bankName, beneficiaryName, accountNumber, iban) injected into financial claim documents."
+        },
+        "lastBackupAt": {
+          "type": "string",
+          "description": "Optional ISO timestamp of the latest local JSON backup.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace metadata was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": ["ownerId", "activeProjectId", "partners", "createdAt", "updatedAt"]
+    },
+    "ProjectDocument": {
+      "title": "Construction Project Document",
+      "description": "A single construction project belonging to a verified user, including BOQ, materials, equipment rentals, progress, petty cash, supervisors, snapshots, audit logs, and archived reports.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the project owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Immutable project identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "state": {
+          "type": "object",
+          "description": "Structured project state map (projectInfo, boqItems, materialRecipes, supplyDeliveries, equipmentRentals, progressMeasurements, pettyCashCustodies, pettyCashExpenses, supervisors, subcontractorPayments)."
+        },
+        "snapshots": {
+          "type": "array",
+          "description": "Bounded list of saved project snapshots (max 30)."
+        },
+        "auditLogs": {
+          "type": "array",
+          "description": "Bounded list of activity audit entries (max 500)."
+        },
+        "generatedReports": {
+          "type": "array",
+          "description": "Bounded list of archived letters and reports (max 200)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": ["ownerId", "projectId", "state", "snapshots", "auditLogs", "generatedReports", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceMeta" },
+      "description": "Private user workspace metadata document strictly owned by userId."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectDocument" },
+      "description": "Private construction project documents scoped under the verified owner."
+    }
+  }
+}

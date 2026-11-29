@@ -19,9 +19,9 @@ interface ImpactPreviewCardProps {
 
 const TONE_CLASSES: Record<ImpactTone, string> = {
   default: 'text-slate-900',
-  teal: 'text-teal-800',
-  emerald: 'text-emerald-800',
-  amber: 'text-amber-800',
+  teal: 'text-emerald-700',
+  emerald: 'text-emerald-700',
+  amber: 'text-violet-700',
   red: 'text-red-700',
 };
 
@@ -38,8 +38,8 @@ export const ImpactPreviewCard: React.FC<ImpactPreviewCardProps> = ({
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-center text-xs text-slate-500">
         {emptyHint ||
           (lang === 'ar'
-            ? 'اختر البند أو الطرف لعرض ملخص الأثر الفوري (قبل ← بعد).'
-            : 'Select an item or party to preview the live Before → After impact.')}
+            ? 'اختر البند لعرض الأثر الفوري.'
+            : 'Select an item to preview live impact.')}
       </div>
     );
   }
@@ -49,22 +49,22 @@ export const ImpactPreviewCard: React.FC<ImpactPreviewCardProps> = ({
       ? {
           icon: ShieldAlert,
           label: t(lang, 'impactCriticalStatus'),
-          textClass: 'text-red-700',
-          bannerClass: 'bg-red-50 border-t border-red-200 text-red-900',
-          iconClass: 'text-red-600',
+          textClass: 'text-slate-800',
+          bannerClass: 'bg-slate-50 border-t border-slate-200 text-slate-800',
+          iconClass: 'text-red-700',
         }
       : preview.status === 'warning'
       ? {
           icon: AlertTriangle,
           label: t(lang, 'impactWarningStatus'),
-          textClass: 'text-amber-800',
-          bannerClass: 'bg-amber-50 border-t border-amber-200 text-amber-900',
-          iconClass: 'text-amber-600',
+          textClass: 'text-slate-800',
+          bannerClass: 'bg-slate-50 border-t border-slate-200 text-slate-800',
+          iconClass: 'text-violet-700',
         }
       : {
           icon: CheckCircle2,
           label: t(lang, 'impactSafeStatus'),
-          textClass: 'text-emerald-800',
+          textClass: 'text-slate-700',
           bannerClass: '',
           iconClass: 'text-emerald-700',
         };

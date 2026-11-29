@@ -3,6 +3,7 @@ import {
   Building2,
   CheckCircle2,
   ClipboardList,
+  Cloud,
   CloudOff,
   Download,
   FileSpreadsheet,
@@ -11,6 +12,7 @@ import {
   Landmark,
   LayoutDashboard,
   Loader2,
+  LogOut,
   Menu,
   PackageCheck,
   Plus,
@@ -19,10 +21,13 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccountsModule } from './components/AccountsModule';
 import { AuditLogModule } from './components/AuditLogModule';
 import { BoqModule } from './components/BoqModule';
+import { BudgetPolicyModal } from './components/BudgetPolicyModal';
+import { DocumentStudioModal } from './components/DocumentStudioModal';
 import { OverviewModule } from './components/OverviewModule';
 import { PettyCashModule } from './components/PettyCashModule';
 import { ProgressModule } from './components/ProgressModule';
@@ -31,6 +36,8 @@ import { SupplyModule } from './components/SupplyModule';
 import { SlideDrawer } from './components/ui/ArchitecturalKit';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { FeedbackProvider, useFeedback } from './components/ui/Feedback';
+import { LuxuryDocumentSheet } from './components/ui/LuxuryDocumentSheet';
+import { auth } from './firebase';
 import { t } from './i18n';
 import { SAMPLE_PROJECT_STATE } from './sampleData';
 import {
@@ -39,6 +46,11 @@ import {
   AuditCategory,
   AuditLogEntry,
   BoqItem,
+  BudgetPolicy,
+  ClientReceipt,
+  CompanyProfile,
+  DocumentStudioRequest,
+  EquipmentRental,
   LaborSplit,
   Language,
   MaterialRecipeItem,
@@ -51,7 +63,10 @@ import {
   ProjectMode,
   ProjectSnapshot,
   ProjectState,
+  ReportDocumentData,
+  SiteSupervisor,
   SubcontractorPayment,
+  SupervisorClearancePayload,
   SupplyDelivery,
   WorkspaceData,
   WorkspaceProject,
@@ -60,15 +75,33 @@ import {
   computeAllBoqMetrics,
   computePettyCashSummary,
   computeSupplyMetrics,
+  DEFAULT_BUDGET_POLICY,
   expenseInclVat,
   formatCurrency,
   getEffectiveLaborUnitRate,
   getMeasurementPayable,
   round2,
 } from './utils/calculations';
+import {
+  loadCloudWorkspace,
+  saveCloudWorkspace,
+  signInWithGoogle,
+  signOutGoogle,
+  subscribeCloudWorkspace,
+} from './utils/cloudSync';
 import { formatTimeOnly, nowLocalLabel, todayLocal, toLocalDateString } from './utils/date';
+import {
+  buildModuleReportDocument,
+  buildSupervisorClearanceDocument,
+  extractBankDetails,
+  extractCompanyDetails,
+  makeDocRef,
+  ModuleReportKind,
+} from './utils/documentBuilder';
 import { loadExcel } from './utils/excelLazy';
 import { upsertPartnerList } from './utils/partners';
+import { computeReportEligibility } from './utils/reportEligibility';
+import { generateSerial } from './utils/serials';
 import {
   buildBackupBlob,
   downloadBlob,
@@ -258,12 +291,20 @@ function MainApp({
   const { toast, confirm } = useFeedback();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
 
-  // ---------------- Persistence (debounced, with status + unload guard) ----------------
+  // ---------------- Persistence & Cloud Sync (IndexedDB + Firestore) ----------------
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ kind: 'idle' });
+  const [cloudUser, setCloudUser] = useState<FirebaseUser | null>(null);
+  const [cloudSyncState, setCloudSyncState] = useState<'offline' | 'loading' | 'synced' | 'syncing' | 'error'>('offline');
+  const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
+
   const firstRender = useRef(true);
   const pendingRef = useRef(false);
   const latestWs = useRef(ws);
   latestWs.current = ws;
+  const cloudUserRef = useRef<FirebaseUser | null>(null);
+  const cloudProjectIdsRef = useRef<Set<string>>(new Set());
+  const hasCloudMetaRef = useRef(false);
+  const suppressCloudPushRef = useRef(false);
 
   const flushSave = useCallback(async () => {
     pendingRef.current = false;
@@ -274,7 +315,111 @@ function MainApp({
         ? { kind: 'saved', at: new Date().toISOString() }
         : { kind: 'error', detail: res.error }
     );
+
+    const activeCloudUser = cloudUserRef.current;
+    if (activeCloudUser && activeCloudUser.emailVerified) {
+      if (suppressCloudPushRef.current) {
+        suppressCloudPushRef.current = false;
+        return;
+      }
+      setCloudSyncState('syncing');
+      try {
+        const saved = await saveCloudWorkspace(
+          activeCloudUser.uid,
+          latestWs.current,
+          cloudProjectIdsRef.current,
+          hasCloudMetaRef.current
+        );
+        cloudProjectIdsRef.current = saved.savedProjectIds;
+        hasCloudMetaRef.current = saved.hasMeta;
+        setCloudSyncState('synced');
+      } catch (err) {
+        console.error('Cloud sync write failed:', err);
+        setCloudSyncState('error');
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    let unsubRemote: (() => void) | null = null;
+    const unsubAuth = onAuthStateChanged(auth, async (u) => {
+      if (unsubRemote) {
+        unsubRemote();
+        unsubRemote = null;
+      }
+      if (!u || !u.emailVerified) {
+        cloudUserRef.current = null;
+        setCloudUser(null);
+        cloudProjectIdsRef.current = new Set();
+        hasCloudMetaRef.current = false;
+        setCloudSyncState('offline');
+        return;
+      }
+
+      cloudUserRef.current = u;
+      setCloudUser(u);
+      setCloudSyncState('loading');
+
+      try {
+        const remoteWs = await loadCloudWorkspace(u.uid);
+        if (remoteWs) {
+          cloudProjectIdsRef.current = new Set(remoteWs.projects.map((p) => p.id));
+          hasCloudMetaRef.current = true;
+          suppressCloudPushRef.current = true;
+          setWs(() => remoteWs);
+          await saveWorkspace(remoteWs);
+          setCloudSyncState('synced');
+        } else {
+          const saved = await saveCloudWorkspace(u.uid, latestWs.current, new Set(), false);
+          cloudProjectIdsRef.current = saved.savedProjectIds;
+          hasCloudMetaRef.current = saved.hasMeta;
+          setCloudSyncState('synced');
+        }
+
+        unsubRemote = subscribeCloudWorkspace(u.uid, (incomingWs, incomingIds) => {
+          cloudProjectIdsRef.current = incomingIds;
+          hasCloudMetaRef.current = true;
+          suppressCloudPushRef.current = true;
+          setWs(() => incomingWs);
+          void saveWorkspace(incomingWs);
+          setCloudSyncState('synced');
+        });
+      } catch (err) {
+        console.error('Cloud workspace load failed:', err);
+        setCloudSyncState('error');
+      }
+    });
+
+    return () => {
+      unsubAuth();
+      if (unsubRemote) unsubRemote();
+    };
+  }, [setWs]);
+
+  const handleCloudSignIn = async () => {
+    setCloudAuthBusy(true);
+    try {
+      await signInWithGoogle();
+      toast(L('تم تفعيل الحفظ والمزامنة السحابية بنجاح.', 'Cloud sync enabled successfully.'));
+    } catch (err) {
+      console.error('Google Sign-In failed:', err);
+      toast(L('تعذر تسجيل الدخول بحساب Google.', 'Could not sign in with Google.'), { type: 'error' });
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    setCloudAuthBusy(true);
+    try {
+      await signOutGoogle();
+      toast(L('تم تسجيل الخروج. بياناتك لا تزال محفوظة على هذا الجهاز.', 'Signed out. Data remains saved locally.'));
+    } catch {
+      toast(L('تعذر تسجيل الخروج.', 'Sign out failed.'), { type: 'error' });
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (firstRender.current) {
@@ -285,7 +430,7 @@ function MainApp({
     }
     pendingRef.current = true;
     setSaveStatus((s) => ({ ...s, kind: 'saving' }));
-    const h = window.setTimeout(flushSave, 350);
+    const h = window.setTimeout(flushSave, 450);
     return () => window.clearTimeout(h);
   }, [ws, flushSave]);
 
@@ -325,11 +470,16 @@ function MainApp({
   // ---------------- Derived project state ----------------
   const activeProject = ws.projects.find((p) => p.id === ws.activeId) ?? ws.projects[0];
   const projectState: ProjectState = useMemo(
-    () => ({ ...activeProject.state, partners: ws.partners }),
-    [activeProject.state, ws.partners]
+    () => ({
+      ...activeProject.state,
+      partners: ws.partners,
+      companyProfile: ws.companyProfile,
+    }),
+    [activeProject.state, ws.partners, ws.companyProfile]
   );
   const snapshots = activeProject.snapshots;
   const auditLogs = activeProject.auditLogs;
+  const generatedReports = activeProject.generatedReports ?? [];
   const currency = projectState.projectInfo.currency || 'SAR';
   const vatRate = projectState.projectInfo.vatRate ?? 0.15;
 
@@ -354,9 +504,13 @@ function MainApp({
   const setProjectState = useCallback(
     (updater: React.SetStateAction<ProjectState>) => {
       updateActive((proj, partners) => {
-        const view: ProjectState = { ...proj.state, partners };
+        const view: ProjectState = {
+          ...proj.state,
+          partners,
+          companyProfile: latestWs.current.companyProfile,
+        };
         const next = typeof updater === 'function' ? updater(view) : updater;
-        const { partners: nextPartners, ...rest } = next;
+        const { partners: nextPartners, companyProfile: _omitCompany, ...rest } = next;
         return {
           proj: { ...proj, state: { ...rest }, updatedAt: new Date().toISOString() },
           partners: nextPartners ?? partners,
@@ -372,23 +526,42 @@ function MainApp({
   const setAuditLogs = (updater: (prev: AuditLogEntry[]) => AuditLogEntry[]) =>
     updateActive((proj) => ({ proj: { ...proj, auditLogs: updater(proj.auditLogs) } }));
 
+  const setGeneratedReports = (updater: (prev: ReportDocumentData[]) => ReportDocumentData[]) =>
+    updateActive((proj) => ({
+      proj: {
+        ...proj,
+        generatedReports: updater(proj.generatedReports ?? []),
+        updatedAt: new Date().toISOString(),
+      },
+    }));
+
   const appendLog = (
     category: AuditCategory,
     summaryAr: string,
     summaryEn: string,
     entityRef?: string,
-    amountFormatted?: string
+    amountFormatted?: string,
+    serialNo?: string
   ) => {
-    const entry: AuditLogEntry = {
-      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      timestamp: new Date().toISOString(),
-      category,
-      summaryAr,
-      summaryEn,
-      entityRef,
-      amountFormatted,
-    };
-    setAuditLogs((prev) => [entry, ...prev]);
+    setAuditLogs((prev) => {
+      const resolvedSerial =
+        serialNo ||
+        generateSerial(
+          'internal',
+          prev.map((l) => l.serialNo)
+        );
+      const entry: AuditLogEntry = {
+        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        category,
+        summaryAr,
+        summaryEn,
+        entityRef,
+        serialNo: resolvedSerial,
+        amountFormatted,
+      };
+      return [entry, ...prev];
+    });
   };
 
   /** Captures the active project + partner directory so a delete can be undone. */
@@ -418,11 +591,136 @@ function MainApp({
     });
   };
 
-  // ---------------- Mobile nav / pending alert actions ----------------
+  // ---------------- Mobile nav / pending alert actions / Document Studio & Print ----------------
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<(AlertActionTarget & { nonce: number }) | null>(
     null
   );
+  const [studioRequest, setStudioRequest] = useState<DocumentStudioRequest | null>(null);
+  const [printingDoc, setPrintingDoc] = useState<ReportDocumentData | null>(null);
+  const [budgetPolicyOpen, setBudgetPolicyOpen] = useState(false);
+
+  const handleSaveReport = (doc: ReportDocumentData) => {
+    setGeneratedReports((prev) => [doc, ...prev.filter((r) => r.id !== doc.id)]);
+    appendLog(
+      'excel',
+      `حفظ "${doc.title}" (${doc.refNumber}) في أرشيف التقارير`,
+      `Archived "${doc.title}" (${doc.refNumber})`,
+      doc.refNumber,
+      undefined,
+      doc.refNumber
+    );
+  };
+
+  const handleDeleteReport = (id: string) => {
+    const target = generatedReports.find((r) => r.id === id);
+    setGeneratedReports((prev) => prev.filter((r) => r.id !== id));
+    if (target) {
+      appendLog(
+        'excel',
+        `حذف "${target.title}" (${target.refNumber}) من الأرشيف`,
+        `Deleted archived report "${target.title}" (${target.refNumber})`,
+        target.refNumber
+      );
+      toast(L('تم حذف التقرير من الأرشيف.', 'Report removed from archive.'));
+    }
+  };
+
+  const handleCreateModuleReport = (kind: ModuleReportKind, sourceTab: ActiveTab) => {
+    const elig = computeReportEligibility(projectState);
+    if (!elig.moduleReports[kind]?.available) {
+      toast(L('لا توجد بيانات متاحة حالياً.', 'No data currently available.'), { type: 'info' });
+      return;
+    }
+    const doc = buildModuleReportDocument(
+      projectState,
+      lang,
+      kind,
+      sourceTab,
+      makeDocRef(
+        'RPT',
+        generatedReports.length,
+        generatedReports.map((r) => r.refNumber)
+      )
+    );
+    handleSaveReport(doc);
+    setStudioRequest({ kind: 'preview', document: doc });
+  };
+
+  const handlePrintDocument = useCallback(
+    (doc: ReportDocumentData) => {
+      let savedLetterhead = false;
+      try {
+        savedLetterhead = window.localStorage.getItem('mizan_letterhead_mode') === '1';
+      } catch {
+        savedLetterhead = false;
+      }
+      const needsBank =
+        doc.financialDirection === 'receivable' ||
+        doc.kind === 'client_claim' ||
+        doc.kind === 'contractor_recovery_claim' ||
+        doc.kind === 'supplier_recovery_claim' ||
+        (doc.kind === 'supervisor_clearance' && (doc.grandTotalValue ?? 0) > 0.01);
+      const hydratedBank =
+        needsBank && !doc.paymentBankDetails?.iban
+          ? extractBankDetails(projectState, {
+              ...doc.paymentBankDetails,
+              transferRef: doc.paymentBankDetails?.transferRef || doc.refNumber,
+            })
+          : doc.paymentBankDetails;
+      const hydratedCompany =
+        needsBank && !doc.companyDetails?.crNumber
+          ? extractCompanyDetails(projectState, doc.lang)
+          : doc.companyDetails;
+      setPrintingDoc({
+        ...doc,
+        letterheadMode: doc.letterheadMode ?? savedLetterhead,
+        companyDetails: hydratedCompany,
+        paymentBankDetails: hydratedBank,
+      });
+      document.body.dataset.printingDoc = '1';
+      const cleanup = () => {
+        delete document.body.dataset.printingDoc;
+        setPrintingDoc(null);
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      window.setTimeout(() => {
+        window.print();
+      }, 120);
+    },
+    [projectState]
+  );
+
+  const handleUpdateCompanyName = (nameAr: string, nameEn: string) => {
+    setProjectState((prev) => ({
+      ...prev,
+      projectInfo: {
+        ...prev.projectInfo,
+        companyNameAr: nameAr || prev.projectInfo.companyNameAr,
+        companyNameEn: nameEn || prev.projectInfo.companyNameEn,
+      },
+    }));
+  };
+
+  const handleSaveCompanyProfile = (profile: CompanyProfile) => {
+    setWs((prev) => ({
+      ...prev,
+      companyProfile: profile,
+    }));
+    appendLog(
+      'project',
+      `تحديث بيانات الشركة والتحويل البنكي (${profile.tradeNameAr || profile.companyCode})`,
+      `Updated company profile & bank details (${profile.tradeNameEn || profile.companyCode})`,
+      profile.crNumber || profile.companyCode
+    );
+    toast(
+      L(
+        'تم حفظ بيانات الشركة والبنك وستظهر تلقائياً في خطابات المطالبات المالية.',
+        'Company & bank details saved and will appear automatically on financial claims.'
+      )
+    );
+  };
 
   // ---------------- Project info & BOQ ----------------
   const handleUpdateProjectInfo = (info: ProjectInfo) => {
@@ -523,15 +821,49 @@ function MainApp({
     const isEdit = ws.partners.some(
       (p) => p.id === partner.id || (p.role === partner.role && p.name.trim() === trimmed)
     );
-    setWs((prev) => ({ ...prev, partners: upsertPartnerList(prev.partners, partner) }));
-    const roleAr = partner.role === 'subcontractor' ? 'المقاول' : 'المورد';
-    const roleEn = partner.role === 'subcontractor' ? 'subcontractor' : 'supplier';
+    updateActive((proj, partners) => {
+      const nextPartners = upsertPartnerList(partners, partner);
+      const prevScoped = proj.state.projectPartnerNames ?? { subcontractors: [], suppliers: [] };
+      const key = partner.role === 'subcontractor' ? 'subcontractors' : 'suppliers';
+      const existingList = prevScoped[key] ?? [];
+      const nextList = existingList.includes(trimmed) ? existingList : [...existingList, trimmed];
+      return {
+        partners: nextPartners,
+        proj: {
+          ...proj,
+          state: {
+            ...proj.state,
+            projectPartnerNames: { ...prevScoped, [key]: nextList },
+          },
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    });
+    const roleAr = partner.role === 'subcontractor' ? 'المقاول' : 'المورد / المؤجّر';
+    const roleEn = partner.role === 'subcontractor' ? 'subcontractor' : 'supplier / lessor';
     appendLog(
       'project',
-      `${isEdit ? 'تحديث' : 'إضافة'} بيانات ${roleAr} "${trimmed}" في دليل الشركاء`,
-      `${isEdit ? 'Updated' : 'Added'} ${roleEn} "${trimmed}" in partner directory`,
+      `${isEdit ? 'تحديث' : 'إضافة'} بيانات ${roleAr} "${trimmed}" وربطه بالمشروع`,
+      `${isEdit ? 'Updated' : 'Added'} ${roleEn} "${trimmed}" and linked to project`,
       trimmed
     );
+  };
+
+  const handleSaveBudgetPolicy = (policy: BudgetPolicy) => {
+    setProjectState((prev) => ({
+      ...prev,
+      projectInfo: {
+        ...prev.projectInfo,
+        budgetPolicy: policy,
+      },
+    }));
+    appendLog(
+      'project',
+      `تحديث سياسة الميزانية: حد أدنى للربح ${policy.minProfitPct}%، سقف العهد ${policy.pettyCashCapPct}%، سقف المعدات ${policy.equipmentCapPct}%`,
+      `Updated budget policy: min profit ${policy.minProfitPct}%, petty cash cap ${policy.pettyCashCapPct}%, equipment cap ${policy.equipmentCapPct}%`,
+      projectState.projectInfo.quotationRef
+    );
+    toast(L('تم حفظ سياسة الميزانية وتحديث سقوف الصرف تلقائياً.', 'Budget policy saved and caps updated automatically.'));
   };
 
   const handleBulkAssign = (payload: {
@@ -642,15 +974,46 @@ function MainApp({
     const mat = projectState.materialRecipes.find((m) => m.id === delivery.materialId);
     const totalIncl = deliveryTotalIncl(delivery);
     const initialPaid = round2(delivery.payments.reduce((s, p) => s + p.amountInclVat, 0));
+    const serialNo =
+      delivery.serialNo ||
+      generateSerial(
+        'supply',
+        projectState.supplyDeliveries.map((d) => d.serialNo),
+        delivery.date
+      );
+    const existingPayRefs = [
+      ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
+      ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
+      ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
+    ];
+    const stampedPayments = delivery.payments.map((p, idx) => ({
+      ...p,
+      serialNo:
+        p.serialNo ||
+        generateSerial(
+          'payment',
+          [...existingPayRefs, ...Array.from({ length: idx }, (_, k) => `PAY-tmp-${k}`)],
+          p.date
+        ),
+    }));
+    const stampedDelivery: SupplyDelivery = {
+      ...delivery,
+      serialNo,
+      payments: stampedPayments,
+    };
 
-    setProjectState((prev) => ({ ...prev, supplyDeliveries: [delivery, ...prev.supplyDeliveries] }));
+    setProjectState((prev) => ({
+      ...prev,
+      supplyDeliveries: [stampedDelivery, ...prev.supplyDeliveries],
+    }));
 
     appendLog(
       'supply',
       `تسجيل توريد ${delivery.deliveredQty} ${mat?.unit ?? ''} من ${mat?.materialName ?? ''} عبر المورد ${delivery.supplierName} بتاريخ ${delivery.date}`,
       `Recorded supply of ${delivery.deliveredQty} ${mat?.unit ?? ''} (${mat?.materialName ?? ''}) from ${delivery.supplierName} on ${delivery.date}`,
       boq?.itemCode,
-      formatCurrency(totalIncl, currency)
+      formatCurrency(totalIncl, currency),
+      serialNo
     );
     if (initialPaid > 0) {
       appendLog(
@@ -658,7 +1021,8 @@ function MainApp({
         `تسجيل دفعة سداد بقيمة ${formatCurrency(initialPaid, currency)} للمورد ${delivery.supplierName} بتاريخ ${delivery.date}`,
         `Payment of ${formatCurrency(initialPaid, currency)} recorded for ${delivery.supplierName} on ${delivery.date}`,
         boq?.itemCode,
-        formatCurrency(initialPaid, currency)
+        formatCurrency(initialPaid, currency),
+        stampedPayments[0]?.serialNo
       );
     }
   };
@@ -672,7 +1036,7 @@ function MainApp({
     setProjectState((prev) => ({
       ...prev,
       supplyDeliveries: prev.supplyDeliveries.map((d) =>
-        d.id === delivery.id ? { ...delivery, payments: d.payments } : d
+        d.id === delivery.id ? { ...delivery, serialNo: d.serialNo, payments: d.payments } : d
       ),
     }));
     appendLog(
@@ -680,7 +1044,8 @@ function MainApp({
       `تعديل توريد ${mat?.materialName ?? ''} (${before.date}): الكمية ${before.deliveredQty} ← ${delivery.deliveredQty}، السعر ${before.actualUnitPriceExclVat} ← ${delivery.actualUnitPriceExclVat}`,
       `Edited delivery ${mat?.materialName ?? ''} (${before.date}): qty ${before.deliveredQty} → ${delivery.deliveredQty}, price ${before.actualUnitPriceExclVat} → ${delivery.actualUnitPriceExclVat}`,
       boq?.itemCode,
-      formatCurrency(deliveryTotalIncl(delivery), currency)
+      formatCurrency(deliveryTotalIncl(delivery), currency),
+      before.serialNo
     );
   };
 
@@ -703,10 +1068,17 @@ function MainApp({
   const handleAddPayment = (deliveryId: string, payment: PaymentInstallment) => {
     const target = projectState.supplyDeliveries.find((d) => d.id === deliveryId);
     const boq = projectState.boqItems.find((b) => b.id === target?.boqItemId);
+    const existingPayRefs = [
+      ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
+      ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
+      ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
+    ];
+    const paySerial = payment.serialNo || generateSerial('payment', existingPayRefs, payment.date);
+    const stampedPay: PaymentInstallment = { ...payment, serialNo: paySerial };
     setProjectState((prev) => ({
       ...prev,
       supplyDeliveries: prev.supplyDeliveries.map((d) =>
-        d.id === deliveryId ? { ...d, payments: [...d.payments, payment] } : d
+        d.id === deliveryId ? { ...d, payments: [...d.payments, stampedPay] } : d
       ),
     }));
     appendLog(
@@ -714,7 +1086,8 @@ function MainApp({
       `تسجيل دفعة سداد بقيمة ${formatCurrency(payment.amountInclVat, currency)} للمورد ${target?.supplierName ?? ''} بتاريخ ${payment.date}`,
       `Payment of ${formatCurrency(payment.amountInclVat, currency)} recorded for ${target?.supplierName ?? ''} on ${payment.date}`,
       boq?.itemCode,
-      formatCurrency(payment.amountInclVat, currency)
+      formatCurrency(payment.amountInclVat, currency),
+      paySerial
     );
   };
 
@@ -777,6 +1150,12 @@ function MainApp({
     const amount = round2(amountInclVat);
     if (amount <= 0 || amount > totalOpen + 0.005) return false;
 
+    const existingPayRefs = [
+      ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
+      ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
+      ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
+    ];
+    const paySerial = generateSerial('payment', existingPayRefs, date);
     const groupRef = `lump-${Date.now()}`;
     const allocations = new Map<string, number>();
     let left = amount;
@@ -799,6 +1178,7 @@ function MainApp({
             ...d.payments,
             {
               id: `pay-${Date.now()}-${i}`,
+              serialNo: paySerial,
               date,
               amountInclVat: part,
               note: note || (lang === 'ar' ? 'دفعة على الحساب' : 'Payment on account'),
@@ -813,22 +1193,125 @@ function MainApp({
       `دفعة على الحساب للمورد ${supplierName} بقيمة ${formatCurrency(amount, currency)} وُزّعت على ${allocations.size} فاتورة (الأقدم أولاً)`,
       `Payment on account of ${formatCurrency(amount, currency)} to ${supplierName}, spread over ${allocations.size} invoices (oldest first)`,
       supplierName,
-      formatCurrency(amount, currency)
+      formatCurrency(amount, currency),
+      paySerial
     );
     return true;
+  };
+
+  // ---------------- Equipment Rentals ----------------
+  const handleAddRental = (rental: EquipmentRental) => {
+    const eqSerial =
+      rental.serialNo ||
+      generateSerial(
+        'equipment',
+        (projectState.equipmentRentals ?? []).map((r) => r.serialNo),
+        rental.startDate
+      );
+    const stampedRental: EquipmentRental = { ...rental, serialNo: eqSerial };
+    setProjectState((prev) => ({
+      ...prev,
+      equipmentRentals: [stampedRental, ...(prev.equipmentRentals ?? [])],
+    }));
+    const rateDesc =
+      rental.rateType === 'monthly'
+        ? `${formatCurrency(rental.rateExclVat, currency)}/${L('شهر', 'mo')}`
+        : `${formatCurrency(rental.rateExclVat, currency)}/${L('يوم', 'day')}`;
+    appendLog(
+      'equipment',
+      `تسجيل تأجير معدة "${rental.equipmentName}" من "${rental.lessorName}" بدءاً من ${rental.startDate} (${rateDesc})`,
+      `Recorded equipment rental "${rental.equipmentName}" from "${rental.lessorName}" starting ${rental.startDate} (${rateDesc})`,
+      rental.lessorName,
+      formatCurrency(rental.rateExclVat, currency),
+      eqSerial
+    );
+  };
+
+  const handleUpdateRental = (rental: EquipmentRental) => {
+    setProjectState((prev) => ({
+      ...prev,
+      equipmentRentals: (prev.equipmentRentals ?? []).map((r) => (r.id === rental.id ? rental : r)),
+    }));
+    appendLog(
+      'equipment',
+      rental.returnDate
+        ? `تحديث/إعادة المعدة "${rental.equipmentName}" للمؤجّر "${rental.lessorName}" بتاريخ ${rental.returnDate}`
+        : `تحديث بيانات تأجير المعدة "${rental.equipmentName}" (${rental.lessorName})`,
+      rental.returnDate
+        ? `Updated/returned equipment "${rental.equipmentName}" to "${rental.lessorName}" on ${rental.returnDate}`
+        : `Updated equipment rental "${rental.equipmentName}" (${rental.lessorName})`,
+      rental.lessorName,
+      undefined,
+      rental.serialNo
+    );
+  };
+
+  const handleDeleteRental = (id: string) => {
+    const target = (projectState.equipmentRentals ?? []).find((r) => r.id === id);
+    const restore = captureUndo();
+    setProjectState((prev) => ({
+      ...prev,
+      equipmentRentals: (prev.equipmentRentals ?? []).filter((r) => r.id !== id),
+    }));
+    if (target) {
+      appendLog(
+        'equipment',
+        `حذف سجل تأجير المعدة "${target.equipmentName}" (${target.lessorName})`,
+        `Deleted equipment rental "${target.equipmentName}" (${target.lessorName})`,
+        target.lessorName
+      );
+      deletedToast(L('تم حذف سجل تأجير المعدة.', 'Equipment rental deleted.'), restore);
+    }
+  };
+
+  const handleAddRentalPayment = (rentalId: string, payment: PaymentInstallment) => {
+    const target = (projectState.equipmentRentals ?? []).find((r) => r.id === rentalId);
+    const existingPayRefs = [
+      ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
+      ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
+      ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
+    ];
+    const paySerial = payment.serialNo || generateSerial('payment', existingPayRefs, payment.date);
+    const stampedPay: PaymentInstallment = { ...payment, serialNo: paySerial };
+    setProjectState((prev) => ({
+      ...prev,
+      equipmentRentals: (prev.equipmentRentals ?? []).map((r) =>
+        r.id === rentalId ? { ...r, payments: [...(r.payments ?? []), stampedPay] } : r
+      ),
+    }));
+    appendLog(
+      'payment',
+      `تسجيل دفعة إيجار معدة "${target?.equipmentName ?? ''}" للمؤجّر "${target?.lessorName ?? ''}" بقيمة ${formatCurrency(payment.amountInclVat, currency)}`,
+      `Recorded rental payment of ${formatCurrency(payment.amountInclVat, currency)} for "${target?.equipmentName ?? ''}" (${target?.lessorName ?? ''})`,
+      target?.lessorName,
+      formatCurrency(payment.amountInclVat, currency),
+      paySerial
+    );
   };
 
   // ---------------- Progress ----------------
   const handleAddMeasurement = (measurement: ProgressMeasurement) => {
     const boq = projectState.boqItems.find((b) => b.id === measurement.boqItemId);
     const payable = getMeasurementPayable(projectState, measurement);
-    setProjectState((prev) => ({ ...prev, progressMeasurements: [measurement, ...prev.progressMeasurements] }));
+    const progSerial =
+      measurement.serialNo ||
+      generateSerial(
+        'progress',
+        projectState.progressMeasurements.map((p) => p.serialNo),
+        measurement.date
+      );
+    const stampedMeasurement: ProgressMeasurement = { ...measurement, serialNo: progSerial };
+    setProjectState((prev) => ({
+      ...prev,
+      progressMeasurements: [stampedMeasurement, ...prev.progressMeasurements],
+    }));
     appendLog(
       'progress',
       `تسجيل قياس إنجاز ${measurement.newlyExecutedQty} ${boq?.unit ?? ''} للبند ${boq?.itemCode ?? ''} (${measurement.subcontractorName}) بتاريخ ${measurement.date}`,
       `Logged progress ${measurement.newlyExecutedQty} ${boq?.unit ?? ''} on ${boq?.itemCode ?? ''} (${measurement.subcontractorName}) on ${measurement.date}`,
       boq?.itemCode,
-      formatCurrency(payable.incl, currency)
+      formatCurrency(payable.incl, currency),
+      progSerial
     );
   };
 
@@ -838,14 +1321,17 @@ function MainApp({
     const boq = projectState.boqItems.find((b) => b.id === measurement.boqItemId);
     setProjectState((prev) => ({
       ...prev,
-      progressMeasurements: prev.progressMeasurements.map((p) => (p.id === measurement.id ? measurement : p)),
+      progressMeasurements: prev.progressMeasurements.map((p) =>
+        p.id === measurement.id ? { ...measurement, serialNo: p.serialNo } : p
+      ),
     }));
     appendLog(
       'progress',
       `تعديل قياس إنجاز للبند ${boq?.itemCode ?? ''} (${before.date}): ${before.newlyExecutedQty} ← ${measurement.newlyExecutedQty} ${boq?.unit ?? ''}`,
       `Edited measurement on ${boq?.itemCode ?? ''} (${before.date}): ${before.newlyExecutedQty} → ${measurement.newlyExecutedQty} ${boq?.unit ?? ''}`,
       boq?.itemCode,
-      formatCurrency(getMeasurementPayable(projectState, measurement).incl, currency)
+      formatCurrency(getMeasurementPayable(projectState, measurement).incl, currency),
+      before.serialNo
     );
   };
 
@@ -871,16 +1357,24 @@ function MainApp({
   // ---------------- Subcontractor payments ----------------
   const handleAddSubcontractorPayment = (payment: SubcontractorPayment) => {
     const boq = payment.boqItemId ? projectState.boqItems.find((b) => b.id === payment.boqItemId) : undefined;
+    const existingPayRefs = [
+      ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
+      ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
+      ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
+    ];
+    const paySerial = payment.serialNo || generateSerial('payment', existingPayRefs, payment.date);
+    const stampedPay: SubcontractorPayment = { ...payment, serialNo: paySerial };
     setProjectState((prev) => ({
       ...prev,
-      subcontractorPayments: [payment, ...(prev.subcontractorPayments ?? [])],
+      subcontractorPayments: [stampedPay, ...(prev.subcontractorPayments ?? [])],
     }));
     appendLog(
       'payment',
       `تسجيل دفعة سداد للمقاول "${payment.subcontractorName}" بقيمة ${formatCurrency(payment.amountInclVat, currency)} بتاريخ ${payment.date}`,
       `Payment of ${formatCurrency(payment.amountInclVat, currency)} recorded for subcontractor "${payment.subcontractorName}" on ${payment.date}`,
       boq?.itemCode ?? payment.date,
-      formatCurrency(payment.amountInclVat, currency)
+      formatCurrency(payment.amountInclVat, currency),
+      paySerial
     );
   };
 
@@ -918,15 +1412,90 @@ function MainApp({
     }
   };
 
+  // ---------------- Client Receipts (تحصيلات المالك) ----------------
+  const handleAddClientReceipt = (receipt: ClientReceipt) => {
+    const existingPayRefs = [
+      ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
+      ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
+      ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
+      ...(projectState.clientReceipts ?? []).map((r) => r.serialNo),
+    ];
+    const serialNo = receipt.serialNo || generateSerial('payment', existingPayRefs, receipt.date);
+    const stamped: ClientReceipt = { ...receipt, serialNo };
+    setProjectState((prev) => ({
+      ...prev,
+      clientReceipts: [stamped, ...(prev.clientReceipts ?? [])],
+    }));
+    appendLog(
+      'payment',
+      `تسجيل تحصيل دفعة من المالك بقيمة ${formatCurrency(receipt.amountInclVat, currency)}${
+        receipt.phaseName ? ` (المرحلة: ${receipt.phaseName})` : ''
+      }`,
+      `Recorded client collection of ${formatCurrency(receipt.amountInclVat, currency)}${
+        receipt.phaseName ? ` (Phase: ${receipt.phaseName})` : ''
+      }`,
+      receipt.phaseName || projectState.projectInfo.clientName,
+      formatCurrency(receipt.amountInclVat, currency),
+      serialNo
+    );
+  };
+
+  const handleUpdateClientReceipt = (receipt: ClientReceipt) => {
+    const before = (projectState.clientReceipts ?? []).find((r) => r.id === receipt.id);
+    setProjectState((prev) => ({
+      ...prev,
+      clientReceipts: (prev.clientReceipts ?? []).map((r) => (r.id === receipt.id ? receipt : r)),
+    }));
+    appendLog(
+      'payment',
+      `تعديل تحصيل المالك: ${formatCurrency(before?.amountInclVat ?? 0, currency)} ← ${formatCurrency(receipt.amountInclVat, currency)}`,
+      `Updated client collection: ${formatCurrency(before?.amountInclVat ?? 0, currency)} → ${formatCurrency(receipt.amountInclVat, currency)}`,
+      receipt.phaseName || receipt.date,
+      formatCurrency(receipt.amountInclVat, currency),
+      receipt.serialNo
+    );
+  };
+
+  const handleDeleteClientReceipt = (id: string) => {
+    const target = (projectState.clientReceipts ?? []).find((r) => r.id === id);
+    const restore = captureUndo();
+    setProjectState((prev) => ({
+      ...prev,
+      clientReceipts: (prev.clientReceipts ?? []).filter((r) => r.id !== id),
+    }));
+    if (target) {
+      appendLog(
+        'payment',
+        `حذف دفعة محصّلة من المالك بقيمة ${formatCurrency(target.amountInclVat, currency)}`,
+        `Removed client collection of ${formatCurrency(target.amountInclVat, currency)}`,
+        target.phaseName || target.date,
+        formatCurrency(target.amountInclVat, currency)
+      );
+      deletedToast(L('تم حذف التحصيل.', 'Collection deleted.'), restore);
+    }
+  };
+
   // ---------------- Petty cash ----------------
   const handleIssueCustody = (custody: PettyCashCustody) => {
-    setProjectState((prev) => ({ ...prev, pettyCashCustodies: [custody, ...prev.pettyCashCustodies] }));
+    const existingTxnRefs = [
+      ...projectState.pettyCashCustodies.map((c) => c.serialNo || c.custodyRef),
+      ...projectState.pettyCashExpenses.map((e) => e.serialNo),
+      ...(activeProject.auditLogs ?? []).map((a) => a.serialNo),
+    ];
+    const txnSerial = custody.serialNo || generateSerial('internal', existingTxnRefs, custody.date);
+    const stampedCustody: PettyCashCustody = {
+      ...custody,
+      serialNo: txnSerial,
+      custodyRef: custody.custodyRef?.trim() ? custody.custodyRef : txnSerial,
+    };
+    setProjectState((prev) => ({ ...prev, pettyCashCustodies: [stampedCustody, ...prev.pettyCashCustodies] }));
     appendLog(
       'petty_cash',
-      `إصدار عهدة ${custody.custodyRef} للمشرف ${custody.supervisorName} بتاريخ ${custody.date}`,
-      `Issued custody ${custody.custodyRef} to ${custody.supervisorName} on ${custody.date}`,
-      custody.custodyRef,
-      formatCurrency(custody.issuedAmountInclVat, currency)
+      `إصدار عهدة ${stampedCustody.custodyRef} للمشرف ${custody.supervisorName} بتاريخ ${custody.date}`,
+      `Issued custody ${stampedCustody.custodyRef} to ${custody.supervisorName} on ${custody.date}`,
+      stampedCustody.custodyRef,
+      formatCurrency(custody.issuedAmountInclVat, currency),
+      txnSerial
     );
   };
 
@@ -1001,13 +1570,21 @@ function MainApp({
 
   const handleAddExpense = (expense: PettyCashExpense) => {
     const cust = projectState.pettyCashCustodies.find((c) => c.id === expense.custodyId);
-    setProjectState((prev) => ({ ...prev, pettyCashExpenses: [expense, ...prev.pettyCashExpenses] }));
+    const existingTxnRefs = [
+      ...projectState.pettyCashCustodies.map((c) => c.serialNo),
+      ...projectState.pettyCashExpenses.map((e) => e.serialNo),
+      ...(activeProject.auditLogs ?? []).map((a) => a.serialNo),
+    ];
+    const txnSerial = expense.serialNo || generateSerial('internal', existingTxnRefs, expense.date);
+    const stampedExpense: PettyCashExpense = { ...expense, serialNo: txnSerial };
+    setProjectState((prev) => ({ ...prev, pettyCashExpenses: [stampedExpense, ...prev.pettyCashExpenses] }));
     appendLog(
       'petty_cash',
       `تسجيل مصروف نثري "${expense.description}" على العهدة ${cust?.custodyRef ?? ''} بتاريخ ${expense.date}`,
       `Recorded petty cash expense "${expense.description}" under ${cust?.custodyRef ?? ''} on ${expense.date}`,
       cust?.custodyRef,
-      formatCurrency(expenseInclVat(expense, vatRate), currency)
+      formatCurrency(expenseInclVat(expense, vatRate), currency),
+      txnSerial
     );
   };
 
@@ -1039,6 +1616,283 @@ function MainApp({
       );
       deletedToast(L('تم حذف المصروف.', 'Expense deleted.'), restore);
     }
+  };
+
+  // ---------------- Supervisors (Multi-Supervisor + Leave + Clearance) ----------------
+  const handleSaveSupervisor = (sup: SiteSupervisor) => {
+    const trimmed = sup.name.trim();
+    if (!trimmed) return;
+    setProjectState((prev) => {
+      const existingList = prev.supervisors ?? [];
+      const exists = existingList.some(
+        (s) => s.id === sup.id || s.name.trim() === trimmed
+      );
+      const nextSupervisors = exists
+        ? existingList.map((s) =>
+            s.id === sup.id || s.name.trim() === trimmed ? { ...s, ...sup, name: trimmed } : s
+          )
+        : [{ ...sup, name: trimmed }, ...existingList];
+
+      // If project has no primary siteSupervisor yet and this one is active, assign automatically
+      const nextPrimary =
+        !prev.projectInfo.siteSupervisor.trim() && sup.status === 'active'
+          ? trimmed
+          : prev.projectInfo.siteSupervisor;
+
+      return {
+        ...prev,
+        projectInfo: { ...prev.projectInfo, siteSupervisor: nextPrimary },
+        supervisors: nextSupervisors,
+      };
+    });
+    const statusLabelAr =
+      sup.status === 'active' ? 'نشط' : sup.status === 'on_leave' ? 'في إجازة' : 'تمت التصفية';
+    appendLog(
+      'petty_cash',
+      `تحديث بيانات المشرف "${trimmed}" (${statusLabelAr})`,
+      `Updated supervisor "${trimmed}" (${sup.status})`,
+      trimmed
+    );
+  };
+
+  const handleClearSupervisor = (payload: SupervisorClearancePayload) => {
+    const { supervisor, clearanceType, transferToSupervisorName, clearanceDate, notes } = payload;
+    const supName = supervisor.name.trim();
+    const restore = captureUndo();
+
+    const affectedCustodies = projectState.pettyCashCustodies.filter(
+      (c) =>
+        c.supervisorName.trim() === supName &&
+        (c.status === 'Active' ||
+          (clearanceType !== 'preliminary' && c.status === 'Carried Forward'))
+    );
+
+    let totalBalance = 0;
+    const updatedCustodies = projectState.pettyCashCustodies.map((c) => {
+      if (c.supervisorName.trim() !== supName) return c;
+      if (c.status !== 'Active' && !(clearanceType !== 'preliminary' && c.status === 'Carried Forward')) {
+        return c;
+      }
+      const spent = round2(
+        projectState.pettyCashExpenses
+          .filter((e) => e.custodyId === c.id)
+          .reduce((s, e) => s + expenseInclVat(e, vatRate), 0)
+      );
+      const remaining =
+        c.status === 'Carried Forward'
+          ? round2(Math.max(0, c.carriedForwardAmountInclVat))
+          : round2(Math.max(0, c.issuedAmountInclVat - spent));
+      totalBalance = round2(totalBalance + remaining);
+
+      if (clearanceType === 'preliminary') {
+        return {
+          ...c,
+          status: remaining > 0.005 ? ('Carried Forward' as const) : ('Settled' as const),
+          settledAmountInclVat: spent,
+          carriedForwardAmountInclVat: remaining > 0.005 ? remaining : 0,
+          settlementDate: clearanceDate,
+          notes: [
+            c.notes,
+            remaining > 0.005
+              ? L(
+                  `تصفية مبدئية — متبقي بذمة المشرف (${formatCurrency(remaining, currency)}) بدون إخلاء طرف`,
+                  `Preliminary audit — balance (${formatCurrency(remaining, currency)}) remains owed by supervisor`
+                )
+              : L('تصفية مبدئية (رصيد صفر)', 'Preliminary audit (zero balance)'),
+          ]
+            .filter(Boolean)
+            .join(' — '),
+        };
+      }
+
+      return {
+        ...c,
+        status: 'Settled' as const,
+        settledAmountInclVat: spent,
+        carriedForwardAmountInclVat: 0,
+        settlementDate: clearanceDate,
+        notes: [
+          c.notes,
+          clearanceType === 'final_transfer' && transferToSupervisorName
+            ? L(
+                `تصفية نهائية وإخلاء طرف — تسليم المتبقي (${formatCurrency(remaining, currency)}) إلى ${transferToSupervisorName}`,
+                `Final clearance — handed over (${formatCurrency(remaining, currency)}) to ${transferToSupervisorName}`
+              )
+            : L(
+                `تصفية نهائية وإخلاء طرف — توريد المتبقي (${formatCurrency(remaining, currency)}) للخزينة`,
+                `Final clearance — returned (${formatCurrency(remaining, currency)}) to treasury`
+              ),
+        ]
+          .filter(Boolean)
+          .join(' — '),
+      };
+    });
+
+    const effectiveAmount =
+      totalBalance > 0.005
+        ? totalBalance
+        : round2(supervisor.outstandingDebtInclVat ?? 0);
+
+    const isPreliminary = clearanceType === 'preliminary' && effectiveAmount > 0.005;
+
+    const transferTxnSerial = generateSerial(
+      'internal',
+      [
+        ...projectState.pettyCashCustodies.map((c) => c.serialNo || c.custodyRef),
+        ...(activeProject.auditLogs ?? []).map((a) => a.serialNo),
+      ],
+      clearanceDate
+    );
+    const transferCustody: PettyCashCustody | null =
+      !isPreliminary &&
+      clearanceType === 'final_transfer' &&
+      transferToSupervisorName &&
+      effectiveAmount > 0.005
+        ? {
+            id: `cust-xfer-${Date.now()}`,
+            serialNo: transferTxnSerial,
+            custodyRef: transferTxnSerial,
+            date: clearanceDate,
+            supervisorName: transferToSupervisorName.trim(),
+            issuedAmountInclVat: effectiveAmount,
+            status: 'Active',
+            settledAmountInclVat: 0,
+            carriedForwardAmountInclVat: 0,
+            notes: L(
+              `رصيد مُسلَّم من التصفية النهائية للمشرف ${supName}${notes ? ` — ${notes}` : ''}`,
+              `Balance handed over from final clearance of ${supName}${notes ? ` — ${notes}` : ''}`
+            ),
+          }
+        : null;
+
+    const updatedSup: SiteSupervisor = isPreliminary
+      ? {
+          ...supervisor,
+          name: supName,
+          status: 'preliminary_cleared',
+          clearanceStage: 'preliminary',
+          clearanceDate,
+          outstandingDebtInclVat: effectiveAmount,
+          notes: notes || supervisor.notes,
+        }
+      : {
+          ...supervisor,
+          name: supName,
+          status: 'cleared',
+          clearanceStage: 'final',
+          clearanceDate: supervisor.clearanceDate || clearanceDate,
+          finalClearanceDate: clearanceDate,
+          outstandingDebtInclVat: 0,
+          returnedAmountInclVat:
+            clearanceType === 'final_return' ? effectiveAmount : supervisor.returnedAmountInclVat,
+          transferredAmountInclVat:
+            clearanceType === 'final_transfer'
+              ? effectiveAmount
+              : supervisor.transferredAmountInclVat,
+          transferredToSupervisor:
+            clearanceType === 'final_transfer' ? transferToSupervisorName?.trim() : undefined,
+          notes: notes || supervisor.notes,
+        };
+
+    const nextCustodiesList = transferCustody
+      ? [transferCustody, ...updatedCustodies]
+      : updatedCustodies;
+
+    setProjectState((prev) => {
+      const existingList = prev.supervisors ?? [];
+      const exists = existingList.some((s) => s.id === supervisor.id || s.name.trim() === supName);
+      const nextSupervisors = exists
+        ? existingList.map((s) =>
+            s.id === supervisor.id || s.name.trim() === supName ? updatedSup : s
+          )
+        : [updatedSup, ...existingList];
+
+      const fallbackActive =
+        transferToSupervisorName?.trim() ||
+        nextSupervisors.find((s) => s.status === 'active')?.name ||
+        '';
+
+      return {
+        ...prev,
+        projectInfo: {
+          ...prev.projectInfo,
+          siteSupervisor:
+            prev.projectInfo.siteSupervisor.trim() === supName
+              ? fallbackActive
+              : prev.projectInfo.siteSupervisor,
+        },
+        supervisors: nextSupervisors,
+        pettyCashCustodies: nextCustodiesList,
+      };
+    });
+
+    // Immediately archive the Preliminary or Final Supervisor Clearance Certificate into Reports
+    const clearanceRef = generateSerial(
+      'internal',
+      [
+        ...generatedReports.map((r) => r.refNumber),
+        transferTxnSerial,
+        ...(activeProject.auditLogs ?? []).map((a) => a.serialNo),
+      ],
+      clearanceDate
+    );
+    const snapshotStateForDoc: ProjectState = {
+      ...projectState,
+      pettyCashCustodies: nextCustodiesList,
+    };
+    const clearanceDoc = buildSupervisorClearanceDocument(
+      snapshotStateForDoc,
+      lang,
+      updatedSup,
+      clearanceRef,
+      {
+        id: isPreliminary
+          ? `doc-clr-prelim-${updatedSup.id}`
+          : `doc-clr-final-${updatedSup.id}`,
+        clearanceStage: isPreliminary ? 'preliminary' : 'final',
+        outstandingDebtInclVat: isPreliminary ? effectiveAmount : 0,
+        transferToSupervisorName:
+          !isPreliminary && clearanceType === 'final_transfer'
+            ? transferToSupervisorName
+            : undefined,
+        clearanceDate,
+        settledAmountInclVat: isPreliminary ? 0 : effectiveAmount,
+        notes,
+      }
+    );
+    setGeneratedReports((prev) => [
+      clearanceDoc,
+      ...prev.filter((r) => r.id !== clearanceDoc.id),
+    ]);
+
+    appendLog(
+      'petty_cash',
+      isPreliminary
+        ? `إصدار محضر تصفية مبدئي للمشرف "${supName}" (${affectedCustodies.length} عهدة) — متبقي في ذمته ${formatCurrency(effectiveAmount, currency)} (بدون إخلاء طرف)`
+        : clearanceType === 'final_transfer' && transferToSupervisorName
+        ? `تصفية نهائية وإخلاء طرف للمشرف "${supName}" بعد تسليم المتبقي (${formatCurrency(effectiveAmount, currency)}) إلى "${transferToSupervisorName}"`
+        : `تصفية نهائية وإخلاء طرف للمشرف "${supName}" بعد توريد المتبقي (${formatCurrency(effectiveAmount, currency)}) للخزينة وتصفير الذمة`,
+      isPreliminary
+        ? `Issued preliminary custody statement for "${supName}" — ${formatCurrency(effectiveAmount, currency)} remains owed (no release)`
+        : clearanceType === 'final_transfer' && transferToSupervisorName
+        ? `Final clearance & release for "${supName}" after handing over ${formatCurrency(effectiveAmount, currency)} to "${transferToSupervisorName}"`
+        : `Final clearance & release for "${supName}" after returning ${formatCurrency(effectiveAmount, currency)} to treasury`,
+      supName,
+      formatCurrency(effectiveAmount, currency),
+      clearanceRef
+    );
+    toast(
+      isPreliminary
+        ? L(
+            `تم إصدار محضر تصفية مبدئي وإثبات ذمة (${formatCurrency(effectiveAmount, currency)}) على ${supName} وحفظه بالتقارير.`,
+            `Preliminary liability statement (${formatCurrency(effectiveAmount, currency)}) archived in Reports for ${supName}.`
+          )
+        : L(
+            `تم إصدار محضر التصفية النهائي وإخلاء طرف ${supName} وحفظه بالتقارير.`,
+            `Final Clearance & Release Certificate archived in Reports for ${supName}.`
+          ),
+      { actionLabel: L('تراجع', 'Undo'), onAction: restore }
+    );
   };
 
   // ---------------- Snapshots ----------------
@@ -1246,6 +2100,7 @@ function MainApp({
     : null;
   const [backupReminderDismissed, setBackupReminderDismissed] = useState(false);
   const showBackupReminder =
+    !cloudUser &&
     !backupReminderDismissed &&
     (daysSinceBackup === null || daysSinceBackup >= BACKUP_REMINDER_DAYS) &&
     ws.projects.some((p) => p.auditLogs.length > 3);
@@ -1257,21 +2112,28 @@ function MainApp({
   const [newProjRef, setNewProjRef] = useState('');
   const [newProjClient, setNewProjClient] = useState('');
   const [newProjLocation, setNewProjLocation] = useState('');
-  const [newProjMode, setNewProjMode] = useState<ProjectMode>('Mixed');
+  const [newProjMode, setNewProjMode] = useState<ProjectMode>('Supply & Install');
   const [newProjSupervisor, setNewProjSupervisor] = useState('');
   const [newProjStartDate, setNewProjStartDate] = useState(todayLocal());
   const [newProjCurrency, setNewProjCurrency] = useState('SAR');
 
   const openNewProjectModal = () => {
-    const nextIndex = ws.projects.length + 1;
+    const today = todayLocal();
+    const existingProjectRefs = ws.projects.map((p) => p.state.projectInfo.quotationRef);
+    const nextProjectSerial = generateSerial(
+      'project',
+      existingProjectRefs,
+      today,
+      ws.companyProfile?.companyCode
+    );
     setNewProjNameAr('');
     setNewProjNameEn('');
-    setNewProjRef(`ARK-QT-${new Date().getFullYear()}-${String(nextIndex).padStart(2, '0')}`);
+    setNewProjRef(nextProjectSerial);
     setNewProjClient('');
     setNewProjLocation('');
-    setNewProjMode('Mixed');
+    setNewProjMode('Supply & Install');
     setNewProjSupervisor('');
-    setNewProjStartDate(todayLocal());
+    setNewProjStartDate(today);
     setNewProjCurrency(projectState.projectInfo.currency || 'SAR');
     setNewProjectModalOpen(true);
     setMobileNavOpen(false);
@@ -1282,9 +2144,16 @@ function MainApp({
     const nameAr = newProjNameAr.trim();
     if (!nameAr) return;
     const newId = `proj-${Date.now()}`;
+    const trimmedSup = newProjSupervisor.trim();
+    const fallbackSerial = generateSerial(
+      'project',
+      ws.projects.map((p) => p.state.projectInfo.quotationRef),
+      newProjStartDate || todayLocal(),
+      ws.companyProfile?.companyCode
+    );
     const freshState: ProjectState = {
       projectInfo: {
-        quotationRef: newProjRef.trim() || `ARK-QT-${ws.projects.length + 1}`,
+        quotationRef: newProjRef.trim() || fallbackSerial,
         projectNameAr: nameAr,
         projectNameEn: newProjNameEn.trim() || nameAr,
         clientName: newProjClient.trim(),
@@ -1292,16 +2161,35 @@ function MainApp({
         projectMode: newProjMode,
         currency: newProjCurrency.trim() || 'SAR',
         vatRate: 0.15,
-        siteSupervisor: newProjSupervisor.trim(),
+        siteSupervisor: trimmedSup,
         startDate: newProjStartDate,
+        companyNameAr: ws.companyProfile?.tradeNameAr || undefined,
+        companyNameEn: ws.companyProfile?.tradeNameEn || undefined,
+        budgetPolicy: {
+          ...DEFAULT_BUDGET_POLICY,
+          materialsCapPct: newProjMode === 'Labor Only' ? 0 : DEFAULT_BUDGET_POLICY.materialsCapPct,
+          laborCapPct: newProjMode === 'Labor Only' ? 60 : DEFAULT_BUDGET_POLICY.laborCapPct,
+        },
       },
       boqItems: [],
       materialRecipes: [],
       supplyDeliveries: [],
+      equipmentRentals: [],
       progressMeasurements: [],
       pettyCashCustodies: [],
       pettyCashExpenses: [],
+      supervisors: trimmedSup
+        ? [
+            {
+              id: `supv-${Date.now()}`,
+              name: trimmedSup,
+              status: 'active',
+              joinedDate: newProjStartDate || todayLocal(),
+            },
+          ]
+        : [],
       subcontractorPayments: [],
+      projectPartnerNames: { subcontractors: [], suppliers: [] },
     };
     const proj: WorkspaceProject = {
       id: newId,
@@ -1361,7 +2249,7 @@ function MainApp({
     { id: 'accounts', label: t(lang, 'navAccounts'), icon: Landmark },
     { id: 'reports', label: t(lang, 'navReports'), icon: FileSpreadsheet },
   ];
-  const settingsLabel = L('الإعدادات والنسخ الاحتياطي', 'Settings & Backup');
+  const settingsLabel = t(lang, 'navAudit');
   const currentLabel =
     activeTab === 'audit' ? settingsLabel : navItems.find((n) => n.id === activeTab)?.label ?? '';
   const projectName =
@@ -1396,7 +2284,8 @@ function MainApp({
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <>
+    <div id="mizan-app-shell" className="min-h-screen flex bg-slate-50 text-slate-900">
       {mobileNavOpen && (
         <div
           className="no-print fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"
@@ -1468,9 +2357,63 @@ function MainApp({
           </nav>
         </div>
 
-        <div className="px-3.5 py-2.5 border-t border-slate-800/70 text-[11px] text-slate-500 flex items-center justify-between">
-          <span>{projectState.projectInfo.currency || 'SAR'}</span>
-          <span>{L('البيانات محفوظة على هذا الجهاز', 'Data stored on this device')}</span>
+        <div className="p-3 border-t border-slate-800/70 space-y-2">
+          {cloudUser ? (
+            <div className="px-2.5 py-2 rounded-lg bg-slate-800/70 border border-slate-700/70 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                  {cloudSyncState === 'syncing' || cloudSyncState === 'loading' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-400" />
+                  ) : cloudSyncState === 'error' ? (
+                    <CloudOff className="w-3.5 h-3.5 text-amber-400" />
+                  ) : (
+                    <Cloud className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {cloudSyncState === 'syncing' || cloudSyncState === 'loading'
+                      ? L('جاري المزامنة…', 'Syncing…')
+                      : cloudSyncState === 'error'
+                      ? L('خطأ في المزامنة', 'Sync error')
+                      : L('متزامن سحابياً', 'Cloud synced')}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  disabled={cloudAuthBusy}
+                  onClick={handleCloudSignOut}
+                  title={L('تسجيل الخروج', 'Sign out')}
+                  className="p-1 text-slate-400 hover:text-slate-100 rounded"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="text-[11px] text-slate-300 truncate">
+                {cloudUser.displayName || cloudUser.email}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={cloudAuthBusy}
+              onClick={handleCloudSignIn}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-teal-200 bg-teal-950/80 hover:bg-teal-900/80 border border-teal-700/60 rounded-lg transition-colors"
+            >
+              {cloudAuthBusy ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5" />
+              )}
+              <span>{L('تفعيل الحفظ السحابي (Google)', 'Enable Cloud Sync (Google)')}</span>
+            </button>
+          )}
+          <div className="px-1 text-[11px] text-slate-500 flex items-center justify-between">
+            <span>{projectState.projectInfo.currency || 'SAR'}</span>
+            <span>
+              {cloudUser
+                ? L('مزامنة متعددة الأجهزة', 'Multi-device sync')
+                : L('محفوظ على هذا الجهاز', 'Saved locally')}
+            </span>
+          </div>
         </div>
       </aside>
 
@@ -1566,7 +2509,16 @@ function MainApp({
 
         <main key={activeProject.id} className="flex-1 px-4 py-6 sm:px-8 sm:py-7 max-w-[1440px] w-full mx-auto">
           {activeTab === 'overview' && (
-            <OverviewModule state={projectState} lang={lang} onExecuteAlertAction={handleExecuteAlertAction} />
+            <OverviewModule
+              state={projectState}
+              lang={lang}
+              onExecuteAlertAction={handleExecuteAlertAction}
+              onNavigate={(tab) => navigate(tab)}
+              onCreateModuleReport={handleCreateModuleReport}
+              onOpenStudio={setStudioRequest}
+              onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
+              onUpdateProjectInfo={handleUpdateProjectInfo}
+            />
           )}
           {activeTab === 'boq' && (
             <BoqModule
@@ -1579,6 +2531,7 @@ function MainApp({
               onDeleteMaterial={handleDeleteMaterial}
               onSavePartner={handleSavePartner}
               onBulkAssign={handleBulkAssign}
+              onCreateModuleReport={handleCreateModuleReport}
               initialAction={pendingAction?.tab === 'boq' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
             />
@@ -1594,8 +2547,15 @@ function MainApp({
               onAddPayment={handleAddPayment}
               onUpdatePayment={handleUpdatePayment}
               onDeletePayment={handleDeletePayment}
+              onAddRental={handleAddRental}
+              onUpdateRental={handleUpdateRental}
+              onDeleteRental={handleDeleteRental}
+              onAddRentalPayment={handleAddRentalPayment}
               onSavePartner={handleSavePartner}
-              onExportReport={() => appendLog('excel', 'تصدير تقرير التوريدات', 'Exported supply report', projectState.projectInfo.quotationRef)}
+              onNavigate={(tab) => navigate(tab)}
+              onCreateModuleReport={handleCreateModuleReport}
+              onOpenStudio={setStudioRequest}
+              onExportReport={() => appendLog('excel', 'تصدير تقرير المواد والمعدات', 'Exported materials & equipment report', projectState.projectInfo.quotationRef)}
               initialAction={pendingAction?.tab === 'supply' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
             />
@@ -1609,6 +2569,9 @@ function MainApp({
               onUpdateMeasurement={handleUpdateMeasurement}
               onDeleteMeasurement={handleDeleteMeasurement}
               onSavePartner={handleSavePartner}
+              onNavigate={(tab) => navigate(tab)}
+              onCreateModuleReport={handleCreateModuleReport}
+              onOpenStudio={setStudioRequest}
               onExportReport={() => appendLog('excel', 'تصدير تقرير الإنجاز', 'Exported progress report', projectState.projectInfo.quotationRef)}
               initialAction={pendingAction?.tab === 'progress' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
@@ -1625,6 +2588,10 @@ function MainApp({
               onAddExpense={handleAddExpense}
               onUpdateExpense={handleUpdateExpense}
               onDeleteExpense={handleDeleteExpense}
+              onSaveSupervisor={handleSaveSupervisor}
+              onClearSupervisor={handleClearSupervisor}
+              onNavigate={(tab) => navigate(tab)}
+              onCreateModuleReport={handleCreateModuleReport}
               onExportReport={() => appendLog('excel', 'تصدير تقرير العهد', 'Exported petty cash report', projectState.projectInfo.quotationRef)}
               initialAction={pendingAction?.tab === 'pettyCash' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
@@ -1641,7 +2608,13 @@ function MainApp({
               onUpdateSupplyPayment={handleUpdatePayment}
               onDeleteSupplyPayment={handleDeletePayment}
               onAddSupplierLumpPayment={handleAddSupplierLumpPayment}
+              onAddClientReceipt={handleAddClientReceipt}
+              onUpdateClientReceipt={handleUpdateClientReceipt}
+              onDeleteClientReceipt={handleDeleteClientReceipt}
               onSavePartner={handleSavePartner}
+              onNavigate={(tab) => navigate(tab)}
+              onCreateModuleReport={handleCreateModuleReport}
+              onOpenStudio={setStudioRequest}
               initialAction={pendingAction?.tab === 'accounts' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
             />
@@ -1650,11 +2623,17 @@ function MainApp({
             <ReportsModule
               state={projectState}
               lang={lang}
+              generatedReports={generatedReports}
+              onSaveReport={handleSaveReport}
+              onDeleteReport={handleDeleteReport}
+              onOpenStudio={setStudioRequest}
+              onPrintDocument={handlePrintDocument}
+              onNavigate={(tab) => navigate(tab)}
               onExportReportLogged={(reportNumber) =>
                 appendLog(
                   'excel',
-                  `تصدير التقرير المخصص رقم ${reportNumber} بصيغة Excel`,
-                  `Exported custom Report ${reportNumber} to Excel`,
+                  `تصدير التقرير المخصص رقم ${reportNumber}`,
+                  `Exported custom Report ${reportNumber}`,
                   projectState.projectInfo.quotationRef
                 )
               }
@@ -1666,6 +2645,8 @@ function MainApp({
               lang={lang}
               snapshots={snapshots}
               auditLogs={auditLogs}
+              companyProfile={ws.companyProfile}
+              onSaveCompanyProfile={handleSaveCompanyProfile}
               onOpenSaveSnapshot={openSaveSnapshotModal}
               onRestoreSnapshot={handleRestoreSnapshot}
               onDeleteSnapshot={handleDeleteSnapshot}
@@ -1825,7 +2806,6 @@ function MainApp({
             </Field>
             <Field label={t(lang, 'projectMode')}>
               <select value={newProjMode} onChange={(e) => setNewProjMode(e.target.value as ProjectMode)} className={INPUT}>
-                <option value="Mixed">{t(lang, 'modeMixed')}</option>
                 <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
                 <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
               </select>
@@ -1864,7 +2844,36 @@ function MainApp({
           </div>
         </form>
       </SlideDrawer>
+
+      {/* Percentage-based Budget Guardrails & Petty Cash Cap Drawer */}
+      <BudgetPolicyModal
+        open={budgetPolicyOpen}
+        state={projectState}
+        lang={lang}
+        onClose={() => setBudgetPolicyOpen(false)}
+        onSavePolicy={handleSaveBudgetPolicy}
+      />
+
+      {/* Executive Document Studio Modal (Official Letters & Reports) */}
+      <DocumentStudioModal
+        request={studioRequest}
+        state={projectState}
+        lang={lang}
+        existingReports={generatedReports}
+        onClose={() => setStudioRequest(null)}
+        onSaveToArchive={handleSaveReport}
+        onPrintDocument={handlePrintDocument}
+        onUpdateCompanyName={handleUpdateCompanyName}
+        onSaveCompanyProfile={handleSaveCompanyProfile}
+        onNavigate={(tab) => navigate(tab)}
+      />
     </div>
+
+    {/* Standalone A4 Print/PDF Portal (visible only during document print) */}
+    <div className="luxury-print-root" aria-hidden={!printingDoc}>
+      {printingDoc && <LuxuryDocumentSheet doc={printingDoc} />}
+    </div>
+    </>
   );
 }
 

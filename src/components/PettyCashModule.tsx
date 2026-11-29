@@ -1,14 +1,17 @@
-import { ArrowRightLeft, CheckCircle2, Plus, ShieldAlert } from 'lucide-react';
+import { ArrowRightLeft, CheckCircle2, Eye, Plus, ShieldAlert, Users } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
 import {
+  ActiveTab,
   AlertActionTarget,
   ExpenseVatMode,
   Language,
   PettyCashCustody,
   PettyCashExpense,
   ProjectState,
+  SiteSupervisor,
+  SupervisorClearancePayload,
 } from '../types';
 import {
   buildExpenseAmountFields,
@@ -18,9 +21,11 @@ import {
   getExpenseAmounts,
   round2,
 } from '../utils/calculations';
+import { getExpenseCategoryOptions, localizeCategory } from '../utils/categories';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
 import { computeCustodyImpactPreview, computeExpenseImpactPreview } from '../utils/impactPreview';
+import { getAllProjectSupervisors, SupervisorsManagerDrawer } from './SupervisorsManagerDrawer';
 import {
   DetailsViewHeader,
   FocusedEntryView,
@@ -44,6 +49,10 @@ import {
 } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { computeReportEligibility } from '../utils/reportEligibility';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
+import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
+import { buildCustodyBrief } from '../utils/briefBuilders';
 
 interface PettyCashModuleProps {
   state: ProjectState;
@@ -56,13 +65,14 @@ interface PettyCashModuleProps {
   onAddExpense: (expense: PettyCashExpense) => void;
   onUpdateExpense: (expense: PettyCashExpense) => void;
   onDeleteExpense: (id: string) => void;
+  onSaveSupervisor: (sup: SiteSupervisor) => void;
+  onClearSupervisor: (payload: SupervisorClearancePayload) => void;
+  onNavigate?: (tab: ActiveTab) => void;
+  onCreateModuleReport?: (kind: 'petty_cash_report', sourceTab: ActiveTab) => void;
   onExportReport?: () => void;
   initialAction?: (AlertActionTarget & { nonce: number }) | null;
   onConsumeAction?: () => void;
 }
-
-const CATEGORIES_AR = ['مستهلكات موقع', 'نقل ومواصلات', 'وقود', 'إعاشة وضيافة', 'أدوات وعدد', 'صيانة', 'رسوم حكومية', 'أخرى'];
-const CATEGORIES_EN = ['Site consumables', 'Transport', 'Fuel', 'Meals & hospitality', 'Tools', 'Maintenance', 'Government fees', 'Other'];
 
 type EntryState =
   | { kind: 'custody'; id?: string }
@@ -80,6 +90,10 @@ export function PettyCashModule({
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
+  onSaveSupervisor,
+  onClearSupervisor,
+  onNavigate,
+  onCreateModuleReport,
   onExportReport,
   initialAction,
   onConsumeAction,
@@ -90,10 +104,29 @@ export function PettyCashModule({
   const vatRate = state.projectInfo.vatRate ?? 0.15;
   const summary = computePettyCashSummary(state);
 
+  const [supervisorsDrawerOpen, setSupervisorsDrawerOpen] = useState(false);
+  const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
+  const projectSupervisors = useMemo(() => getAllProjectSupervisors(state), [state]);
+  const activeSupervisors = useMemo(
+    () => projectSupervisors.filter((s) => s.status === 'active'),
+    [projectSupervisors]
+  );
+  const clearedSupervisorNames = useMemo(
+    () =>
+      new Set(
+        projectSupervisors
+          .filter((s) => s.status === 'cleared' || s.status === 'preliminary_cleared')
+          .map((s) => s.name.trim())
+      ),
+    [projectSupervisors]
+  );
+
   const custodySpent = (custodyId: string) =>
     round2(state.pettyCashExpenses.filter((e) => e.custodyId === custodyId).reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
 
-  const activeCustodies = state.pettyCashCustodies.filter((c) => c.status === 'Active');
+  const activeCustodies = state.pettyCashCustodies.filter(
+    (c) => c.status === 'Active' && !clearedSupervisorNames.has(c.supervisorName.trim())
+  );
 
   // filters (details)
   const [searchQuery, setSearchQuery] = useState('');
@@ -127,7 +160,10 @@ export function PettyCashModule({
   const usedCategories = useMemo(
     () =>
       Array.from(
-        new Set([...(lang === 'ar' ? CATEGORIES_AR : CATEGORIES_EN), ...state.pettyCashExpenses.map((e) => e.category).filter(Boolean)])
+        new Set([
+          ...getExpenseCategoryOptions(lang),
+          ...state.pettyCashExpenses.map((e) => localizeCategory(e.category, lang)).filter(Boolean),
+        ])
       ),
     [state.pettyCashExpenses, lang]
   );
@@ -147,7 +183,7 @@ export function PettyCashModule({
   const openNewCustody = () => {
     setCustodyRef(nextCustodyRef());
     setCustodyDate(todayLocal());
-    setSupervisorName(state.projectInfo.siteSupervisor);
+    setSupervisorName(activeSupervisors[0]?.name ?? '');
     setIssuedAmount('');
     setCustodyNotes('');
     setSavedNotice(null);
@@ -189,7 +225,7 @@ export function PettyCashModule({
     setExpCustodyId(e.custodyId);
     setExpDate(e.date);
     setExpDesc(e.description);
-    setExpCat(e.category);
+    setExpCat(localizeCategory(e.category, lang));
     setExpReceipt(e.receiptRef);
     setExpAmount(String(mode === 'incl' ? amounts.incl : amounts.excl));
     setExpVatMode(mode);
@@ -344,8 +380,46 @@ export function PettyCashModule({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>{t(lang, 'siteSupervisor')}</label>
-              <input type="text" value={supervisorName} onChange={(e) => setSupervisorName(e.target.value)} className={INPUT_CLS} />
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-slate-600">
+                  {t(lang, 'siteSupervisor')}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSupervisorsDrawerOpen(true)}
+                  className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+                >
+                  + {L('إدارة / إضافة مشرف', 'Manage / Add')}
+                </button>
+              </div>
+              {activeSupervisors.length > 0 ? (
+                <select
+                  value={supervisorName}
+                  onChange={(e) => setSupervisorName(e.target.value)}
+                  className={INPUT_CLS}
+                >
+                  <option value="">{L('— اختر المشرف —', '— Select supervisor —')}</option>
+                  {activeSupervisors.map((s) => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                      {s.roleTitle ? ` (${s.roleTitle})` : ''}
+                    </option>
+                  ))}
+                  {isEdit &&
+                    supervisorName &&
+                    !activeSupervisors.some((s) => s.name === supervisorName) && (
+                      <option value={supervisorName}>{supervisorName}</option>
+                    )}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={supervisorName}
+                  onChange={(e) => setSupervisorName(e.target.value)}
+                  placeholder={L('اكتب اسم المشرف أو أضفه من إدارة المشرفين', 'Type or add supervisor')}
+                  className={INPUT_CLS}
+                />
+              )}
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -387,7 +461,11 @@ export function PettyCashModule({
     const baseState: ProjectState = isEdit
       ? { ...state, pettyCashExpenses: state.pettyCashExpenses.filter((e) => e.id !== entry.id) }
       : state;
-    const selectable = state.pettyCashCustodies.filter((c) => c.status === 'Active' || c.id === editing?.custodyId);
+    const selectable = state.pettyCashCustodies.filter(
+      (c) =>
+        (c.status === 'Active' && !clearedSupervisorNames.has(c.supervisorName.trim())) ||
+        c.id === editing?.custodyId
+    );
     const cust = state.pettyCashCustodies.find((c) => c.id === expCustodyId);
     const custPrior = baseState.pettyCashExpenses.filter((e) => e.custodyId === expCustodyId);
     const custSpentPrior = round2(custPrior.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
@@ -598,6 +676,16 @@ export function PettyCashModule({
   const actionButtons = (
     <>
       <button
+        type="button"
+        onClick={() => setSupervisorsDrawerOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap"
+      >
+        <Users className="w-3.5 h-3.5" />
+        <span>
+          {L('المشرفون', 'Supervisors')} ({activeSupervisors.length})
+        </span>
+      </button>
+      <button
         onClick={() => openNewExpense()}
         disabled={activeCustodies.length === 0}
         title={activeCustodies.length === 0 ? L('أصدر عهدة أولاً', 'Issue a custody first') : undefined}
@@ -636,7 +724,8 @@ export function PettyCashModule({
       .filter((e) => {
         if (custodyFilter && e.custodyId !== custodyFilter) return false;
         if (!inDateRange(e.date, dateFrom, dateTo)) return false;
-        if (q && !`${e.description} ${e.category} ${e.receiptRef} ${e.notes}`.toLowerCase().includes(q)) return false;
+        const localizedCat = localizeCategory(e.category, lang);
+        if (q && !`${e.description} ${e.category} ${localizedCat} ${e.receiptRef} ${e.notes}`.toLowerCase().includes(q)) return false;
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
@@ -708,6 +797,15 @@ export function PettyCashModule({
                         <td className={`${TD} whitespace-nowrap`}>{statusBadge(c)}</td>
                         <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
                           <RowActions lang={lang} onEdit={c.status === 'Active' ? () => openEditCustody(c) : undefined}>
+                            <button
+                              type="button"
+                              onClick={() => setBriefData(buildCustodyBrief(state, c, lang))}
+                              className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                              title={L('بطاقة مختصرة', 'Quick Brief')}
+                              aria-label={L('بطاقة مختصرة', 'Quick Brief')}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
                             {c.status === 'Active' ? (
                               <>
                                 <button
@@ -805,7 +903,9 @@ export function PettyCashModule({
                           <div className="font-medium text-slate-900">{exp.description}</div>
                           {exp.receiptRef && <div className="text-[11px] text-slate-500 font-mono-num">#{exp.receiptRef}</div>}
                         </td>
-                        <td className={`${TD} text-xs text-slate-600 whitespace-nowrap`}>{exp.category}</td>
+                        <td className={`${TD} text-xs text-slate-600 whitespace-nowrap`}>
+                          {localizeCategory(exp.category, lang)}
+                        </td>
                         <td className={`${TD} font-mono-num text-xs whitespace-nowrap`}>{cust?.custodyRef ?? '—'}</td>
                         <td className={`${TD} text-end font-mono-num text-xs text-slate-500 whitespace-nowrap`}>
                           {exp.vatMode === 'none' ? L('بدون', 'None') : formatCurrency(a.vat, currency)}
@@ -837,10 +937,8 @@ export function PettyCashModule({
               </tbody>
             </table>
           </div>
-          <div className="no-print px-5 py-2.5 text-[11px] text-slate-500 border-t border-slate-100">
-            {L('مصروفات العهد المغلقة لا يمكن تعديلها.', 'Expenses on settled custodies are locked.')}
-          </div>
         </div>
+        <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
       </div>
     );
   }
@@ -852,8 +950,26 @@ export function PettyCashModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'pettyCashTitle')}
-        subtitle={L('اصرف عهدة للمشرف وسجّل مصروفاته أولاً بأول.', 'Issue custody to the supervisor and record expenses as they happen.')}
-        actions={actionButtons}
+        subtitle={t(lang, 'pettyCashSubtitle')}
+        actions={
+          <>
+            {onCreateModuleReport && (
+              <ModuleReportsMenu
+                lang={lang}
+                items={[
+                  {
+                    id: 'petty-report',
+                    label: L('تقرير العهد والمصروفات', 'Petty Cash & Expenses Report'),
+                    kind: 'report',
+                    disabled: !computeReportEligibility(state).moduleReports.petty_cash_report.available,
+                    onSelect: () => onCreateModuleReport('petty_cash_report', 'pettyCash'),
+                  },
+                ]}
+              />
+            )}
+            {actionButtons}
+          </>
+        }
       />
 
       <LedgerStatStrip
@@ -873,20 +989,39 @@ export function PettyCashModule({
         footer={
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-slate-700">{t(lang, 'phaseCapUsage')}</span>
-              <span className="font-mono-num font-bold text-slate-900">
-                {formatCurrency(summary.totalExposureAgainstPhase, currency)} / {formatCurrency(summary.maxPhaseInclVat, currency)} ({capPct}%)
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-700">
+                  {L(
+                    `الحد الآمن لعهد التسيير (${summary.capPct}% من ميزانية المشروع)`,
+                    `Operating Petty Cash Safe Limit (${summary.capPct}% of Project Budget)`
+                  )}
+                </span>
+              </div>
+              <span
+                className={`font-mono-num font-bold ${
+                  summary.isOverPhaseLimit
+                    ? 'text-red-700'
+                    : capPct >= 80
+                    ? 'text-violet-700'
+                    : 'text-emerald-700'
+                }`}
+              >
+                {formatCurrency(summary.totalExposureAgainstPhase, currency)}{' '}
+                <span className="text-slate-500 font-normal">
+                  / {formatCurrency(summary.maxPhaseInclVat, currency)}
+                </span>{' '}
+                ({capPct}%)
               </span>
             </div>
             <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
               <div
-                className={`h-full ${summary.isOverPhaseLimit ? 'bg-red-600' : capPct > 80 ? 'bg-amber-500' : 'bg-teal-700'}`}
+                className={`h-full ${summary.isOverPhaseLimit ? 'bg-red-700' : capPct >= 80 ? 'bg-violet-700' : 'bg-emerald-700'}`}
                 style={{ width: `${Math.min(100, capPct)}%` }}
               />
             </div>
             {summary.isOverPhaseLimit && (
-              <div className="pt-1 flex items-center gap-2 text-xs text-red-700 font-semibold">
-                <ShieldAlert className="w-4 h-4 shrink-0" />
+              <div className="pt-1 flex items-center gap-2 text-xs text-slate-800 font-semibold">
+                <ShieldAlert className="w-4 h-4 shrink-0 text-red-700" />
                 <span>{t(lang, 'policyWarningExceeded')}</span>
               </div>
             )}
@@ -924,6 +1059,15 @@ export function PettyCashModule({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={() => setBriefData(buildCustodyBrief(state, c, lang))}
+                      className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                      title={L('بطاقة مختصرة', 'Quick Brief')}
+                      aria-label={L('بطاقة مختصرة', 'Quick Brief')}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openNewExpense(c.id)}
                       className="px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg"
                     >
@@ -948,6 +1092,16 @@ export function PettyCashModule({
           onSubViewChange('details');
         }}
       />
+
+      <SupervisorsManagerDrawer
+        open={supervisorsDrawerOpen}
+        state={state}
+        lang={lang}
+        onClose={() => setSupervisorsDrawerOpen(false)}
+        onSaveSupervisor={onSaveSupervisor}
+        onClearSupervisor={onClearSupervisor}
+      />
+      <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
     </div>
   );
 }

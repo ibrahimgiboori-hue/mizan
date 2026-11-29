@@ -6,7 +6,44 @@
  * localStorage so the data survives even if IndexedDB is wiped by the browser;
  * a mirror failure (quota) is reported but never crashes the app.
  */
-import { PartnerProfile, WorkspaceData, WorkspaceProject } from '../types';
+import { CompanyProfile, PartnerProfile, WorkspaceData, WorkspaceProject } from '../types';
+
+export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
+  tradeNameAr: 'مؤسسة اركان المكان',
+  tradeNameEn: 'Arkan Al Makan Est.',
+  companyCode: 'ARK',
+  crNumber: '7042008503',
+  vatNumber: '',
+  nationalAddress: '',
+  generalManager: '',
+  bankName: 'مصرف الراجحي',
+  beneficiaryName: 'مؤسسة اركان المكان',
+  accountNumber: '344000010006080596653',
+  iban: 'SA7180000344608010596653',
+};
+
+export function mergeWithDefaultCompanyProfile(
+  existing?: Partial<CompanyProfile> | null
+): CompanyProfile {
+  const cur = existing ?? {};
+  const pick = (k: keyof CompanyProfile): string => {
+    const v = cur[k];
+    return typeof v === 'string' && v.trim() !== '' ? v.trim() : DEFAULT_COMPANY_PROFILE[k] ?? '';
+  };
+  return {
+    tradeNameAr: pick('tradeNameAr'),
+    tradeNameEn: pick('tradeNameEn'),
+    companyCode: pick('companyCode') || 'ARK',
+    crNumber: pick('crNumber'),
+    vatNumber: pick('vatNumber'),
+    nationalAddress: pick('nationalAddress'),
+    generalManager: pick('generalManager'),
+    bankName: pick('bankName'),
+    beneficiaryName: pick('beneficiaryName'),
+    accountNumber: pick('accountNumber'),
+    iban: pick('iban'),
+  };
+}
 
 const DB_NAME = 'mizan_workspace_db';
 const DB_VERSION = 1;
@@ -109,7 +146,8 @@ export function normalizeWorkspace(ws: WorkspaceData): WorkspaceData {
   let partners = ws.partners ?? [];
   for (const p of ws.projects) partners = mergePartnerDirectories(partners, p.state.partners);
   const activeId = ws.projects.some((p) => p.id === ws.activeId) ? ws.activeId : ws.projects[0].id;
-  return { ...ws, version: 2, partners, activeId };
+  const companyProfile = mergeWithDefaultCompanyProfile(ws.companyProfile);
+  return { ...ws, version: 2, partners, activeId, companyProfile };
 }
 
 function loadLegacyFromLocalStorage(): WorkspaceData | null {

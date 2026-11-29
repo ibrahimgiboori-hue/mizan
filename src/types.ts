@@ -26,6 +26,7 @@ export type AuditCategory =
   | 'project'
   | 'boq'
   | 'supply'
+  | 'equipment'
   | 'payment'
   | 'progress'
   | 'petty_cash'
@@ -39,7 +40,23 @@ export interface AuditLogEntry {
   summaryAr: string;
   summaryEn: string;
   entityRef?: string;
+  serialNo?: string;
   amountFormatted?: string;
+}
+
+export interface CompanyProfile {
+  tradeNameAr: string;
+  tradeNameEn: string;
+  /** Short 2–6 character prefix used on project serial numbers, e.g. ARK */
+  companyCode: string;
+  crNumber: string;
+  vatNumber?: string;
+  nationalAddress: string;
+  generalManager: string;
+  bankName: string;
+  beneficiaryName: string;
+  accountNumber?: string;
+  iban: string;
 }
 
 export interface SnapshotSummary {
@@ -61,6 +78,23 @@ export interface ProjectSnapshot {
   summary: SnapshotSummary;
 }
 
+export interface BudgetPolicy {
+  /** Minimum target net profit percentage of contract value (e.g., 25) */
+  minProfitPct: number;
+  /** Maximum total cost ceiling percentage of contract value (e.g., 75) */
+  maxTotalCostPct: number;
+  /** Target materials budget percentage of contract value (e.g., 35) */
+  materialsCapPct: number;
+  /** Target labor/subcontractors percentage of contract value (e.g., 25) */
+  laborCapPct: number;
+  /** Target equipment rentals percentage of contract value (e.g., 5) */
+  equipmentCapPct: number;
+  /** Operational petty cash custody ceiling percentage of contract value (e.g., 5) */
+  pettyCashCapPct: number;
+  /** Other / contingency expenses percentage of contract value (e.g., 5) */
+  otherCapPct: number;
+}
+
 export interface ProjectInfo {
   quotationRef: string;
   projectNameAr: string;
@@ -72,6 +106,11 @@ export interface ProjectInfo {
   vatRate: number; // 0.15
   siteSupervisor: string;
   startDate: string;
+  companyNameAr?: string;
+  companyNameEn?: string;
+  budgetPolicy?: BudgetPolicy;
+  /** 'active' keeps unspent cost budgets reserved; 'completed' releases unspent cost savings into final realized profit */
+  projectStatus?: 'active' | 'completed';
 }
 
 export interface MaterialRecipeItem {
@@ -110,6 +149,7 @@ export interface BoqItem {
 
 export interface PaymentInstallment {
   id: string;
+  serialNo?: string;
   date: string;
   amountInclVat: number;
   note: string;
@@ -119,6 +159,7 @@ export interface PaymentInstallment {
 
 export interface SupplyDelivery {
   id: string;
+  serialNo?: string;
   date: string;
   boqItemId: string;
   materialId: string;
@@ -131,8 +172,57 @@ export interface SupplyDelivery {
   notes: string;
 }
 
+export type RentalRateType = 'daily' | 'monthly';
+
+export interface EquipmentRental {
+  id: string;
+  serialNo?: string;
+  equipmentName: string;
+  lessorName: string;
+  boqItemId?: string;
+  startDate: string;
+  /** Empty / undefined means equipment is still on site accruing daily rent */
+  returnDate?: string;
+  rateType: RentalRateType;
+  /** Excl. VAT rate per day (if daily) or per month (divided by 30 for daily accrual) */
+  rateExclVat: number;
+  payments: PaymentInstallment[];
+  notes: string;
+}
+
+export type SupervisorStatus = 'active' | 'on_leave' | 'preliminary_cleared' | 'cleared';
+
+export interface SiteSupervisor {
+  id: string;
+  name: string;
+  roleTitle?: string;
+  mobile?: string;
+  status: SupervisorStatus;
+  joinedDate: string;
+  clearanceDate?: string;
+  finalClearanceDate?: string;
+  clearanceStage?: 'preliminary' | 'final';
+  /** Remaining cash still owed by the supervisor to the company (preliminary clearance only) */
+  outstandingDebtInclVat?: number;
+  /** Cash physically returned to treasury upon final clearance */
+  returnedAmountInclVat?: number;
+  /** Cash physically handed over to a replacement supervisor upon final clearance */
+  transferredAmountInclVat?: number;
+  transferredToSupervisor?: string;
+  notes?: string;
+}
+
+export interface SupervisorClearancePayload {
+  supervisor: SiteSupervisor;
+  clearanceType: 'preliminary' | 'final_return' | 'final_transfer';
+  transferToSupervisorName?: string;
+  clearanceDate: string;
+  notes?: string;
+}
+
 export interface ProgressMeasurement {
   id: string;
+  serialNo?: string;
   date: string;
   boqItemId: string;
   phaseName: string;
@@ -143,6 +233,7 @@ export interface ProgressMeasurement {
 
 export interface PettyCashCustody {
   id: string;
+  serialNo?: string;
   custodyRef: string;
   date: string;
   supervisorName: string;
@@ -156,6 +247,7 @@ export interface PettyCashCustody {
 
 export interface PettyCashExpense {
   id: string;
+  serialNo?: string;
   custodyId: string;
   date: string;
   description: string;
@@ -193,9 +285,22 @@ export interface PartnerProfile {
 
 export interface SubcontractorPayment {
   id: string;
+  serialNo?: string;
   date: string;
   subcontractorName: string;
   boqItemId?: string;
+  /** Optional phase name this payment applies to (enables exact per-phase settlement & installment numbering) */
+  phaseName?: string;
+  amountInclVat: number;
+  note: string;
+}
+
+export interface ClientReceipt {
+  id: string;
+  serialNo?: string;
+  date: string;
+  /** Optional phase name this collection settles; empty/undefined = general/cumulative collection */
+  phaseName?: string;
   amountInclVat: number;
   note: string;
 }
@@ -205,11 +310,21 @@ export interface ProjectState {
   boqItems: BoqItem[];
   materialRecipes: MaterialRecipeItem[];
   supplyDeliveries: SupplyDelivery[];
+  equipmentRentals?: EquipmentRental[];
   progressMeasurements: ProgressMeasurement[];
   pettyCashCustodies: PettyCashCustody[];
   pettyCashExpenses: PettyCashExpense[];
+  supervisors?: SiteSupervisor[];
   subcontractorPayments?: SubcontractorPayment[];
+  clientReceipts?: ClientReceipt[];
+  /** Partners explicitly linked to this project (keeps new projects clean while sharing the company directory) */
+  projectPartnerNames?: {
+    subcontractors: string[];
+    suppliers: string[];
+  };
   partners?: PartnerProfile[];
+  /** Workspace-level company commercial & banking identity injected at runtime */
+  companyProfile?: CompanyProfile;
 }
 
 export interface WorkspaceData {
@@ -218,6 +333,8 @@ export interface WorkspaceData {
   activeId: string;
   /** Company-wide partner directory shared by all projects */
   partners: PartnerProfile[];
+  /** Company commercial identity & payment/bank details shared across all projects */
+  companyProfile?: CompanyProfile;
   lastBackupAt?: string;
 }
 
@@ -226,6 +343,7 @@ export interface WorkspaceProject {
   state: ProjectState;
   snapshots: ProjectSnapshot[];
   auditLogs: AuditLogEntry[];
+  generatedReports?: ReportDocumentData[];
   updatedAt: string;
 }
 
@@ -279,6 +397,62 @@ export interface ComputedSupplyMetrics {
   paymentStatus: PaymentStatus;
 }
 
+export interface ComputedEquipmentRentalMetrics {
+  rental: EquipmentRental;
+  boqItem?: BoqItem;
+  isActive: boolean;
+  effectiveEndDate: string;
+  activeDays: number;
+  dailyRateExclVat: number;
+  totalExclVat: number;
+  vatAmount: number;
+  totalInclVat: number;
+  paidAmountInclVat: number;
+  remainingBalanceInclVat: number;
+  paymentStatus: PaymentStatus;
+}
+
+export interface BudgetBucketStatus {
+  key: 'materials' | 'labor' | 'equipment' | 'pettyCash' | 'other';
+  capPct: number;
+  capAmountExclVat: number;
+  actualAmountExclVat: number;
+  /** Unspent budget still reserved for this bucket while project is active (0 when closed) */
+  reservedRemainingExclVat: number;
+  /** Excess spend above this bucket's cap (immediately reduces projected margin) */
+  overrunAmountExclVat: number;
+  actualPctOfContract: number;
+  utilizationPct: number;
+  isExceeded: boolean;
+  isWarning: boolean;
+}
+
+export interface ProjectBudgetControlSummary {
+  policy: BudgetPolicy;
+  isProjectClosed: boolean;
+  contractValueExclVat: number;
+  minProfitAmountExclVat: number;
+  maxCostAmountExclVat: number;
+  /** Costs actually recorded/committed in BOQ, supplies, rentals, and petty cash so far */
+  actualTotalCostExclVat: number;
+  actualCostPct: number;
+  /** Unspent budgeted cost amounts still reserved for costs while project is active (0 when closed) */
+  reservedUnspentCostExclVat: number;
+  /** Sum of bucket overruns above their allocated budgets */
+  totalOverrunsExclVat: number;
+  /** Total expected cost at completion: actual + reserved while active; actual only when closed */
+  forecastTotalCostExclVat: number;
+  forecastCostPct: number;
+  /** Unspent cost savings released into realized profit when project is closed (0 while active) */
+  releasedSurplusExclVat: number;
+  /** Projected margin while active (contract - forecastCost) or final realized profit when closed (contract - actualCost) */
+  projectedProfitExclVat: number;
+  projectedProfitPct: number;
+  isProfitBelowTarget: boolean;
+  isTotalCostExceeded: boolean;
+  buckets: BudgetBucketStatus[];
+}
+
 export interface ReportFilter {
   specificDate: string;
   dateFrom: string;
@@ -296,7 +470,8 @@ export type ProjectAlertCategory =
   | 'supply_delay'
   | 'payment_delay'
   | 'boq_risk'
-  | 'petty_cash';
+  | 'petty_cash'
+  | 'budget';
 
 export type AlertActionIntent =
   | 'assign_boq'
@@ -335,4 +510,110 @@ export interface ProjectAlert {
   metricBadgeEn?: string;
   actionTarget?: AlertActionTarget;
 }
+
+export type FinancialDirection = 'receivable' | 'payable' | 'internal';
+
+export type GeneratedReportKind =
+  | 'client_claim'
+  | 'contractor_recovery_claim'
+  | 'supplier_recovery_claim'
+  | 'contractor_statement'
+  | 'supplier_statement'
+  | 'executive_summary'
+  | 'boq_profitability'
+  | 'materials_plan'
+  | 'supply_ledger'
+  | 'supply_variance'
+  | 'progress_report'
+  | 'petty_cash_report'
+  | 'supervisor_clearance'
+  | 'accounts_summary';
+
+export interface ReportTableColumn {
+  key: string;
+  label: string;
+  align?: 'start' | 'end' | 'center';
+  format?: 'text' | 'currency' | 'number' | 'percent';
+}
+
+export interface ReportDocumentTable {
+  title?: string;
+  columns: ReportTableColumn[];
+  rows: Array<Record<string, string | number>>;
+  totalsRow?: Record<string, string | number>;
+}
+
+export interface ReportDocumentKpi {
+  label: string;
+  value: string;
+  subValue?: string;
+  /** Compact single-line breakdown rows rendered cleanly below the primary figure (e.g. VAT & Excl. VAT) */
+  lines?: Array<{ label: string; value: string }>;
+  tone?: 'default' | 'teal' | 'emerald' | 'amber' | 'red';
+}
+
+export interface ReportDocumentCompanyDetails {
+  tradeName?: string;
+  crNumber?: string;
+  vatNumber?: string;
+  nationalAddress?: string;
+  generalManager?: string;
+}
+
+export interface ReportDocumentBankDetails {
+  bankName?: string;
+  beneficiaryName?: string;
+  accountNumber?: string;
+  iban?: string;
+  paymentTerms?: string;
+  transferRef?: string;
+}
+
+export interface ReportDocumentData {
+  id: string;
+  refNumber: string;
+  kind: GeneratedReportKind;
+  category: 'letter' | 'report';
+  financialDirection?: FinancialDirection;
+  sourceTab: ActiveTab;
+  createdAt: string;
+  issueDate: string;
+  /** True when dynamically computed from live project state (auto-synced in Reports) */
+  isLiveSynced?: boolean;
+  /** When true, omits company masthead and leaves top clearance for pre-printed company stationery */
+  letterheadMode?: boolean;
+  lang: Language;
+  title: string;
+  subtitle: string;
+  currency: string;
+  projectName: string;
+  quotationRef: string;
+  senderName: string;
+  companyDetails?: ReportDocumentCompanyDetails;
+  paymentBankDetails?: ReportDocumentBankDetails;
+  recipientName?: string;
+  recipientMeta?: string;
+  claimMode?: 'phase' | 'cumulative';
+  claimNumber?: string;
+  phaseLabel?: string;
+  letterSalutation?: string;
+  letterIntro?: string;
+  letterClosing?: string;
+  kpis: ReportDocumentKpi[];
+  tables: ReportDocumentTable[];
+  grandTotalValue?: number;
+  grandTotalLabel?: string;
+  amountInWords?: string;
+  notes?: string;
+  signatures: Array<{ role: string; name?: string }>;
+}
+
+export type DocumentStudioRequest =
+  | { kind: 'client_claim'; presetPhase?: string; sourceTab: ActiveTab }
+  | { kind: 'contractor_recovery_claim'; presetParty?: string; sourceTab: ActiveTab }
+  | { kind: 'supplier_recovery_claim'; presetParty?: string; sourceTab: ActiveTab }
+  | { kind: 'contractor_statement'; presetParty?: string; presetPhase?: string; sourceTab: ActiveTab }
+  | { kind: 'supplier_statement'; presetParty?: string; sourceTab: ActiveTab }
+  | { kind: 'preview'; document: ReportDocumentData };
+
 
