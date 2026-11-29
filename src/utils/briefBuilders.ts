@@ -155,7 +155,7 @@ export function buildBoqItemBrief(
         ]
       : []),
     {
-      label: isAr ? 'كمية العقد × سعر البيع' : 'Contract Qty × Sell Rate',
+      label: isAr ? 'كمية العقد × سعر المالك' : 'Contract Qty × Owner Rate',
       value: `${formatNumber(item.contractQty)} ${item.unit} × ${formatNumber(item.sellRateExclVat)} = ${formatCurrency(metric.totalSellExclVat, currency)}`,
     },
     {
@@ -479,7 +479,7 @@ export function buildProgressBrief(
           { label: isAr ? 'المرحلة' : 'Phase', value: pm.phaseName },
           { label: isAr ? 'المقاول' : 'Contractor', value: pm.subcontractorName || '—' },
           {
-            label: isAr ? 'سعر المصنعية المطبّق' : 'Applied Labor Rate',
+            label: isAr ? 'سعر المقاول المطبّق' : 'Applied Contractor Rate',
             value: formatCurrency(laborRate, currency),
           },
           {

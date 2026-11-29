@@ -33,6 +33,7 @@ export const ImpactPreviewCard: React.FC<ImpactPreviewCardProps> = ({ preview, l
         tone: TONE[m.tone ?? 'default'],
       }))}
       warnings={preview.warningMessage ? [preview.warningMessage] : []}
+      warningTone={preview.status === 'critical' ? 'red' : 'amber'}
     />
   );
 };

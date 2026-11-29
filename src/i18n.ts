@@ -251,7 +251,7 @@ export const TRANSLATIONS = {
     newOrExistingSupplier: 'اختر مورداً أو أضف جديداً',
     applySupplierToMaterials: 'تطبيق المورد على مواد البنود أيضاً',
     applyAssignmentBtn: 'تطبيق الإسناد',
-    updateLaborRateOptional: 'تعديل سعر المصنعية (اختياري)',
+    updateLaborRateOptional: 'تعديل سعر المقاول (اختياري)',
     defaultPrimaryFallback: 'المورد الأساسي للبند',
     // Labor Splits & Accounts Page
     splitLaborTitle: 'تقسيم بين مقاولين',
@@ -592,7 +592,7 @@ export const TRANSLATIONS = {
     newOrExistingSupplier: 'Select or add supplier',
     applySupplierToMaterials: 'Apply supplier to item materials too',
     applyAssignmentBtn: 'Apply',
-    updateLaborRateOptional: 'Update Labor Rate (optional)',
+    updateLaborRateOptional: 'Update contractor rate (optional)',
     defaultPrimaryFallback: 'Item primary supplier',
     // Labor Splits & Accounts Page
     splitLaborTitle: 'Split Across Contractors',

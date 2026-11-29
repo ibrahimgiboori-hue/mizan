@@ -2599,6 +2599,7 @@ function MainApp({
               onSavePartner={handleSavePartner}
               onBulkAssign={handleBulkAssign}
               onCreateModuleReport={handleCreateModuleReport}
+              onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               initialAction={pendingAction?.tab === 'boq' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
             />

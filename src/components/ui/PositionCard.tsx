@@ -26,6 +26,7 @@ export function PositionCard({
   subtitle,
   rows,
   warnings = [],
+  warningTone = 'red',
   onDetails,
 }: {
   lang: Language;
@@ -33,6 +34,7 @@ export function PositionCard({
   subtitle?: string;
   rows: PositionRow[];
   warnings?: string[];
+  warningTone?: 'red' | 'amber';
   onDetails?: () => void;
 }) {
   const ar = lang === 'ar';
@@ -41,7 +43,7 @@ export function PositionCard({
       <div className="px-4 py-3 border-b border-slate-200 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-bold text-slate-900 leading-snug">{title}</div>
-          {subtitle && <div className="text-xs text-slate-500 mt-0.5 truncate">{subtitle}</div>}
+          {subtitle && <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</div>}
         </div>
         {onDetails && (
           <button
@@ -72,9 +74,20 @@ export function PositionCard({
         })}
       </dl>
       {warnings.length > 0 && (
-        <div className="px-4 py-3 bg-red-50 border-t border-red-200 space-y-1">
+        <div
+          className={`px-4 py-3 border-t space-y-1 ${
+            warningTone === 'amber'
+              ? 'bg-amber-50 border-amber-200'
+              : 'bg-red-50 border-red-200'
+          }`}
+        >
           {warnings.map((w) => (
-            <div key={w} className="flex items-start gap-1.5 text-xs font-medium text-red-800">
+            <div
+              key={w}
+              className={`flex items-start gap-1.5 text-xs font-medium ${
+                warningTone === 'amber' ? 'text-amber-900' : 'text-red-800'
+              }`}
+            >
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               <span>{w}</span>
             </div>

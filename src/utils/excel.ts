@@ -777,7 +777,7 @@ export function exportCustomReport(
     const kDesc = lang === 'ar' ? 'الوصف' : 'Description';
     const kUnit = lang === 'ar' ? 'الوحدة' : 'Unit';
     const kQty = lang === 'ar' ? 'كمية العقد' : 'Contract Qty';
-    const kSell = lang === 'ar' ? 'سعر البيع (بدون ضريبة)' : 'Sell Rate Excl. VAT';
+    const kSell = lang === 'ar' ? 'سعر المالك (بدون ضريبة)' : 'Owner Rate Excl. VAT';
     const kUnitCost = lang === 'ar' ? 'التكلفة للوحدة' : 'Direct Unit Cost';
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
     const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل الضريبة)' : 'Contract Value Incl. VAT';
