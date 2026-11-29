@@ -13,6 +13,9 @@ import {
 } from '../types';
 import {
   computeAllBoqMetrics,
+  computeItemProgressPositions,
+  computeProjectAlerts,
+  ItemProgressPosition,
   computeBoqItemMetrics,
   formatCurrency,
   formatNumber,
@@ -101,6 +104,46 @@ export function ProgressModule({
   const [searchQuery, setSearchQuery] = useState('');
   const [contractorFilter, setContractorFilter] = useState('');
   const [itemFilter, setItemFilter] = useState('');
+  /** When set, the details view is the page of one item or one contractor. */
+  const [focusKind, setFocusKind] = useState<'item' | 'contractor' | null>(null);
+  const [homeTab, setHomeTab] = useState<'items' | 'contractors'>('items');
+  const openItemPage = (id: string) => {
+    setFocusKind('item');
+    setItemFilter(id);
+    setContractorFilter('');
+    setSearchQuery('');
+    onSubViewChange('details');
+  };
+  const openContractorPage = (name: string) => {
+    setFocusKind('contractor');
+    setContractorFilter(name);
+    setItemFilter('');
+    setSearchQuery('');
+    onSubViewChange('details');
+  };
+  const itemPositions = useMemo(() => computeItemProgressPositions(state), [state]);
+  const lateItems = useMemo(
+    () => new Set(computeProjectAlerts(state).filter((a) => a.category === 'progress_delay').map((a) => a.refCode)),
+    [state]
+  );
+  const contractorPositions = useMemo(() => {
+    const names = new Set(
+      [...getProjectPartnerNames(state, 'subcontractor'), ...state.progressMeasurements.map((p) => p.subcontractorName)]
+        .map((n) => n.trim())
+        .filter(Boolean)
+    );
+    return Array.from(names)
+      .map((name) => {
+        const rows = state.progressMeasurements.filter((p) => p.subcontractorName.trim() === name);
+        return {
+          name,
+          items: new Set(rows.map((p) => p.boqItemId)).size,
+          lastDate: rows.map((p) => p.date).sort().pop() ?? '',
+          ledger: computeContractorSettlementSummary(state, name),
+        };
+      })
+      .sort((a, b) => b.ledger.netBalanceInclVat - a.ledger.netBalanceInclVat || b.ledger.totalEarnedInclVat - a.ledger.totalEarnedInclVat);
+  }, [state]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [quickAddContractorOpen, setQuickAddContractorOpen] = useState(false);
@@ -233,7 +276,6 @@ export function ProgressModule({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAction?.nonce]);
 
-  const totalPayableExcl = round2(boqMetrics.reduce((s, m) => s + m.subcontractorPayableExclVat, 0));
   const totalPayableIncl = round2(boqMetrics.reduce((s, m) => s + m.subcontractorPayableInclVat, 0));
   const totalSell = boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0);
   // Value-weighted: a big item counts more than a small one
@@ -596,6 +638,9 @@ export function ProgressModule({
       })
       .sort((a, b) => b.date.localeCompare(a.date));
     const rows = filtered.map((pm) => ({ pm, boq: state.boqItems.find((b) => b.id === pm.boqItemId), pay: getMeasurementPayable(state, pm) }));
+    const focusItem = focusKind === 'item' ? itemPositions.find((p) => p.boqItem.id === itemFilter) : undefined;
+    const focusContractor = focusKind === 'contractor' ? contractorPositions.find((c) => c.name === contractorFilter) : undefined;
+    const fq = (n: number) => formatNumber(n, Number.isInteger(round2(n)) ? 0 : 2);
     const fIncl = round2(rows.reduce((s, r) => s + r.pay.incl, 0));
     const fExcl = round2(rows.reduce((s, r) => s + r.pay.excl, 0));
 
@@ -613,23 +658,45 @@ export function ProgressModule({
     return (
       <div className="space-y-5">
         <PrintHeader
-          title={`${t(lang, 'progressTitle')} — ${lang === 'ar' ? state.projectInfo.projectNameAr : state.projectInfo.projectNameEn}`}
+          title={`${focusItem ? focusItem.boqItem.itemCode : focusContractor ? focusContractor.name : t(lang, 'progressTitle')} — ${lang === 'ar' ? state.projectInfo.projectNameAr : state.projectInfo.projectNameEn}`}
           subtitle={`${state.projectInfo.quotationRef}${contractorFilter ? ` · ${contractorFilter}` : ''}${dateFrom || dateTo ? ` · ${dateFrom || '…'} → ${dateTo || '…'}` : ''}`}
         />
         <DetailsViewHeader
           lang={lang}
-          title={L('سجل قياسات الإنجاز', 'Progress measurement records')}
-          onBack={() => onSubViewChange('home')}
+          title={
+            focusItem
+              ? `${focusItem.boqItem.itemCode} · ${(lang === 'ar' ? focusItem.boqItem.descriptionAr : focusItem.boqItem.descriptionEn) || ''}`
+              : focusContractor
+              ? focusContractor.name
+              : L('سجل قياسات الإنجاز', 'Progress measurement records')
+          }
+          onBack={() => {
+            setFocusKind(null);
+            setItemFilter('');
+            setContractorFilter('');
+            onSubViewChange('home');
+          }}
           actions={
             <>
               <ExportPrintButtons lang={lang} onExport={handleExport} />
-              {logButton}
+              {focusItem ? (
+                <button
+                  type="button"
+                  onClick={() => gate('log_progress', () => openNewEntry(focusItem.boqItem.id))}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t(lang, 'logMeasurement')}</span>
+                </button>
+              ) : (
+                logButton
+              )}
             </>
           }
         />
 
         <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className={`flex flex-wrap items-center gap-3 ${focusKind ? 'hidden' : ''}`}>
             <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={t(lang, 'searchProgress')} />
             <select value={itemFilter} onChange={(e) => setItemFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg max-w-[280px]">
               <option value="">{t(lang, 'allItems')}</option>
@@ -663,6 +730,59 @@ export function ProgressModule({
           />
         </div>
 
+        {focusItem && (
+          <div className="max-w-xl">
+            <PositionCard
+              lang={lang}
+              title={L('ملخص البند', 'Item summary')}
+              rows={[
+                {
+                  label: L('المنفذ', 'Executed'),
+                  now: L(
+                    `${fq(focusItem.executedQty)} من ${fq(focusItem.boqItem.contractQty)} ${focusItem.boqItem.unit} · ${focusItem.completionPct.toFixed(0)}%`,
+                    `${fq(focusItem.executedQty)} of ${fq(focusItem.boqItem.contractQty)} ${focusItem.boqItem.unit} · ${focusItem.completionPct.toFixed(0)}%`
+                  ),
+                  tone: focusItem.isOverContract ? 'red' : 'default',
+                },
+                { label: L('عدد القياسات', 'Measurements'), now: String(focusItem.measurements) },
+                { label: L('المقاولون', 'Contractors'), now: focusItem.contractors.join('، ') || '—' },
+                { label: L('قيمة المنجز للمالك (قبل الضريبة)', 'Billable to client (excl. VAT)'), now: formatNumber(focusItem.billableExclVat) },
+                { label: L('مستحقات المقاولين (شامل الضريبة)', 'Contractor dues (incl. VAT)'), now: formatNumber(focusItem.earnedInclVat) },
+                {
+                  label: focusItem.laborBudgetExclVat > 0
+                    ? L(`من ميزانية المصنعية (${formatNumber(focusItem.laborBudgetExclVat, 0)})`, `Of labor budget (${formatNumber(focusItem.laborBudgetExclVat, 0)})`)
+                    : L('من ميزانية المصنعية', 'Of labor budget'),
+                  now: focusItem.laborBudgetExclVat > 0 ? `${focusItem.laborUsedPct.toFixed(0)}%` : '—',
+                  tone: focusItem.laborUsedPct > 100 ? 'red' : 'default',
+                },
+              ]}
+              warnings={lateItems.has(focusItem.boqItem.itemCode) ? [L('الإنجاز في هذا البند متأخر.', 'Progress on this item is behind.')] : []}
+            />
+          </div>
+        )}
+        {focusContractor && (
+          <div className="max-w-xl">
+            <PositionCard
+              lang={lang}
+              title={L('ملخص المقاول', 'Contractor summary')}
+              rows={[
+                { label: L('البنود', 'Items'), now: String(focusContractor.items) },
+                { label: L('المستحقات (شامل الضريبة)', 'Earned (incl. VAT)'), now: formatNumber(focusContractor.ledger.totalEarnedInclVat) },
+                ...(focusContractor.ledger.totalRetentionInclVat > 0.01
+                  ? [{ label: L('المحتجز', 'Retention'), now: formatNumber(focusContractor.ledger.totalRetentionInclVat) }]
+                  : []),
+                { label: L('المدفوع', 'Paid'), now: formatNumber(focusContractor.ledger.totalPaidInclVat), tone: 'emerald' as const },
+                {
+                  label: L('المستحق صرفه الآن', 'Due now'),
+                  now: formatNumber(focusContractor.ledger.netBalanceInclVat),
+                  tone: (focusContractor.ledger.netBalanceInclVat > 0.01 ? 'red' : 'emerald') as PositionRow['tone'],
+                },
+                { label: L('آخر قياس', 'Last measurement'), now: focusContractor.lastDate || '—' },
+              ]}
+            />
+          </div>
+        )}
+        {!focusKind && (
         <LedgerStatStrip
           items={[
             { label: L('عدد القياسات', 'Measurements'), value: String(filtered.length) },
@@ -670,6 +790,7 @@ export function ProgressModule({
             { label: L('المستحق شامل الضريبة', 'Earned incl. VAT'), value: formatCurrency(fIncl, currency), tone: 'teal' },
           ]}
         />
+        )}
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
@@ -853,64 +974,178 @@ export function ProgressModule({
             value: `${overallCompletionPct.toFixed(1)}%`,
             tone: 'teal',
             progressPct: overallCompletionPct,
-            subValue: L('مرجّح بقيمة البنود', 'Weighted by item value'),
           },
           {
-            label: `${t(lang, 'subcontractorPayable')} (${t(lang, 'exclVat')})`,
-            value: formatCurrency(totalPayableExcl, currency),
-            subValue: L(`${state.progressMeasurements.length} قياس مسجل`, `${state.progressMeasurements.length} measurements`),
+            label: L('قيمة المنجز للمالك', 'Billable to client'),
+            value: formatCurrency(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)), currency),
+            subValue: L('قبل الضريبة', 'Excl. VAT'),
           },
           {
-            label: L('المستحق شامل الضريبة', 'Earned incl. VAT'),
+            label: L('مستحقات المقاولين', 'Contractor dues'),
             value: formatCurrency(totalPayableIncl, currency),
-            tone: 'teal',
+            subValue: L('شامل الضريبة', 'Incl. VAT'),
+          },
+          {
+            label: L('المستحق صرفه للمقاولين', 'Due to contractors now'),
+            value: formatCurrency(round2(contractorPositions.reduce((s, c) => s + Math.max(0, c.ledger.netBalanceInclVat), 0)), currency),
+            tone: contractorPositions.some((c) => c.ledger.netBalanceInclVat > 0.01) ? 'red' : 'emerald',
           },
         ]}
       />
 
-      {boqMetrics.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
-            {L('إنجاز البنود', 'Progress by Item')}
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {boqMetrics.map((m) => (
-              <li key={m.boqItem.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setItemFilter(m.boqItem.id);
-                    setContractorFilter('');
-                    setSearchQuery('');
-                    onSubViewChange('details');
-                  }}
-                  className="w-full px-5 py-3 grid grid-cols-[auto_1fr] sm:grid-cols-[5rem_1fr_12rem] items-center gap-x-4 gap-y-1.5 text-start hover:bg-slate-50"
-                >
-                  <span className="font-mono-num text-xs font-bold text-slate-900">{m.boqItem.itemCode}</span>
-                  <span className="text-sm text-slate-800 truncate">{lang === 'ar' ? m.boqItem.descriptionAr : m.boqItem.descriptionEn}</span>
-                  <span className="col-span-2 sm:col-span-1 flex items-center gap-2">
-                    <span className="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <span className="block bg-teal-600 h-full" style={{ width: `${m.completionPct}%` }} />
-                    </span>
-                    <span className="font-mono-num text-xs font-semibold text-slate-700 w-12 text-end">{m.completionPct.toFixed(0)}%</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl">
+        {(
+          [
+            ['items', L('حسب البند', 'By item'), itemPositions.length],
+            ['contractors', L('حسب المقاول', 'By contractor'), contractorPositions.length],
+          ] as const
+        ).map(([id, label, count]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setHomeTab(id)}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
+              homeTab === id ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {label}
+            <span className="font-mono-num text-[11px] text-slate-500">({count})</span>
+          </button>
+        ))}
+      </div>
+
+      {homeTab === 'items' ? (
+        <ItemsProgressTable lang={lang} positions={itemPositions} lateItems={lateItems} onOpen={openItemPage} />
+      ) : (
+        <ContractorsProgressTable lang={lang} positions={contractorPositions} onOpen={openContractorPage} />
       )}
 
       <ViewDetailsButton
         lang={lang}
         count={state.progressMeasurements.length}
         onClick={() => {
+          setFocusKind(null);
           setItemFilter('');
           setContractorFilter('');
           setSearchQuery('');
           onSubViewChange('details');
         }}
       />
+    </div>
+  );
+}
+
+const fmtQ = (n: number) => formatNumber(n, Number.isInteger(round2(n)) ? 0 : 2);
+
+/** One line per BOQ item: execution, value to the client, contractor dues and labor-budget share. */
+function ItemsProgressTable({
+  lang,
+  positions,
+  lateItems,
+  onOpen,
+}: {
+  lang: Language;
+  positions: ItemProgressPosition[];
+  lateItems: Set<string>;
+  onOpen: (id: string) => void;
+}) {
+  const ar = lang === 'ar';
+  if (positions.length === 0) return null;
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-start border-collapse">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              <th className={`${TH} text-start`}>{ar ? 'البند' : 'Item'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'المنفذ' : 'Executed'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'للمالك' : 'Billable'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'مستحقات المقاولين' : 'Contractor dues'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'من ميزانية المصنعية' : 'Of labor budget'}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {positions.map((p) => {
+              const late = lateItems.has(p.boqItem.itemCode);
+              return (
+                <tr key={p.boqItem.id} onClick={() => onOpen(p.boqItem.id)} className="cursor-pointer hover:bg-slate-50/70">
+                  <td className={`${TD} min-w-[220px]`}>
+                    <div className="font-medium text-slate-900 leading-snug">
+                      <span className="font-mono-num text-slate-500">{p.boqItem.itemCode}</span>{' '}
+                      {(ar ? p.boqItem.descriptionAr : p.boqItem.descriptionEn) || ''}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {p.contractors.length > 0 ? p.contractors.join('، ') : ar ? 'لم يبدأ' : 'Not started'}
+                      {late && <span className="text-amber-800 font-semibold">{ar ? ' · متأخر' : ' · behind'}</span>}
+                    </div>
+                  </td>
+                  <td className={`${TD} text-end whitespace-nowrap`}>
+                    <div className={`font-mono-num ${p.isOverContract ? 'text-red-700 font-semibold' : 'text-slate-700'}`}>
+                      {ar
+                        ? `${fmtQ(p.executedQty)} من ${fmtQ(p.boqItem.contractQty)} ${p.boqItem.unit}`
+                        : `${fmtQ(p.executedQty)} of ${fmtQ(p.boqItem.contractQty)} ${p.boqItem.unit}`}
+                    </div>
+                    <div className="mt-1 h-1 w-24 ms-auto bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-teal-600" style={{ width: `${Math.min(100, p.completionPct)}%` }} />
+                    </div>
+                  </td>
+                  <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{p.billableExclVat > 0 ? formatNumber(p.billableExclVat) : '—'}</td>
+                  <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{p.earnedInclVat > 0 ? formatNumber(p.earnedInclVat) : '—'}</td>
+                  <td className={`${TD} text-end font-mono-num whitespace-nowrap font-semibold ${p.laborUsedPct > 100 ? 'text-red-700' : 'text-slate-700'}`}>
+                    {p.laborBudgetExclVat > 0 ? `${p.laborUsedPct.toFixed(0)}%` : '—'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** One line per contractor: dues, payments and what is due now. */
+function ContractorsProgressTable({
+  lang,
+  positions,
+  onOpen,
+}: {
+  lang: Language;
+  positions: Array<{ name: string; items: number; lastDate: string; ledger: ReturnType<typeof computeContractorSettlementSummary> }>;
+  onOpen: (name: string) => void;
+}) {
+  const ar = lang === 'ar';
+  if (positions.length === 0) return null;
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-start border-collapse">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              <th className={`${TH} text-start`}>{ar ? 'المقاول' : 'Contractor'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'البنود' : 'Items'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'المستحقات' : 'Earned'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'المدفوع' : 'Paid'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'المستحق الآن' : 'Due now'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'آخر قياس' : 'Last'}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {positions.map((c) => (
+              <tr key={c.name} onClick={() => onOpen(c.name)} className="cursor-pointer hover:bg-slate-50/70">
+                <td className={`${TD} min-w-[200px] font-medium text-slate-900`}>{c.name}</td>
+                <td className={`${TD} text-end font-mono-num`}>{c.items || '—'}</td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{formatNumber(c.ledger.totalEarnedInclVat)}</td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap text-emerald-700`}>{formatNumber(c.ledger.totalPaidInclVat)}</td>
+                <td className={`${TD} text-end font-mono-num whitespace-nowrap font-semibold ${c.ledger.netBalanceInclVat > 0.01 ? 'text-red-700' : c.ledger.netBalanceInclVat < -0.01 ? 'text-amber-700' : 'text-slate-400'}`}>
+                  {Math.abs(c.ledger.netBalanceInclVat) > 0.01 ? formatNumber(c.ledger.netBalanceInclVat) : '—'}
+                </td>
+                <td className={`${TD} text-end font-mono-num text-xs text-slate-500 whitespace-nowrap`}>{c.lastDate || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

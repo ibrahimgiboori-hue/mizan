@@ -662,6 +662,46 @@ export function computeMaterialPositions(state: ProjectState): MaterialPosition[
   return out;
 }
 
+export interface ItemProgressPosition {
+  boqItem: BoqItem;
+  measurements: number;
+  executedQty: number;
+  completionPct: number;
+  contractors: string[];
+  lastDate: string;
+  /** Value billable to the client (capped at the contract qty), Excl. VAT */
+  billableExclVat: number;
+  /** Contractor dues earned on this item */
+  earnedExclVat: number;
+  earnedInclVat: number;
+  /** Planned labor cost of the item and how much of it the executed work has used */
+  laborBudgetExclVat: number;
+  laborUsedPct: number;
+  isOverContract: boolean;
+}
+
+/** Everything about one BOQ item's execution: quantities, value to the client, and contractor dues. */
+export function computeItemProgressPositions(state: ProjectState): ItemProgressPosition[] {
+  return computeAllBoqMetrics(state).map((m) => {
+    const rows = state.progressMeasurements.filter((p) => p.boqItemId === m.boqItem.id);
+    const laborBudgetExclVat = round2(getTotalLaborCost(m.boqItem));
+    return {
+      boqItem: m.boqItem,
+      measurements: rows.length,
+      executedQty: m.cumulativeExecutedQty,
+      completionPct: m.completionPct,
+      contractors: Array.from(new Set(rows.map((p) => p.subcontractorName.trim()).filter(Boolean))),
+      lastDate: rows.map((p) => p.date).sort().pop() ?? '',
+      billableExclVat: round2(Math.min(m.cumulativeExecutedQty, m.boqItem.contractQty) * m.boqItem.sellRateExclVat),
+      earnedExclVat: m.subcontractorPayableExclVat,
+      earnedInclVat: m.subcontractorPayableInclVat,
+      laborBudgetExclVat,
+      laborUsedPct: laborBudgetExclVat > 0 ? round2((m.subcontractorPayableExclVat / laborBudgetExclVat) * 100) : 0,
+      isOverContract: m.cumulativeExecutedQty > m.boqItem.contractQty + 0.001,
+    };
+  });
+}
+
 export function computeMaterialVariances(state: ProjectState): MaterialVarianceAlert[] {
   const boqMetricsMap = new Map<string, ComputedBoqMetrics>();
   for (const m of computeAllBoqMetrics(state)) {
