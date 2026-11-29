@@ -21,6 +21,8 @@ import {
   expenseInclVat,
   formatCurrency,
   formatNumber,
+  getBillableQtyMap,
+  getContractTerms,
   getEffectiveLaborUnitRate,
   getExpenseAmounts,
   getMeasurementPayable,
@@ -194,9 +196,10 @@ export function buildClientClaimDocument(
   const targetPhase = opts.phaseName?.trim() || '';
 
   // Determine chronological order of measurements so "previous" vs "current phase" is exact
-  const allMeasurements = [...state.progressMeasurements].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)
-  );
+  const billable = getBillableQtyMap(state);
+  const allMeasurements = [...state.progressMeasurements]
+    .map((p) => ({ ...p, newlyExecutedQty: billable.get(p.id) ?? 0 }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   // Find earliest date of targetPhase (if phase mode) to split prior vs current
   const targetPhaseEntries = targetPhase
     ? allMeasurements.filter((p) => p.phaseName.trim() === targetPhase)
@@ -293,7 +296,29 @@ export function buildClientClaimDocument(
   const effectivePriorCollected = opts.includeVat
     ? priorCollectedIncl
     : round2(priorCollectedIncl / (1 + (state.projectInfo.vatRate ?? 0.15)));
-  const netClaimDue = round2(Math.max(0, grossClaimIncl - effectivePriorCollected));
+  // Contract deductions: retention and advance-payment recovery
+  const terms = getContractTerms(state);
+  const toDocBasis = (incl: number) =>
+    opts.includeVat ? incl : round2(incl / (1 + (state.projectInfo.vatRate ?? 0.15)));
+  const retentionDeduction =
+    opts.mode === 'phase'
+      ? matchedPhaseStatus
+        ? toDocBasis(matchedPhaseStatus.retentionInclVat)
+        : round2((grossClaimIncl * terms.clientRetentionPct) / 100)
+      : terms.retentionReleased
+      ? 0
+      : toDocBasis(clientCollections.totalRetentionInclVat);
+  const advanceDeduction =
+    opts.mode === 'phase'
+      ? matchedPhaseStatus
+        ? toDocBasis(matchedPhaseStatus.advanceRecoveryInclVat)
+        : 0
+      : toDocBasis(clientCollections.totalAdvanceRecoveredInclVat);
+  const hasDeductions =
+    retentionDeduction > 0.01 || advanceDeduction > 0.01 || effectivePriorCollected > 0.01;
+  const netClaimDue = round2(
+    Math.max(0, grossClaimIncl - retentionDeduction - advanceDeduction - effectivePriorCollected)
+  );
   const installmentNumber = priorPaymentsCount + 1;
   const installmentLabel = formatInstallmentLabel(installmentNumber, lang);
   const isFollowUpInstallment = priorPaymentsCount > 0;
@@ -399,7 +424,7 @@ export function buildClientClaimDocument(
               },
             ]
           : []),
-        ...(effectivePriorCollected > 0.01
+        ...(hasDeductions
           ? [
               {
                 item: isAr
@@ -407,6 +432,30 @@ export function buildClientClaimDocument(
                   : 'Gross Certified Total',
                 amount: grossClaimIncl,
               },
+            ]
+          : []),
+        ...(retentionDeduction > 0.01
+          ? [
+              {
+                item: isAr
+                  ? `يُخصم: محتجزات ضمان (${terms.clientRetentionPct}%)`
+                  : `Less: Retention (${terms.clientRetentionPct}%)`,
+                amount: -retentionDeduction,
+              },
+            ]
+          : []),
+        ...(advanceDeduction > 0.01
+          ? [
+              {
+                item: isAr
+                  ? `يُخصم: استرداد الدفعة المقدمة (${terms.advanceRecoveryPct}%)`
+                  : `Less: Advance Recovery (${terms.advanceRecoveryPct}%)`,
+                amount: -advanceDeduction,
+              },
+            ]
+          : []),
+        ...(effectivePriorCollected > 0.01
+          ? [
               {
                 item: isAr
                   ? `يُخصم: الدفعات المحصّلة سابقاً (${priorPaymentsCount} دفعة)`

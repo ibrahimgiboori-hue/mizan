@@ -41,6 +41,7 @@ import {
   formatNumber,
   getMeasurementPayable,
   getPartnerVatRate,
+  getSubcontractorPayableFactor,
   getSubcontractorRateForItem,
   round2,
 } from '../utils/calculations';
@@ -54,6 +55,8 @@ import { findPartnerProfile, formatPartnerSummary, getProjectPartnerNames } from
 import { FocusedEntryView, INPUT_CLS, LABEL_CLS, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { FieldError } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { dateProblem } from '../utils/workflowRules';
+import { useWorkflowGate } from './ui/WorkflowGate';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import {
   computeClientCollectionsSummary,
@@ -151,6 +154,7 @@ export function AccountsModule({
 }: AccountsModuleProps) {
   const currency = state.projectInfo.currency || 'SAR';
   const { confirm, toast } = useFeedback();
+  const gate = useWorkflowGate();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
 
   const [accountType, setAccountType] = useState<'subcontractors' | 'suppliers' | 'client'>('subcontractors');
@@ -271,7 +275,7 @@ export function AccountsModule({
           const assignedInclVat = round2(assignedExclVat * (1 + partyVat));
           const earnedExclVat = round2(executedQty * effectiveRate);
           const earnedInclVat = round2(earnedExclVat * (1 + partyVat));
-          const remainingInclVat = round2(earnedInclVat - itemPaidInclVat);
+          const remainingInclVat = round2(earnedInclVat * getSubcontractorPayableFactor(state) - itemPaidInclVat);
 
           assignedItems.push({
             boqItemId: boq.id,
@@ -310,7 +314,8 @@ export function AccountsModule({
         assignedItems.reduce((s, r) => s + r.paidInclVat, 0)
       );
       const unallocatedPaidInclVat = round2(paidInclVat - allocatedPaidInclVat);
-      const netBalanceDueInclVat = round2(earnedInclVat - paidInclVat);
+      const retentionInclVat = round2(earnedInclVat * (1 - getSubcontractorPayableFactor(state)));
+      const netBalanceDueInclVat = round2(earnedInclVat - retentionInclVat - paidInclVat);
       const measurementsCount = state.progressMeasurements.filter(
         (pm) => pm.subcontractorName === name
       ).length;
@@ -426,7 +431,12 @@ export function AccountsModule({
     [supplierAccounts]
   );
 
-  const openSubPaymentModal = (
+  const openSubPaymentModal = (contractorName: string, suggestedBalance = 0, presetPhase = '') =>
+    gate('pay_contractor', () => openSubPaymentModalNow(contractorName, suggestedBalance, presetPhase), {
+      partnerName: contractorName,
+    });
+
+  const openSubPaymentModalNow = (
     contractorName: string,
     suggestedBalance = 0,
     presetPhase = ''
@@ -511,6 +521,8 @@ export function AccountsModule({
     setFormError(null);
     const amt = round2(clientReceiptAmount);
     if (amt <= 0) return setFormError(L('أدخل مبلغ التحصيل.', 'Enter the collected amount.'));
+    const dErr = dateProblem(state, clientReceiptDate, lang);
+    if (dErr) return setFormError(dErr);
     if (editingClientReceiptId) {
       const orig = clientReceipts.find((r) => r.id === editingClientReceiptId);
       if (orig) {
@@ -569,6 +581,8 @@ export function AccountsModule({
     setFormError(null);
     if (!subPayContractor.trim()) return setFormError(L('اختر المقاول.', 'Choose the subcontractor.'));
     if (subPayAmount <= 0) return setFormError(L('أدخل مبلغ الدفعة.', 'Enter the amount.'));
+    const subDateErr = dateProblem(state, subPayDate, lang);
+    if (subDateErr) return setFormError(subDateErr);
     const paidVal = round2(subPayAmount);
     if (editingSubPaymentId) {
       const orig = subcontractorPayments.find((p) => p.id === editingSubPaymentId);
@@ -631,6 +645,8 @@ export function AccountsModule({
     setFormError(null);
     if (!supPayDeliveryId) return;
     if (supPayAmount <= 0) return setFormError(L('أدخل مبلغ الدفعة.', 'Enter the amount.'));
+    const supDateErr = dateProblem(state, supPayDate, lang);
+    if (supDateErr) return setFormError(supDateErr);
     const paidVal = round2(supPayAmount);
     const target = supplyMetrics.find((sm) => sm.delivery.id === supPayDeliveryId);
     const editingPay = editingSupPaymentId ? target?.delivery.payments.find((p) => p.id === editingSupPaymentId) : undefined;
@@ -2790,6 +2806,7 @@ export function AccountsModule({
                               }`}
                             >
                               {formatCurrency(sm.remainingBalanceInclVat, currency)}
+{sm.overpaidInclVat > 0.01 && (<div className="text-[11px] font-semibold text-amber-700">{lang === 'ar' ? 'دفعة زائدة' : 'Overpaid'} {formatCurrency(sm.overpaidInclVat, currency)}</div>)}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
                               <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
@@ -2939,6 +2956,7 @@ export function AccountsModule({
                           </td>
                           <td className="py-3 px-4 text-end font-mono-num font-bold text-red-700 whitespace-nowrap">
                             {formatCurrency(rm.remainingBalanceInclVat, currency)}
+{rm.overpaidInclVat > 0.01 && (<div className="text-[11px] font-semibold text-amber-700">{lang === 'ar' ? 'دفعة زائدة' : 'Overpaid'} {formatCurrency(rm.overpaidInclVat, currency)}</div>)}
                           </td>
                         </tr>
                       ))}

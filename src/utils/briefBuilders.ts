@@ -13,6 +13,7 @@ import {
   expenseInclVat,
   formatCurrency,
   formatNumber,
+  getBillableQtyMap,
   getEffectiveLaborUnitRate,
   getMeasurementPayable,
   getPartnerVatRate,
@@ -47,14 +48,15 @@ function computeClientCollectedForBoqItem(
 
   const clientSummary = computeClientCollectionsSummary(state);
   const phaseMap = new Map(clientSummary.phases.map((ph) => [ph.phaseName, ph]));
+  const billable = getBillableQtyMap(state);
 
   let executedGrossInclVat = 0;
   let collectedInclVat = 0;
 
   for (const pm of itemPms) {
-    const pmGross = round2(pm.newlyExecutedQty * sellRateExclVat * (1 + vatRate));
+    const pmGross = round2((billable.get(pm.id) ?? 0) * sellRateExclVat * (1 + vatRate));
     executedGrossInclVat = round2(executedGrossInclVat + pmGross);
-    const phaseInfo = phaseMap.get(pm.phaseName.trim());
+    const phaseInfo = phaseMap.get(pm.phaseName.trim() || '—');
     if (phaseInfo && phaseInfo.grossInclVat > 0) {
       const ratio = Math.min(1, Math.max(0, phaseInfo.collectedInclVat / phaseInfo.grossInclVat));
       collectedInclVat = round2(collectedInclVat + pmGross * ratio);
@@ -434,7 +436,7 @@ export function buildProgressBrief(
   const pay = getMeasurementPayable(state, pm);
   const laborRate = boq ? getSubcontractorRateForItem(boq, pm.subcontractorName) : 0;
   const clientGrossIncl = round2(
-    pm.newlyExecutedQty * (boq?.sellRateExclVat ?? 0) * (1 + vatRate)
+    (getBillableQtyMap(state).get(pm.id) ?? 0) * (boq?.sellRateExclVat ?? 0) * (1 + vatRate)
   );
   const totalExecutedOnItem = round2(
     state.progressMeasurements

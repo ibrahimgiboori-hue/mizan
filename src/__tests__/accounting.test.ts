@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import type { ProjectState } from '../types';
+import {
+  computeBoqItemMetrics,
+  computeBudgetControlSummary,
+  computeEquipmentRentalMetrics,
+  computePettyCashSummary,
+  computeProjectAlerts,
+  computeSupplyMetrics,
+  getCustodyPosition,
+  getEffectiveLaborUnitRate,
+} from '../utils/calculations';
+import {
+  computeClientCollectionsSummary,
+  computeContractorSettlementSummary,
+  computeProjectCashPosition,
+} from '../utils/settlementLedger';
+
+const project = (): ProjectState => ({
+  projectInfo: {
+    quotationRef: 'Q', projectNameAr: '', projectNameEn: '', clientName: '', location: '',
+    projectMode: 'Supply & Install', currency: 'SAR', vatRate: 0.15, siteSupervisor: '', startDate: '2026-01-01',
+  },
+  boqItems: [{
+    id: 'b1', itemCode: '1', descriptionAr: '', descriptionEn: '', scopeType: 'Supply & Install', unit: 'm2',
+    contractQty: 1000, sellRateExclVat: 100, laborSubcontractorName: 'A', laborUnitRate: 20,
+    primarySupplierName: 'S', pettyCashUnitAllowance: 0,
+  }],
+  materialRecipes: [{ id: 'm1', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 1, approvedUnitPriceExclVat: 30 }],
+  supplyDeliveries: [], progressMeasurements: [], pettyCashCustodies: [], pettyCashExpenses: [],
+  subcontractorPayments: [], clientReceipts: [], partners: [],
+});
+
+describe('budget & profit', () => {
+  it('reports zero actual cost before any transaction', () => {
+    expect(computeBudgetControlSummary(project()).actualTotalCostExclVat).toBe(0);
+  });
+
+  it('projected profit follows the BOQ estimate, not the policy target', () => {
+    const s = project();
+    s.materialRecipes[0].approvedUnitPriceExclVat = 10;
+    // contract 100,000; materials 10,000; labor 20,000; equipment/petty/other caps 5% each = 15,000
+    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(55000);
+  });
+
+  it('actual overspend above estimate lowers projected profit', () => {
+    const s = project();
+    s.supplyDeliveries = [{
+      id: 'd', date: '2026-01-02', boqItemId: 'b1', materialId: 'm1', deliveredQty: 1000,
+      actualUnitPriceExclVat: 40, supplierName: 'S', isAlternativeSupplier: false,
+      paymentMethod: 'Single Payment', payments: [], notes: '',
+    }];
+    const sum = computeBudgetControlSummary(s);
+    expect(sum.actualTotalCostExclVat).toBe(40000);
+    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000 + 15000);
+  });
+
+  it('closed project profit = contract - actual cost', () => {
+    const s = project();
+    s.projectInfo.projectStatus = 'completed';
+    s.progressMeasurements = [{ id: 'p', date: '2026-01-03', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 1000, notes: '' }];
+    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(100000 - 20000);
+  });
+});
+
+describe('BOQ cost', () => {
+  it('unallocated split qty is costed at the base labor rate', () => {
+    const s = project();
+    s.boqItems[0].laborSplits = [{ id: 'l', subcontractorName: 'A', allocatedQty: 500, laborUnitRate: 20 }];
+    expect(getEffectiveLaborUnitRate(s.boqItems[0])).toBe(20);
+  });
+
+  it('item total does not drift from rounding the unit cost first', () => {
+    const s = project();
+    s.boqItems[0].contractQty = 3;
+    s.boqItems[0].laborUnitRate = 0;
+    s.materialRecipes[0].approvedUnitPriceExclVat = 1 / 3 * 100; // 33.333...
+    expect(computeBoqItemMetrics(s.boqItems[0], s).totalDirectCostExclVat).toBe(100);
+  });
+});
+
+describe('equipment', () => {
+  it('30 days on a monthly rate equals exactly one month', () => {
+    const s = project();
+    s.equipmentRentals = [{ id: 'r', equipmentName: 'c', lessorName: 'L', startDate: '2026-01-01', returnDate: '2026-01-30', rateType: 'monthly', rateExclVat: 10000, payments: [], notes: '' }];
+    expect(computeEquipmentRentalMetrics(s)[0].totalExclVat).toBe(10000);
+  });
+});
+
+describe('petty cash', () => {
+  it('handover between supervisors is not counted as new cash issued', () => {
+    const s = project();
+    s.pettyCashCustodies = [
+      { id: 'c1', custodyRef: 'C1', date: '2026-01-01', supervisorName: 'X', issuedAmountInclVat: 5000, status: 'Settled', settledAmountInclVat: 2000, carriedForwardAmountInclVat: 0, notes: '' },
+      { id: 'c2', custodyRef: 'C2', date: '2026-01-10', supervisorName: 'Y', issuedAmountInclVat: 3000, status: 'Active', settledAmountInclVat: 0, carriedForwardAmountInclVat: 0, notes: '', isHandover: true },
+    ];
+    expect(computePettyCashSummary(s).totalIssuedInclVat).toBe(5000);
+  });
+});
+
+describe('client collections', () => {
+  it('work without a phase name is still a collectable phase', () => {
+    const s = project();
+    s.progressMeasurements = [{ id: 'p', date: '2026-01-03', boqItemId: 'b1', phaseName: '', subcontractorName: 'A', newlyExecutedQty: 100, notes: '' }];
+    s.clientReceipts = [{ id: 'r', date: '2026-01-04', amountInclVat: 11500, note: '' }];
+    const c = computeClientCollectionsSummary(s);
+    expect(c.phases.reduce((a, p) => a + p.grossExclVat, 0)).toBe(c.totalGrossExclVat);
+    expect(c.eligiblePhases).toHaveLength(0);
+  });
+});
+
+
+const withWork = (qty: number, phase = 'P1'): ProjectState => {
+  const s = project();
+  s.progressMeasurements = [{ id: 'p1', date: '2026-01-03', boqItemId: 'b1', phaseName: phase, subcontractorName: 'A', newlyExecutedQty: qty, notes: '' }];
+  return s;
+};
+
+describe('round 2: overpayment, billing cap, VAT cost, custody, retention, cash', () => {
+  it('overpaid supplier invoice is kept as credit', () => {
+    const s = project();
+    s.supplyDeliveries = [{
+      id: 'd', date: '2026-01-02', boqItemId: 'b1', materialId: 'm1', deliveredQty: 10,
+      actualUnitPriceExclVat: 30, supplierName: 'S', isAlternativeSupplier: false,
+      paymentMethod: 'Single Payment', payments: [{ id: 'p', date: '2026-01-02', amountInclVat: 1000, note: '' }], notes: '',
+    }];
+    const m = computeSupplyMetrics(s)[0];
+    expect(m.remainingBalanceInclVat).toBe(0);
+    expect(m.overpaidInclVat).toBe(655);
+    expect(computeProjectAlerts(s, '2026-01-05').some((a) => a.id === 'supplier-credit-S')).toBe(true);
+  });
+
+  it('client is billed only up to the contract qty', () => {
+    const c = computeClientCollectionsSummary(withWork(1300));
+    expect(c.totalGrossExclVat).toBe(100000);
+    expect(computeProjectAlerts(withWork(1300), '2026-01-05').some((a) => a.id === 'over-contract-b1')).toBe(true);
+  });
+
+  it('VAT-inclusive cost adds no VAT for an exempt subcontractor', () => {
+    const s = project();
+    s.partners = [{ id: 'x', role: 'subcontractor', entityType: 'individual', name: 'A' }];
+    // materials 30,000 × 1.15 + labor 20,000 × 1.00
+    expect(computeBoqItemMetrics(s.boqItems[0], s).totalDirectCostInclVat).toBe(54500);
+  });
+
+  it('custody overspend is owed to the supervisor', () => {
+    const s = project();
+    s.pettyCashCustodies = [{ id: 'c1', custodyRef: 'C1', date: '2026-01-01', supervisorName: 'X', issuedAmountInclVat: 1000, status: 'Active', settledAmountInclVat: 0, carriedForwardAmountInclVat: 0, notes: '' }];
+    s.pettyCashExpenses = [{ id: 'e', custodyId: 'c1', date: '2026-01-02', description: '', category: 'x', receiptRef: '', amountExclVat: 1200, notes: '', vatMode: 'none' }];
+    const pos = getCustodyPosition(s, s.pettyCashCustodies[0]);
+    expect(pos.cashHeld).toBe(0);
+    expect(pos.owedToSupervisor).toBe(200);
+  });
+
+  it('carried-forward balance is live, not a stale snapshot', () => {
+    const s = project();
+    s.pettyCashCustodies = [{ id: 'c1', custodyRef: 'C1', date: '2026-01-01', supervisorName: 'X', issuedAmountInclVat: 1000, status: 'Carried Forward', settledAmountInclVat: 0, carriedForwardAmountInclVat: 1000, notes: '' }];
+    s.pettyCashExpenses = [{ id: 'e', custodyId: 'c1', date: '2026-01-02', description: '', category: 'x', receiptRef: '', amountExclVat: 300, notes: '', vatMode: 'none' }];
+    expect(computePettyCashSummary(s).totalCarriedForwardInclVat).toBe(700);
+  });
+
+  it('client retention and advance recovery reduce what the client owes', () => {
+    const s = withWork(100); // 10,000 excl → 11,500 incl
+    s.projectInfo.contractTerms = { clientRetentionPct: 10, advanceReceivedInclVat: 5000, advanceRecoveryPct: 20, subcontractorRetentionPct: 0, retentionReleased: false };
+    const c = computeClientCollectionsSummary(s);
+    expect(c.phases[0].retentionInclVat).toBe(1150);
+    expect(c.phases[0].advanceRecoveryInclVat).toBe(2300);
+    expect(c.totalRemainingInclVat).toBe(11500 - 1150 - 2300);
+    expect(c.advanceOutstandingInclVat).toBe(2700);
+  });
+
+  it('released retention becomes collectable', () => {
+    const s = withWork(100);
+    s.projectInfo.contractTerms = { clientRetentionPct: 10, advanceReceivedInclVat: 0, advanceRecoveryPct: 0, subcontractorRetentionPct: 0, retentionReleased: true };
+    expect(computeClientCollectionsSummary(s).totalRemainingInclVat).toBe(11500);
+  });
+
+  it('subcontractor retention is withheld from the payable balance', () => {
+    const s = withWork(100); // 100 × 20 = 2,000 × 1.15 = 2,300
+    s.projectInfo.contractTerms = { clientRetentionPct: 0, advanceReceivedInclVat: 0, advanceRecoveryPct: 0, subcontractorRetentionPct: 10, retentionReleased: false };
+    const c = computeContractorSettlementSummary(s, 'A');
+    expect(c.totalRetentionInclVat).toBe(230);
+    expect(c.netBalanceInclVat).toBe(2070);
+  });
+
+  it('cash position nets money in and out', () => {
+    const s = withWork(100);
+    s.clientReceipts = [{ id: 'r', date: '2026-01-05', amountInclVat: 5000, note: '' }];
+    s.subcontractorPayments = [{ id: 'sp', date: '2026-01-05', subcontractorName: 'A', amountInclVat: 1000, note: '' }];
+    const cash = computeProjectCashPosition(s);
+    expect(cash.netCashInclVat).toBe(4000);
+    expect(cash.receivableInclVat).toBe(6500);
+    expect(cash.payableInclVat).toBe(1300);
+  });
+});

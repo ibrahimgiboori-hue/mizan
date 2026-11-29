@@ -10,6 +10,7 @@ import {
   getEffectiveBudgetPolicy,
   getEffectiveLaborUnitRate,
   getPartnerVatRate,
+  getSubcontractorPayableFactor,
   getSubcontractorRateForItem,
   round2,
   VAT_RATE_DEFAULT,
@@ -359,6 +360,10 @@ export function computeContractorPaymentImpactPreview(
       itemExecutedQty = round2(itemExecutedQty + pm.newlyExecutedQty);
     }
   }
+  // Retention withheld from the contractor is not payable yet
+  const payableFactor = getSubcontractorPayableFactor(state);
+  earnedIncl = round2(earnedIncl * payableFactor);
+  itemEarnedIncl = round2(itemEarnedIncl * payableFactor);
 
   const allContractorPayments = (state.subcontractorPayments ?? []).filter(
     (p) => p.subcontractorName.trim() === contractor && p.id !== input.editingPaymentId
@@ -1255,7 +1260,8 @@ export function computeEquipmentRentalImpactPreview(
     Number.isNaN(startMs) || Number.isNaN(endMs)
       ? 1
       : Math.max(1, Math.floor((endMs - startMs) / 86400000) + 1);
-  const newRentalExcl = round2(activeDays * dailyRateExcl);
+  const newRentalExcl =
+    input.rateType === 'monthly' ? round2((activeDays * rateNum) / 30) : round2(activeDays * rateNum);
 
   const afterEquipmentExcl = round2(
     Math.max(0, beforeEquipmentExcl - (existing?.totalExclVat ?? 0) + newRentalExcl)

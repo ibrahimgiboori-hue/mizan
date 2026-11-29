@@ -47,6 +47,7 @@ import { buildBoqItemBrief } from '../utils/briefBuilders';
 import { PartnerPicker } from './PartnerPicker';
 import { FocusedEntryView, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
+import { useDeleteGuard } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
@@ -107,7 +108,8 @@ export function BoqModule({
   initialAction,
   onConsumeAction,
 }: BoqModuleProps) {
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
+  const isDeleteBlocked = useDeleteGuard();
   const [infoForm, setInfoForm] = useState<ProjectInfo>(state.projectInfo);
   const [infoSavedNotice, setInfoSavedNotice] = useState(false);
   const [showProjectSettings, setShowProjectSettings] = useState(false);
@@ -433,7 +435,11 @@ export function BoqModule({
 
   useEffect(() => {
     if (!initialAction) return;
-    if (initialAction.intent === 'assign_boq' && initialAction.boqItemId) {
+    if (initialAction.intent === 'add_boq') {
+      openAddBoq();
+    } else if (initialAction.intent === 'add_material' && initialAction.boqItemId) {
+      openAddMaterialDrawer(initialAction.boqItemId);
+    } else if (initialAction.intent === 'assign_boq' && initialAction.boqItemId) {
       openAssignModal([initialAction.boqItemId]);
     } else if (initialAction.intent === 'edit_boq' && initialAction.boqItemId) {
       const target = state.boqItems.find((b) => b.id === initialAction.boqItemId);
@@ -470,6 +476,48 @@ export function BoqModule({
             })
           : boqForm.laborUnitRate,
     };
+    const L2 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+    const executed = state.progressMeasurements
+      .filter((p) => p.boqItemId === id)
+      .reduce((sum, p) => sum + p.newlyExecutedQty, 0);
+    const blockers: string[] = [];
+    if (state.boqItems.some((b) => b.id !== id && b.itemCode.trim() && b.itemCode.trim() === nextItem.itemCode.trim())) {
+      blockers.push(L2(`رمز البند ${nextItem.itemCode} مستخدم لبند آخر.`, `Item code ${nextItem.itemCode} is already used.`));
+    }
+    if (editingBoq && nextItem.contractQty + 0.001 < executed) {
+      blockers.push(
+        L2(
+          `المنفذ فعلياً ${round2(executed)} ${nextItem.unit} أكبر من كمية العقد الجديدة. عدّل قياسات الإنجاز أولاً.`,
+          `Executed ${round2(executed)} ${nextItem.unit} exceeds the new contract qty. Adjust progress first.`
+        )
+      );
+    }
+    if (
+      editingBoq &&
+      nextItem.scopeType === 'Labor Only' &&
+      editingBoq.scopeType !== 'Labor Only' &&
+      state.supplyDeliveries.some((d) => d.boqItemId === id)
+    ) {
+      blockers.push(
+        L2(
+          'على البند توريدات مسجلة؛ لا يمكن تحويله إلى «مصنعية فقط» قبل حذف توريداته.',
+          'The item has deliveries; remove them before switching it to Labor Only.'
+        )
+      );
+    }
+    const splitQty = cleanSplits.reduce((sum, sp) => sum + sp.allocatedQty, 0);
+    if (cleanSplits.length > 0 && splitQty > nextItem.contractQty + 0.001) {
+      blockers.push(
+        L2(
+          `مجموع كميات المقاولين (${round2(splitQty)}) أكبر من كمية العقد (${nextItem.contractQty}).`,
+          `Split quantities (${round2(splitQty)}) exceed the contract qty (${nextItem.contractQty}).`
+        )
+      );
+    }
+    if (blockers.length > 0) {
+      toast(blockers.join(' '), { type: 'error', durationMs: 7000 });
+      return;
+    }
     onSaveBoqItem(nextItem);
     setBoqModalOpen(false);
     setExpandedIds((prev) => ({ ...prev, [id]: true }));
@@ -2194,6 +2242,7 @@ export function BoqModule({
                             </button>
                             <button
                               onClick={async () => {
+                                if (isDeleteBlocked('boq', item.id)) return;
                                 const nDel = state.supplyDeliveries.filter((d) => d.boqItemId === item.id).length;
                                 const nPm = state.progressMeasurements.filter((p) => p.boqItemId === item.id).length;
                                 const nMat = m.materials.length;
@@ -2321,6 +2370,7 @@ export function BoqModule({
                                                 <button
                                                   type="button"
                                                   onClick={async () => {
+                                                    if (isDeleteBlocked('material', mat.id)) return;
                                                     const nDel = state.supplyDeliveries.filter((d) => d.materialId === mat.id).length;
                                                     const ok = await confirm({
                                                       title: lang === 'ar' ? `حذف المادة "${mat.materialName}"؟` : `Delete "${mat.materialName}"?`,

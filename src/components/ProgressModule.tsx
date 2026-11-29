@@ -47,6 +47,9 @@ import {
   TH,
 } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { dateProblem } from '../utils/workflowRules';
+import { useWorkflowGate } from './ui/WorkflowGate';
+import { computeContractorSettlementSummary } from '../utils/settlementLedger';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { computeClientCollectionsSummary } from '../utils/settlementLedger';
@@ -90,6 +93,7 @@ export function ProgressModule({
   onConsumeAction,
 }: ProgressModuleProps) {
   const { confirm, toast } = useFeedback();
+  const gate = useWorkflowGate();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
   const boqMetrics = useMemo(() => computeAllBoqMetrics(state), [state]);
@@ -273,6 +277,8 @@ export function ProgressModule({
       e.preventDefault();
       setFormError(null);
       if (!boqItemId) return setFormError(L('اختر البند.', 'Choose an item.'));
+      const dErr = dateProblem(state, date, lang);
+      if (dErr) return setFormError(dErr);
       if (!subcontractorName.trim()) return setFormError(L('اختر المقاول.', 'Choose the subcontractor.'));
       if (qtyNum <= 0) return setFormError(L('أدخل الكمية المنفذة.', 'Enter the executed quantity.'));
       const record: ProgressMeasurement = {
@@ -527,13 +533,7 @@ export function ProgressModule({
 
   const logButton = (
     <button
-      onClick={() => openNewEntry()}
-      disabled={state.boqItems.length === 0 || openBoqItems.length === 0}
-      title={
-        state.boqItems.length > 0 && openBoqItems.length === 0
-          ? L('جميع بنود المشروع مكتملة التنفيذ (100%)', 'All BOQ items are 100% completed')
-          : undefined
-      }
+      onClick={() => gate('log_progress', () => openNewEntry())}
       className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
     >
       <Plus className="w-4 h-4" />
@@ -681,9 +681,21 @@ export function ProgressModule({
                           lang={lang}
                           onEdit={() => openEditEntry(pm)}
                           onDelete={async () => {
+                            const after = computeContractorSettlementSummary(
+                              { ...state, progressMeasurements: state.progressMeasurements.filter((x) => x.id !== pm.id) },
+                              pm.subcontractorName
+                            );
+                            const overpaid = after.netBalanceInclVat < -0.01 ? -after.netBalanceInclVat : 0;
                             const ok = await confirm({
                               title: L('حذف هذا القياس؟', 'Delete this measurement?'),
-                              message: `${boqTitle} · ${pm.date} · ${formatNumber(pm.newlyExecutedQty)} ${boq?.unit ?? ''} · ${pm.subcontractorName}`,
+                              message:
+                                `${boqTitle} · ${pm.date} · ${formatNumber(pm.newlyExecutedQty)} ${boq?.unit ?? ''} · ${pm.subcontractorName}` +
+                                (overpaid > 0
+                                  ? L(
+                                      ` — تنبيه: سيصبح المدفوع للمقاول أكثر من مستحقاته بمبلغ ${formatCurrency(overpaid, currency)}.`,
+                                      ` — Warning: the contractor will be overpaid by ${formatCurrency(overpaid, currency)}.`
+                                    )
+                                  : ''),
                               confirmLabel: L('حذف', 'Delete'),
                               danger: true,
                             });

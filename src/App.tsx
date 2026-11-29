@@ -36,6 +36,7 @@ import { SupplyModule } from './components/SupplyModule';
 import { SlideDrawer } from './components/ui/ArchitecturalKit';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { FeedbackProvider, useFeedback } from './components/ui/Feedback';
+import { WorkflowGateProvider } from './components/ui/WorkflowGate';
 import { LuxuryDocumentSheet } from './components/ui/LuxuryDocumentSheet';
 import { auth } from './firebase';
 import { t } from './i18n';
@@ -1534,6 +1535,7 @@ function MainApp({
         .reduce((s, e) => s + expenseInclVat(e, vatRate), 0)
     );
     const remaining = round2(Math.max(0, cust.issuedAmountInclVat - spent));
+    const reimbursed = round2(Math.max(0, spent - cust.issuedAmountInclVat));
     const restore = captureUndo();
 
     setProjectState((prev) => ({
@@ -1545,6 +1547,8 @@ function MainApp({
               status: mode,
               settledAmountInclVat: spent,
               carriedForwardAmountInclVat: mode === 'Carried Forward' ? remaining : 0,
+              returnedAmountInclVat: mode === 'Settled' ? remaining : undefined,
+              reimbursedAmountInclVat: mode === 'Settled' && reimbursed > 0 ? reimbursed : undefined,
               settlementDate: todayLocal(),
             }
           : c
@@ -1554,10 +1558,10 @@ function MainApp({
     appendLog(
       'petty_cash',
       mode === 'Settled'
-        ? `تصفية وإغلاق العهدة ${cust.custodyRef} (المصروف: ${formatCurrency(spent, currency)})`
+        ? `تصفية وإغلاق العهدة ${cust.custodyRef} (المصروف: ${formatCurrency(spent, currency)}${remaining > 0 ? ` — المُعاد للخزينة: ${formatCurrency(remaining, currency)}` : ''}${reimbursed > 0 ? ` — المدفوع للمشرف: ${formatCurrency(reimbursed, currency)}` : ''})`
         : `ترحيل رصيد العهدة ${cust.custodyRef} المتبقي (${formatCurrency(remaining, currency)}) على ذمة المشرف`,
       mode === 'Settled'
-        ? `Settled and closed custody ${cust.custodyRef} (Spent: ${formatCurrency(spent, currency)})`
+        ? `Settled and closed custody ${cust.custodyRef} (Spent: ${formatCurrency(spent, currency)}${remaining > 0 ? ` — returned: ${formatCurrency(remaining, currency)}` : ''}${reimbursed > 0 ? ` — reimbursed: ${formatCurrency(reimbursed, currency)}` : ''})`
         : `Carried forward balance of ${formatCurrency(remaining, currency)} on custody ${cust.custodyRef}`,
       cust.custodyRef,
       formatCurrency(mode === 'Settled' ? spent : remaining, currency)
@@ -1678,10 +1682,8 @@ function MainApp({
           .filter((e) => e.custodyId === c.id)
           .reduce((s, e) => s + expenseInclVat(e, vatRate), 0)
       );
-      const remaining =
-        c.status === 'Carried Forward'
-          ? round2(Math.max(0, c.carriedForwardAmountInclVat))
-          : round2(Math.max(0, c.issuedAmountInclVat - spent));
+      const remaining = round2(Math.max(0, c.issuedAmountInclVat - spent));
+      const reimbursed = round2(Math.max(0, spent - c.issuedAmountInclVat));
       totalBalance = round2(totalBalance + remaining);
 
       if (clearanceType === 'preliminary') {
@@ -1710,6 +1712,8 @@ function MainApp({
         status: 'Settled' as const,
         settledAmountInclVat: spent,
         carriedForwardAmountInclVat: 0,
+        returnedAmountInclVat: clearanceType === 'final_return' ? remaining : 0,
+        reimbursedAmountInclVat: reimbursed > 0 ? reimbursed : undefined,
         settlementDate: clearanceDate,
         notes: [
           c.notes,
@@ -1750,6 +1754,7 @@ function MainApp({
       effectiveAmount > 0.005
         ? {
             id: `cust-xfer-${Date.now()}`,
+            isHandover: true,
             serialNo: transferTxnSerial,
             custodyRef: transferTxnSerial,
             date: clearanceDate,
@@ -2284,7 +2289,7 @@ function MainApp({
   };
 
   return (
-    <>
+    <WorkflowGateProvider state={projectState} lang={lang} onGoTo={handleExecuteAlertAction}>
     <div id="mizan-app-shell" className="min-h-screen flex bg-slate-50 text-slate-900">
       {mobileNavOpen && (
         <div
@@ -2873,7 +2878,7 @@ function MainApp({
     <div className="luxury-print-root" aria-hidden={!printingDoc}>
       {printingDoc && <LuxuryDocumentSheet doc={printingDoc} />}
     </div>
-    </>
+    </WorkflowGateProvider>
   );
 }
 

@@ -63,6 +63,7 @@ export interface SnapshotSummary {
   quotationRef: string;
   totalSellInclVat: number;
   totalDirectCostInclVat: number;
+  /** Stored value is the profit BEFORE VAT (key name kept for saved-snapshot compatibility). */
   expectedProfitInclVat: number;
   boqCount: number;
   supplyCount: number;
@@ -95,6 +96,19 @@ export interface BudgetPolicy {
   otherCapPct: number;
 }
 
+export interface ContractTerms {
+  /** % withheld by the client from every certificate until handover */
+  clientRetentionPct: number;
+  /** Advance payment actually received from the client (Incl. VAT) */
+  advanceReceivedInclVat: number;
+  /** % of each certificate deducted to recover the advance */
+  advanceRecoveryPct: number;
+  /** % we withhold from subcontractor dues until their work is accepted */
+  subcontractorRetentionPct: number;
+  /** Retentions become due (client owes us / we owe subcontractors) */
+  retentionReleased: boolean;
+}
+
 export interface ProjectInfo {
   quotationRef: string;
   projectNameAr: string;
@@ -111,6 +125,7 @@ export interface ProjectInfo {
   budgetPolicy?: BudgetPolicy;
   /** 'active' keeps unspent cost budgets reserved; 'completed' releases unspent cost savings into final realized profit */
   projectStatus?: 'active' | 'completed';
+  contractTerms?: ContractTerms;
 }
 
 export interface MaterialRecipeItem {
@@ -243,6 +258,12 @@ export interface PettyCashCustody {
   carriedForwardAmountInclVat: number;
   settlementDate?: string;
   notes: string;
+  /** Balance handed over from another supervisor's custody — not new cash out of treasury */
+  isHandover?: boolean;
+  /** Unspent cash returned to treasury when the custody was settled */
+  returnedAmountInclVat?: number;
+  /** Paid back to the supervisor when spending exceeded the custody */
+  reimbursedAmountInclVat?: number;
 }
 
 export interface PettyCashExpense {
@@ -359,7 +380,6 @@ export interface ComputedBoqMetrics {
   totalDirectCostExclVat: number;
   totalDirectCostInclVat: number;
   expectedProfitExclVat: number;
-  expectedProfitInclVat: number;
   cumulativeExecutedQty: number;
   remainingQty: number;
   completionPct: number;
@@ -394,6 +414,8 @@ export interface ComputedSupplyMetrics {
   totalInclVat: number;
   paidAmountInclVat: number;
   remainingBalanceInclVat: number;
+  /** Paid above the invoice value (credit owed back by the supplier) */
+  overpaidInclVat: number;
   paymentStatus: PaymentStatus;
 }
 
@@ -409,6 +431,8 @@ export interface ComputedEquipmentRentalMetrics {
   totalInclVat: number;
   paidAmountInclVat: number;
   remainingBalanceInclVat: number;
+  /** Paid above the invoice value (credit owed back by the supplier) */
+  overpaidInclVat: number;
   paymentStatus: PaymentStatus;
 }
 
@@ -482,7 +506,11 @@ export type AlertActionIntent =
   | 'inspect_supply'
   | 'pay_supplier'
   | 'pay_contractor'
-  | 'petty_cash_manage';
+  | 'petty_cash_manage'
+  | 'add_boq'
+  | 'add_material'
+  | 'manage_supervisors'
+  | 'issue_custody';
 
 export interface AlertActionTarget {
   tab: ActiveTab;

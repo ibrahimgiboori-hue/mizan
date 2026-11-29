@@ -18,6 +18,7 @@ import {
   computePettyCashSummary,
   expenseInclVat,
   formatCurrency,
+  getCustodyPosition,
   getExpenseAmounts,
   round2,
 } from '../utils/calculations';
@@ -48,6 +49,8 @@ import {
   TH,
 } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { dateProblem } from '../utils/workflowRules';
+import { useWorkflowGate } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
@@ -99,6 +102,7 @@ export function PettyCashModule({
   onConsumeAction,
 }: PettyCashModuleProps) {
   const { confirm, toast } = useFeedback();
+  const gate = useWorkflowGate();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
   const vatRate = state.projectInfo.vatRate ?? 0.15;
@@ -238,6 +242,7 @@ export function PettyCashModule({
   const askSettle = async (c: PettyCashCustody, mode: 'Settled' | 'Carried Forward') => {
     const spent = custodySpent(c.id);
     const remaining = round2(Math.max(0, c.issuedAmountInclVat - spent));
+    const owed = round2(Math.max(0, spent - c.issuedAmountInclVat));
     const ok = await confirm({
       title:
         mode === 'Settled'
@@ -246,8 +251,8 @@ export function PettyCashModule({
       message:
         mode === 'Settled'
           ? L(
-              `المصروف ${formatCurrency(spent, currency)} من ${formatCurrency(c.issuedAmountInclVat, currency)}. بعد الإغلاق لا يمكن تسجيل مصروفات عليها.`,
-              `Spent ${formatCurrency(spent, currency)} of ${formatCurrency(c.issuedAmountInclVat, currency)}. No more expenses after settling.`
+              `المصروف ${formatCurrency(spent, currency)} من ${formatCurrency(c.issuedAmountInclVat, currency)}. ${remaining > 0 ? `يُعاد للخزينة ${formatCurrency(remaining, currency)}.` : owed > 0 ? `يُدفع للمشرف ${formatCurrency(owed, currency)}.` : ''}`,
+              `Spent ${formatCurrency(spent, currency)} of ${formatCurrency(c.issuedAmountInclVat, currency)}. ${remaining > 0 ? `${formatCurrency(remaining, currency)} returns to treasury.` : owed > 0 ? `${formatCurrency(owed, currency)} reimbursed to supervisor.` : ''}`
             )
           : L(
               `سيُرحّل المتبقي ${formatCurrency(remaining, currency)} على ذمة المشرف.`,
@@ -263,6 +268,10 @@ export function PettyCashModule({
     if (initialAction.intent === 'petty_cash_manage') {
       setHighlightedCustodyId(initialAction.custodyId ?? null);
       if (initialAction.custodyId) onSubViewChange('details');
+    } else if (initialAction.intent === 'manage_supervisors') {
+      setSupervisorsDrawerOpen(true);
+    } else if (initialAction.intent === 'issue_custody') {
+      openNewCustody();
     }
     onConsumeAction?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -290,6 +299,8 @@ export function PettyCashModule({
       e.preventDefault();
       setFormError(null);
       if (amt <= 0) return setFormError(L('أدخل مبلغ العهدة.', 'Enter the custody amount.'));
+      const dErr = dateProblem(state, custodyDate, lang);
+      if (dErr) return setFormError(dErr);
       if (!supervisorName.trim()) return setFormError(L('أدخل اسم المشرف.', 'Enter the supervisor.'));
       const ref = custodyRef.trim() || nextCustodyRef();
       if (state.pettyCashCustodies.some((c) => c.custodyRef === ref && c.id !== entry.id)) {
@@ -476,6 +487,9 @@ export function PettyCashModule({
       e.preventDefault();
       setFormError(null);
       if (!expCustodyId) return setFormError(L('اختر العهدة.', 'Choose a custody.'));
+      const expCust = state.pettyCashCustodies.find((c) => c.id === expCustodyId);
+      const dErr = dateProblem(state, expDate, lang, expCust ? { date: expCust.date, labelAr: 'تاريخ إصدار العهدة', labelEn: 'the custody issue date' } : undefined);
+      if (dErr) return setFormError(dErr);
       if (!expDesc.trim()) return setFormError(L('اكتب بيان المصروف.', 'Enter a description.'));
       if (amounts.incl <= 0) return setFormError(L('أدخل المبلغ.', 'Enter the amount.'));
       const record: PettyCashExpense = {
@@ -558,7 +572,7 @@ export function PettyCashModule({
         {selectable.length === 0 ? (
           <div className="p-6 space-y-3 text-sm text-slate-700">
             <p>{L('لا توجد عهدة مفتوحة. أصدر عهدة أولاً ثم سجّل المصروفات عليها.', 'No open custody. Issue one first.')}</p>
-            <button type="button" onClick={openNewCustody} className="px-4 py-2 text-sm font-semibold text-white bg-teal-700 rounded-lg">
+            <button type="button" onClick={() => gate('issue_custody', openNewCustody)} className="px-4 py-2 text-sm font-semibold text-white bg-teal-700 rounded-lg">
               {t(lang, 'issueCustody')}
             </button>
           </div>
@@ -686,16 +700,14 @@ export function PettyCashModule({
         </span>
       </button>
       <button
-        onClick={() => openNewExpense()}
-        disabled={activeCustodies.length === 0}
-        title={activeCustodies.length === 0 ? L('أصدر عهدة أولاً', 'Issue a custody first') : undefined}
+        onClick={() => gate('add_expense', () => openNewExpense())}
         className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg whitespace-nowrap"
       >
         <Plus className="w-4 h-4" />
         <span>{t(lang, 'recordExpense')}</span>
       </button>
       <button
-        onClick={openNewCustody}
+        onClick={() => gate('issue_custody', openNewCustody)}
         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap"
       >
         <Plus className="w-4 h-4" />
@@ -783,9 +795,9 @@ export function PettyCashModule({
                   </tr>
                 ) : (
                   state.pettyCashCustodies.map((c) => {
-                    const spent = custodySpent(c.id);
-                    const remaining =
-                      c.status === 'Settled' ? 0 : c.status === 'Carried Forward' ? c.carriedForwardAmountInclVat : round2(Math.max(0, c.issuedAmountInclVat - spent));
+                    const pos = getCustodyPosition(state, c);
+                    const spent = pos.spent;
+                    const remaining = pos.cashHeld;
                     return (
                       <tr key={c.id} className={c.id === highlightedCustodyId ? 'bg-amber-50/70 ring-1 ring-inset ring-amber-300' : 'hover:bg-slate-50/70'}>
                         <td className={`${TD} font-mono-num font-semibold whitespace-nowrap`}>{c.custodyRef}</td>
@@ -793,7 +805,18 @@ export function PettyCashModule({
                         <td className={`${TD} text-slate-800 min-w-[140px]`}>{c.supervisorName}</td>
                         <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{formatCurrency(c.issuedAmountInclVat, currency)}</td>
                         <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{formatCurrency(spent, currency)}</td>
-                        <td className={`${TD} text-end font-mono-num font-bold whitespace-nowrap`}>{formatCurrency(remaining, currency)}</td>
+                        <td className={`${TD} text-end font-mono-num font-bold whitespace-nowrap`}>
+                          {formatCurrency(remaining, currency)}
+                          {pos.owedToSupervisor > 0.01 && (
+                            <div className="text-[11px] font-semibold text-amber-700">{L('مستحق للمشرف', 'Owed to supervisor')} {formatCurrency(pos.owedToSupervisor, currency)}</div>
+                          )}
+                          {c.status === 'Settled' && (c.returnedAmountInclVat ?? 0) > 0.01 && (
+                            <div className="text-[11px] font-normal text-slate-500">{L('أُعيد للخزينة', 'Returned')} {formatCurrency(c.returnedAmountInclVat ?? 0, currency)}</div>
+                          )}
+                          {c.status === 'Settled' && (c.reimbursedAmountInclVat ?? 0) > 0.01 && (
+                            <div className="text-[11px] font-normal text-slate-500">{L('دُفع للمشرف', 'Reimbursed')} {formatCurrency(c.reimbursedAmountInclVat ?? 0, currency)}</div>
+                          )}
+                        </td>
                         <td className={`${TD} whitespace-nowrap`}>{statusBadge(c)}</td>
                         <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
                           <RowActions lang={lang} onEdit={c.status === 'Active' ? () => openEditCustody(c) : undefined}>
@@ -983,7 +1006,11 @@ export function PettyCashModule({
           {
             label: t(lang, 'statusCarriedForward'),
             value: formatCurrency(summary.totalCarriedForwardInclVat, currency),
-            tone: summary.totalCarriedForwardInclVat > 0 ? 'amber' : 'default',
+            subValue:
+              summary.totalOwedToSupervisorsInclVat > 0.01
+                ? `${L('مستحق للمشرفين', 'Owed to supervisors')}: ${formatCurrency(summary.totalOwedToSupervisorsInclVat, currency)}`
+                : undefined,
+            tone: summary.totalCarriedForwardInclVat > 0 || summary.totalOwedToSupervisorsInclVat > 0.01 ? 'amber' : 'default',
           },
         ]}
         footer={

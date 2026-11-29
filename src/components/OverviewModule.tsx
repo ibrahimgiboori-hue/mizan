@@ -26,8 +26,11 @@ import {
   round2,
 } from '../utils/calculations';
 import { computeReportEligibility } from '../utils/reportEligibility';
+import { computeProjectCashPosition } from '../utils/settlementLedger';
+import { ContractTermsDrawer } from './ContractTermsDrawer';
 import { LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
+import { NextStepBar, useWorkflowGate } from './ui/WorkflowGate';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 
@@ -53,11 +56,14 @@ export function OverviewModule({
   onUpdateProjectInfo,
 }: OverviewModuleProps) {
   const { confirm } = useFeedback();
+  const gate = useWorkflowGate();
   const currency = state.projectInfo.currency || 'SAR';
   const boqMetrics = computeAllBoqMetrics(state);
   const supplyMetrics = computeSupplyMetrics(state);
   const rentalMetrics = useMemo(() => computeEquipmentRentalMetrics(state), [state]);
   const pettySummary = computePettyCashSummary(state);
+  const cash = useMemo(() => computeProjectCashPosition(state), [state]);
+  const [termsOpen, setTermsOpen] = useState(false);
   const budgetSummary = useMemo(() => computeBudgetControlSummary(state), [state]);
   const reportEligibility = useMemo(() => computeReportEligibility(state), [state]);
 
@@ -137,6 +143,13 @@ export function OverviewModule({
         onUpdateProjectInfo({ ...state.projectInfo, projectStatus: 'active' });
       }
     } else {
+      gate('close_project', () => void confirmClose());
+    }
+  };
+
+  const confirmClose = async () => {
+    if (!onUpdateProjectInfo) return;
+    {
       const ok = await confirm({
         title: lang === 'ar' ? 'إغلاق المشروع وتحرير الفائض؟' : 'Close Project & Release Savings?',
         message:
@@ -244,6 +257,15 @@ export function OverviewModule({
                 <span>{lang === 'ar' ? 'ميزانية المشروع المبدئية' : 'Preliminary Budget'}</span>
               </button>
             )}
+            {onUpdateProjectInfo && (
+              <button
+                type="button"
+                onClick={() => setTermsOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <span>{lang === 'ar' ? 'شروط العقد' : 'Contract Terms'}</span>
+              </button>
+            )}
             <ModuleReportsMenu
               lang={lang}
               items={[
@@ -268,6 +290,8 @@ export function OverviewModule({
       />
 
       {/* Unified Architectural Financial Ledger Strip + Cost/Margin Proportional Bar */}
+      <NextStepBar state={state} lang={lang} />
+
       <LedgerStatStrip
         items={[
           {
@@ -392,6 +416,33 @@ export function OverviewModule({
           </div>
         }
       />
+
+      {(cash.cashInInclVat > 0 || cash.cashOutInclVat > 0) && (
+        <LedgerStatStrip
+          items={[
+            {
+              label: lang === 'ar' ? 'المقبوض' : 'Cash In',
+              value: formatCurrency(cash.cashInInclVat, currency),
+              subValue: `${lang === 'ar' ? 'متبقي على العميل' : 'Client owes'}: ${formatCurrency(cash.receivableInclVat, currency)}${
+                cash.retentionHeldByClientInclVat > 0.01
+                  ? ` · ${lang === 'ar' ? 'محتجزات' : 'Retention'}: ${formatCurrency(cash.retentionHeldByClientInclVat, currency)}`
+                  : ''
+              }`,
+              tone: 'teal',
+            },
+            {
+              label: lang === 'ar' ? 'المدفوع' : 'Cash Out',
+              value: formatCurrency(cash.cashOutInclVat, currency),
+              subValue: `${lang === 'ar' ? 'مستحق علينا' : 'We owe'}: ${formatCurrency(cash.payableInclVat, currency)}`,
+            },
+            {
+              label: lang === 'ar' ? 'صافي السيولة' : 'Net Cash',
+              value: formatCurrency(cash.netCashInclVat, currency),
+              tone: cash.netCashInclVat < 0 ? 'red' : 'emerald',
+            },
+          ]}
+        />
+      )}
 
       {/* Project Percentage-Based Budget Guardrails Card */}
       {budgetSummary.contractValueExclVat > 0 && (
@@ -963,6 +1014,15 @@ export function OverviewModule({
       </div>
 
       <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
+      {onUpdateProjectInfo && (
+        <ContractTermsDrawer
+          open={termsOpen}
+          state={state}
+          lang={lang}
+          onClose={() => setTermsOpen(false)}
+          onSave={onUpdateProjectInfo}
+        />
+      )}
     </div>
   );
 }

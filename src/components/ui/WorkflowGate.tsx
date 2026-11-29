@@ -1,0 +1,190 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { AlertActionTarget, Language, ProjectState } from '../../types';
+import {
+  checkDeletion,
+  checkStep,
+  checkWorkflow,
+  DeletableKind,
+  nextSetupStep,
+  WorkflowAction,
+  WorkflowGateResult,
+  WorkflowStepStatus,
+} from '../../utils/workflowRules';
+
+type GateFn = (action: WorkflowAction, proceed: () => void, opts?: { partnerName?: string }) => void;
+/** Returns true (and tells the user what to remove first) when the record cannot be deleted yet. */
+type DeleteGuardFn = (kind: DeletableKind, id: string) => boolean;
+type GoToStepFn = (step: WorkflowStepStatus) => void;
+
+const GateContext = createContext<GateFn>((_a, proceed) => proceed());
+const DeleteGuardContext = createContext<DeleteGuardFn>(() => false);
+const GoToStepContext = createContext<GoToStepFn>(() => undefined);
+
+/** Run `proceed` only when what this action needs exists; otherwise point to the nearest missing step. */
+export function useWorkflowGate(): GateFn {
+  return useContext(GateContext);
+}
+
+/** Call before the "delete?" confirmation. */
+export function useDeleteGuard(): DeleteGuardFn {
+  return useContext(DeleteGuardContext);
+}
+
+export function WorkflowGateProvider({
+  state,
+  lang,
+  onGoTo,
+  children,
+}: {
+  state: ProjectState;
+  lang: Language;
+  onGoTo: (target: AlertActionTarget) => void;
+  children: React.ReactNode;
+}) {
+  const [pending, setPending] = useState<{ result: WorkflowGateResult; proceed?: () => void } | null>(null);
+
+  const gate = useCallback<GateFn>(
+    (action, proceed, opts) => {
+      const result = checkWorkflow(state, action, opts);
+      if (!result.missing) proceed();
+      else setPending({ result, proceed });
+    },
+    [state]
+  );
+
+  const guardDelete = useCallback<DeleteGuardFn>(
+    (kind, id) => {
+      const result = checkDeletion(state, kind, id);
+      if (!result.missing) return false;
+      setPending({ result });
+      return true;
+    },
+    [state]
+  );
+
+  // Going to a step first checks what that step itself needs — one step back at a time.
+  const goToStep = useCallback<GoToStepFn>(
+    (step) => {
+      if (step.id !== 'check') {
+        const before = checkStep(state, step.id);
+        if (before.missing) {
+          setPending({ result: before });
+          return;
+        }
+      }
+      setPending(null);
+      if (step.fix) onGoTo(step.fix);
+    },
+    [state, onGoTo]
+  );
+
+  const missing = pending?.result.missing;
+  return (
+    <GateContext.Provider value={gate}>
+      <DeleteGuardContext.Provider value={guardDelete}>
+        <GoToStepContext.Provider value={goToStep}>
+          {children}
+          {pending && missing && (
+            <GateDialog
+              lang={lang}
+              step={missing}
+              continueLabel={lang === 'ar' ? pending.result.continueLabelAr : pending.result.continueLabelEn}
+              onClose={() => setPending(null)}
+              onFix={() => goToStep(missing)}
+              onContinue={() => {
+                const p = pending.proceed;
+                setPending(null);
+                p?.();
+              }}
+            />
+          )}
+        </GoToStepContext.Provider>
+      </DeleteGuardContext.Provider>
+    </GateContext.Provider>
+  );
+}
+
+function GateDialog({
+  lang,
+  step,
+  continueLabel,
+  onClose,
+  onFix,
+  onContinue,
+}: {
+  lang: Language;
+  step: WorkflowStepStatus;
+  continueLabel?: string;
+  onClose: () => void;
+  onFix: () => void;
+  onContinue: () => void;
+}) {
+  const ar = lang === 'ar';
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const text = ar ? step.missingAr : step.missingEn;
+  return (
+    <div
+      className="no-print fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div role="alertdialog" aria-modal="true" aria-label={text} className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+        <p className="p-5 text-sm font-semibold text-slate-900 leading-relaxed">{text}</p>
+        <div className="px-5 py-3.5 bg-slate-100/70 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+          >
+            {ar ? 'إلغاء' : 'Cancel'}
+          </button>
+          {continueLabel && (
+            <button
+              type="button"
+              onClick={onContinue}
+              className="px-4 py-2 text-sm font-medium text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+            >
+              {continueLabel}
+            </button>
+          )}
+          {step.fix && (
+            <button
+              type="button"
+              autoFocus
+              onClick={onFix}
+              className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+            >
+              {ar ? step.fix.actionLabelAr : step.fix.actionLabelEn}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Overview line pointing to the next setup step; hidden once setup is complete. */
+export function NextStepBar({ state, lang }: { state: ProjectState; lang: Language }) {
+  const goToStep = useContext(GoToStepContext);
+  const next = nextSetupStep(state);
+  if (!next) return null;
+  const ar = lang === 'ar';
+  return (
+    <div className="no-print bg-white border border-teal-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <span className="text-sm font-semibold text-slate-800">{ar ? next.missingAr : next.missingEn}</span>
+      {next.fix && (
+        <button
+          type="button"
+          onClick={() => goToStep(next)}
+          className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
+        >
+          {ar ? next.fix.actionLabelAr : next.fix.actionLabelEn}
+        </button>
+      )}
+    </div>
+  );
+}

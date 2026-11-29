@@ -37,6 +37,8 @@ import {
 } from './ui/ArchitecturalKit';
 import { FieldError, RowActions, TD, TH } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { dateProblem } from '../utils/workflowRules';
+import { useDeleteGuard } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 
@@ -60,6 +62,7 @@ export function EquipmentRentalsPanel({
   onSavePartner,
 }: EquipmentRentalsPanelProps) {
   const { confirm, toast } = useFeedback();
+  const isDeleteBlocked = useDeleteGuard();
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
@@ -142,6 +145,8 @@ export function EquipmentRentalsPanel({
     if (rate <= 0) {
       return setFormError(L('أدخل سعر الإيجار.', 'Enter a valid rental rate.'));
     }
+    const startErr = dateProblem(state, startDate, lang);
+    if (startErr) return setFormError(startErr);
     if (returnDate && returnDate < startDate) {
       return setFormError(
         L('تاريخ الإرجاع لا يمكن أن يسبق تاريخ الاستلام.', 'Return date cannot be before start date.')
@@ -490,12 +495,14 @@ export function EquipmentRentalsPanel({
                       }`}
                     >
                       {formatCurrency(rm.remainingBalanceInclVat, currency)}
+{rm.overpaidInclVat > 0.01 && (<div className="text-[11px] font-semibold text-amber-700">{lang === 'ar' ? 'دفعة زائدة' : 'Overpaid'} {formatCurrency(rm.overpaidInclVat, currency)}</div>)}
                     </td>
                     <td className={`${TD} text-end whitespace-nowrap no-print`}>
                       <RowActions
                         lang={lang}
                         onEdit={() => openEdit(rm.rental)}
                         onDelete={async () => {
+                          if (isDeleteBlocked('rental', rm.rental.id)) return;
                           const ok = await confirm({
                             title: L('حذف سجل تأجير المعدة؟', 'Delete this equipment rental?'),
                             message: `${rm.rental.equipmentName} — ${rm.rental.lessorName}`,

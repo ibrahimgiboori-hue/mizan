@@ -104,8 +104,6 @@ export function exportFullProjectWorkbook(
   const totalCostExcl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
   const totalCostIncl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0));
   const totalProfitExcl = round2(totalSellExcl - totalCostExcl);
-  // Profit is reported before VAT (VAT is collected for ZATCA, it is not profit)
-  const totalProfitIncl = round2(boqMetricsForProfit(state));
 
   // Sheet 1: 1_Project_Info
   const sheet1Rows = [
@@ -119,12 +117,14 @@ export function exportFullProjectWorkbook(
     { Field: 'vatRate', Label: 'VAT Rate', Value: vatRate },
     { Field: 'siteSupervisor', Label: 'Site Supervisor', Value: state.projectInfo.siteSupervisor },
     { Field: 'startDate', Label: 'Start Date', Value: state.projectInfo.startDate },
+    { Field: 'projectStatus', Label: 'Project Status', Value: state.projectInfo.projectStatus ?? 'active' },
+    { Field: 'budgetPolicyJson', Label: 'Budget Policy', Value: state.projectInfo.budgetPolicy ? JSON.stringify(state.projectInfo.budgetPolicy) : '' },
+    { Field: 'contractTermsJson', Label: 'Contract Terms', Value: state.projectInfo.contractTerms ? JSON.stringify(state.projectInfo.contractTerms) : '' },
     { Field: 'summary_totalSellExclVat', Label: 'Total Contract Value (Excl. VAT)', Value: totalSellExcl },
     { Field: 'summary_totalSellInclVat', Label: 'Total Contract Value (Incl. 15% VAT)', Value: totalSellIncl },
     { Field: 'summary_totalCostExclVat', Label: 'Total Estimated Direct Cost (Excl. VAT)', Value: totalCostExcl },
     { Field: 'summary_totalCostInclVat', Label: 'Total Estimated Direct Cost (Incl. 15% VAT)', Value: totalCostIncl },
     { Field: 'summary_expectedProfitExclVat', Label: 'Estimated Margin (Excl. VAT)', Value: totalProfitExcl },
-    { Field: 'summary_expectedProfitInclVat', Label: 'Estimated Margin (excl. VAT)', Value: totalProfitIncl },
     { Field: 'summary_maxPhasePettyCashInclVat', Label: 'Max Allowed Phase Petty Cash (Incl. 15% VAT)', Value: pettySummary.maxPhaseInclVat },
   ];
   XLSX.utils.book_append_sheet(wb, sheetFromRows(sheet1Rows), '1_Project_Info');
@@ -337,7 +337,6 @@ export function exportFullProjectWorkbook(
       totalDirectCostExclVat: m.totalDirectCostExclVat,
       totalDirectCostInclVat: m.totalDirectCostInclVat,
       expectedProfitExclVat: m.expectedProfitExclVat,
-      expectedProfitInclVat: m.expectedProfitExclVat,
       costRatioPct: m.costRatioPct,
       riskRating: m.riskLevel.toUpperCase(),
       workCompletionPct: m.completionPct,
@@ -447,6 +446,16 @@ function str(val: unknown, fallback = ''): string {
   return String(val).trim();
 }
 
+function parseJsonField<T>(v: unknown): T | undefined {
+  const raw = typeof v === 'string' ? v.trim() : '';
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function importFullProjectWorkbook(
   file: File
 ): Promise<{ state: ProjectState; importedAuditLogs: AuditLogEntry[] }> {
@@ -489,6 +498,9 @@ export async function importFullProjectWorkbook(
     vatRate: num(infoMap.get('vatRate'), 0.15),
     siteSupervisor: str(infoMap.get('siteSupervisor'), ''),
     startDate: str(infoMap.get('startDate'), todayLocal()),
+    projectStatus: str(infoMap.get('projectStatus')) === 'completed' ? 'completed' : 'active',
+    budgetPolicy: parseJsonField(infoMap.get('budgetPolicyJson')),
+    contractTerms: parseJsonField(infoMap.get('contractTermsJson')),
   };
 
   // Parse 2_BOQ_Master
@@ -768,8 +780,8 @@ export function exportCustomReport(
     const kSell = lang === 'ar' ? 'سعر البيع (بدون ضريبة)' : 'Sell Rate Excl. VAT';
     const kUnitCost = lang === 'ar' ? 'التكلفة للوحدة' : 'Direct Unit Cost';
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
-    const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل 15%)' : 'Contract Value Incl. 15% VAT';
-    const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل 15%)' : 'Total Cost Incl. 15% VAT';
+    const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل الضريبة)' : 'Contract Value Incl. VAT';
+    const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل الضريبة)' : 'Total Cost Incl. VAT';
     const kProfit = lang === 'ar' ? 'الهامش التقديري (قبل الضريبة)' : 'Estimated Margin (excl. VAT)';
 
     const masterRows: Record<string, unknown>[] = boqMetrics.map((m) => ({
@@ -1187,8 +1199,4 @@ export function exportAccountStatementExcel(payload: {
     .replace(/\s+/g, '_')
     .slice(0, 80);
   XLSX.writeFile(wb, `${safeTitle}.xlsx`);
-}
-
-function boqMetricsForProfit(state: ProjectState): number {
-  return computeAllBoqMetrics(state).reduce((s, m) => s + m.expectedProfitExclVat, 0);
 }

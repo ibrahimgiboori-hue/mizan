@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import type { ProjectState } from '../types';
+import { checkDeletion, checkStep, checkWorkflow, dateProblem, nextSetupStep } from '../utils/workflowRules';
+
+const empty = (): ProjectState => ({
+  projectInfo: {
+    quotationRef: 'Q', projectNameAr: '', projectNameEn: '', clientName: '', location: '',
+    projectMode: 'Supply & Install', currency: 'SAR', vatRate: 0.15, siteSupervisor: '', startDate: '2026-01-01',
+  },
+  boqItems: [], materialRecipes: [], supplyDeliveries: [], progressMeasurements: [],
+  pettyCashCustodies: [], pettyCashExpenses: [], subcontractorPayments: [], clientReceipts: [], partners: [],
+});
+const item = (scope: 'Supply & Install' | 'Labor Only' = 'Supply & Install', sub = '', supplier = '') => ({
+  id: 'b1', itemCode: '1', descriptionAr: '', descriptionEn: '', scopeType: scope, unit: 'm2', contractQty: 100,
+  sellRateExclVat: 100, laborSubcontractorName: sub, laborUnitRate: 20, primarySupplierName: supplier, pettyCashUnitAllowance: 0,
+});
+
+describe('workflow gates: one step back at a time', () => {
+  it('a delivery points to the nearest missing step, and each step points to the one before it', () => {
+    const s = empty();
+    // Nothing exists: the delivery only mentions the step right before it
+    const first = checkWorkflow(s, 'record_supply').missing!;
+    expect(first.id).toBe('supplier');
+    // Going to "supplier" reveals the step before it
+    expect(checkStep(s, 'supplier').missing?.id).toBe('materials');
+    expect(checkStep(s, 'materials').missing?.id).toBe('supply_item');
+    expect(checkStep(s, 'supply_item').missing).toBeUndefined();
+
+    s.boqItems = [item()];
+    s.materialRecipes = [{ id: 'm1', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 1, approvedUnitPriceExclVat: 10 }];
+    expect(checkWorkflow(s, 'record_supply').missing?.id).toBe('supplier');
+    expect(checkStep(s, 'supplier').missing).toBeUndefined();
+    s.boqItems = [item('Supply & Install', '', 'S')];
+    expect(checkWorkflow(s, 'record_supply').missing).toBeUndefined();
+  });
+
+  it('with a supplier but no materials, the delivery points to materials', () => {
+    const s = empty();
+    s.boqItems = [item('Supply & Install', '', 'S')];
+    expect(checkWorkflow(s, 'record_supply').missing?.id).toBe('materials');
+  });
+
+  it('a labor-only project says there is nothing to supply, with no action', () => {
+    const s = empty();
+    s.projectInfo.projectMode = 'Labor Only';
+    s.boqItems = [item()];
+    s.materialRecipes = [{ id: 'm1', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 1, approvedUnitPriceExclVat: 10 }];
+    const step = checkWorkflow(s, 'add_material').missing!;
+    expect(step.id).toBe('supply_item');
+    expect(step.fix).toBeUndefined();
+  });
+
+  it('progress needs an assigned subcontractor; paying before progress may continue as an advance', () => {
+    const s = empty();
+    expect(checkWorkflow(s, 'log_progress').missing?.id).toBe('subcontractor');
+    expect(checkStep(s, 'subcontractor').missing?.id).toBe('boq');
+    s.boqItems = [item('Supply & Install', 'A')];
+    expect(checkWorkflow(s, 'log_progress').missing).toBeUndefined();
+    const pay = checkWorkflow(s, 'pay_contractor', { partnerName: 'A' });
+    expect(pay.missing?.id).toBe('progress');
+    expect(pay.continueLabelAr).toBeTruthy();
+  });
+
+  it('an expense points to the custody, and the custody to the supervisor', () => {
+    const s = empty();
+    expect(checkWorkflow(s, 'add_expense').missing?.id).toBe('custody');
+    expect(checkStep(s, 'custody').missing?.id).toBe('supervisor');
+    s.supervisors = [{ id: 'v', name: 'X', status: 'active', joinedDate: '2026-01-01' }];
+    expect(checkStep(s, 'custody').missing).toBeUndefined();
+  });
+
+  it('the setup line shows only the earliest unfinished step', () => {
+    const s = empty();
+    expect(nextSetupStep(s)?.id).toBe('boq');
+    s.boqItems = [item('Labor Only')];
+    expect(nextSetupStep(s)?.id).toBe('subcontractor');
+  });
+
+  it('messages carry no step numbers', () => {
+    const s = empty();
+    for (const a of ['record_supply', 'log_progress', 'add_expense'] as const) {
+      expect(checkWorkflow(s, a).missing!.missingAr).not.toMatch(/[0-9١-٩]\./);
+    }
+  });
+});
+
+describe('deletion order', () => {
+  it('a BOQ item with deliveries and progress cannot be deleted', () => {
+    const s = empty();
+    s.boqItems = [item()];
+    s.progressMeasurements = [{ id: 'p', date: '2026-01-02', boqItemId: 'b1', phaseName: 'P', subcontractorName: 'A', newlyExecutedQty: 1, notes: '' }];
+    expect(checkDeletion(s, 'boq', 'b1').missing).toBeDefined();
+    s.progressMeasurements = [];
+    expect(checkDeletion(s, 'boq', 'b1').missing).toBeUndefined();
+  });
+
+  it('a paid delivery cannot be deleted before its payments', () => {
+    const s = empty();
+    s.supplyDeliveries = [{ id: 'd', date: '2026-01-02', boqItemId: 'b1', materialId: 'm1', deliveredQty: 1, actualUnitPriceExclVat: 1, supplierName: 'S', isAlternativeSupplier: false, paymentMethod: 'Single Payment', payments: [{ id: 'x', date: '2026-01-02', amountInclVat: 1, note: '' }], notes: '' }];
+    expect(checkDeletion(s, 'delivery', 'd').missing).toBeDefined();
+  });
+});
+
+describe('dates', () => {
+  it('rejects future dates, dates before project start, and before the parent record', () => {
+    const s = empty();
+    expect(dateProblem(s, '2999-01-01', 'en')).toMatch(/future/);
+    expect(dateProblem(s, '2025-12-31', 'en')).toMatch(/project start/);
+    expect(dateProblem(s, '2026-01-05', 'en', { date: '2026-01-10', labelAr: '', labelEn: 'the custody' })).toMatch(/custody/);
+    expect(dateProblem(s, '2026-01-05', 'en')).toBeNull();
+  });
+});

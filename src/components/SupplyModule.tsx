@@ -52,6 +52,8 @@ import {
   TH,
 } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { dateProblem } from '../utils/workflowRules';
+import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
@@ -108,6 +110,8 @@ export function SupplyModule({
   onConsumeAction,
 }: SupplyModuleProps) {
   const { confirm, toast } = useFeedback();
+  const isDeleteBlocked = useDeleteGuard();
+  const gate = useWorkflowGate();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
   const [activeSection, setActiveSection] = useState<'materials' | 'equipment'>('materials');
@@ -302,6 +306,11 @@ export function SupplyModule({
         setFormError(L('أدخل الكمية الموردة.', 'Enter the delivered quantity.'));
         return;
       }
+      const dErr = dateProblem(state, deliveryDate, lang);
+      if (dErr) {
+        setFormError(dErr);
+        return;
+      }
       if (useAltSupplier && !altSupplierName.trim()) {
         setFormError(L('اختر اسم المورد البديل.', 'Choose the alternative supplier.'));
         return;
@@ -310,7 +319,16 @@ export function SupplyModule({
         setFormError(L('المبلغ المدفوع أكبر من قيمة التوريد.', 'Paid amount exceeds the delivery value.'));
         return;
       }
-      const supplierName = resolvedSupplier || defaultSupplier || L('مورد غير محدد', 'Unassigned supplier');
+      if (!(resolvedSupplier || defaultSupplier)) {
+        setFormError(
+          L(
+            'هذه المادة بدون مورد. فعّل «مورد بديل» واختر المورد، أو أسند موردًا للمادة من جدول الكميات.',
+            'This material has no supplier. Pick an alternative supplier, or assign one in the BOQ.'
+          )
+        );
+        return;
+      }
+      const supplierName = resolvedSupplier || defaultSupplier;
 
       if (isEdit && editing) {
         const newTotal = lineIncl;
@@ -828,9 +846,7 @@ export function SupplyModule({
 
   const recordButton = (
     <button
-      onClick={() => openNewEntry()}
-      disabled={supplyCapableItems.length === 0}
-      title={supplyCapableItems.length === 0 ? L('أضف مواد للبنود في جدول الكميات أولاً', 'Add materials to BOQ items first') : undefined}
+      onClick={() => gate('record_supply', () => openNewEntry())}
       className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
     >
       <Plus className="w-4 h-4" />
@@ -989,6 +1005,7 @@ export function SupplyModule({
                           }`}
                         >
                           {formatCurrency(sm.remainingBalanceInclVat, currency)}
+{sm.overpaidInclVat > 0.01 && (<div className="text-[11px] font-semibold text-amber-700">{lang === 'ar' ? 'دفعة زائدة' : 'Overpaid'} {formatCurrency(sm.overpaidInclVat, currency)}</div>)}
                         </div>
                       </td>
                       <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
@@ -996,6 +1013,7 @@ export function SupplyModule({
                           lang={lang}
                           onEdit={() => openEditEntry(sm.delivery)}
                           onDelete={async () => {
+                            if (isDeleteBlocked('delivery', sm.delivery.id)) return;
                             const ok = await confirm({
                               title: L('حذف هذا التوريد؟', 'Delete this delivery?'),
                               message: L(

@@ -670,7 +670,7 @@ export function AuditLogModule({
                       isCurrency: true,
                     },
                     {
-                      label: `${t(lang, 'expectedProfit')} (${t(lang, 'inclVat')})`,
+                      label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
                       snapVal: comparedSnapshot.summary.expectedProfitInclVat,
                       liveVal: liveSummary.expectedProfitInclVat,
                       isCurrency: true,

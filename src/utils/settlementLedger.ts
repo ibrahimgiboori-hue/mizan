@@ -2,7 +2,11 @@ import { Language, ProjectState } from '../types';
 import {
   computeEquipmentRentalMetrics,
   computeSupplyMetrics,
+  expenseInclVat,
+  getBillableQtyMap,
+  getContractTerms,
   getMeasurementPayable,
+  getSubcontractorPayableFactor,
   round2,
 } from './calculations';
 
@@ -43,11 +47,19 @@ export function formatInstallmentLabel(installmentNumber: number, lang: Language
   return `${n}${suffix} Installment`;
 }
 
+export const RETENTION_PHASE = 'المحتجزات';
+
 export interface ClientPhaseFinancialStatus {
   phaseName: string;
   firstDate: string;
   grossExclVat: number;
   grossInclVat: number;
+  /** Withheld by the client from this certificate */
+  retentionInclVat: number;
+  /** Advance payment recovered from this certificate */
+  advanceRecoveryInclVat: number;
+  /** gross − retention − advance recovery: what the client actually owes for this phase */
+  netInclVat: number;
   collectedInclVat: number;
   remainingInclVat: number;
   remainingExclVat: number;
@@ -62,6 +74,11 @@ export interface ClientCollectionsSummary {
   eligiblePhases: ClientPhaseFinancialStatus[];
   totalGrossExclVat: number;
   totalGrossInclVat: number;
+  totalRetentionInclVat: number;
+  totalAdvanceRecoveredInclVat: number;
+  /** Advance received and not yet recovered from certificates */
+  advanceOutstandingInclVat: number;
+  totalNetInclVat: number;
   totalCollectedInclVat: number;
   totalRemainingInclVat: number;
   totalRemainingExclVat: number;
@@ -80,15 +97,15 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
 
   const phaseAcc = new Map<string, { grossExclVat: number; firstDate: string }>();
   let totalGrossExclVat = 0;
+  const billable = getBillableQtyMap(state);
 
   for (const pm of state.progressMeasurements) {
     const boq = boqById.get(pm.boqItemId);
     if (!boq) continue;
-    const valExcl = round2(pm.newlyExecutedQty * boq.sellRateExclVat);
+    const valExcl = round2((billable.get(pm.id) ?? 0) * boq.sellRateExclVat);
     if (valExcl <= 0) continue;
     totalGrossExclVat = round2(totalGrossExclVat + valExcl);
-    const phase = pm.phaseName.trim();
-    if (!phase) continue;
+    const phase = pm.phaseName.trim() || '—';
     const cur = phaseAcc.get(phase);
     if (!cur) {
       phaseAcc.set(phase, { grossExclVat: valExcl, firstDate: pm.date });
@@ -98,16 +115,47 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
     }
   }
 
+  const terms = getContractTerms(state);
+  let advanceLeft = terms.advanceReceivedInclVat;
   const orderedPhases = Array.from(phaseAcc.entries())
     .map(([phaseName, info]) => ({
       phaseName,
       firstDate: info.firstDate,
       grossExclVat: info.grossExclVat,
       grossInclVat: round2(info.grossExclVat * (1 + vatRate)),
+      retentionInclVat: 0,
+      advanceRecoveryInclVat: 0,
+      netInclVat: 0,
       collectedInclVat: 0,
       paymentsCount: 0,
     }))
     .sort((a, b) => a.firstDate.localeCompare(b.firstDate) || a.phaseName.localeCompare(b.phaseName));
+  for (const p of orderedPhases) {
+    p.retentionInclVat = round2((p.grossInclVat * terms.clientRetentionPct) / 100);
+    p.advanceRecoveryInclVat = round2(
+      Math.min(advanceLeft, (p.grossInclVat * terms.advanceRecoveryPct) / 100)
+    );
+    advanceLeft = round2(advanceLeft - p.advanceRecoveryInclVat);
+    p.netInclVat = round2(p.grossInclVat - p.retentionInclVat - p.advanceRecoveryInclVat);
+  }
+  const totalRetentionInclVat = round2(orderedPhases.reduce((s, p) => s + p.retentionInclVat, 0));
+  const totalAdvanceRecoveredInclVat = round2(
+    orderedPhases.reduce((s, p) => s + p.advanceRecoveryInclVat, 0)
+  );
+  // Once released, retention becomes its own collectable line.
+  if (terms.retentionReleased && totalRetentionInclVat > EPS) {
+    orderedPhases.push({
+      phaseName: RETENTION_PHASE,
+      firstDate: '9999-12-31',
+      grossExclVat: 0,
+      grossInclVat: totalRetentionInclVat,
+      retentionInclVat: 0,
+      advanceRecoveryInclVat: 0,
+      netInclVat: totalRetentionInclVat,
+      collectedInclVat: 0,
+      paymentsCount: 0,
+    });
+  }
 
   const phaseByName = new Map(orderedPhases.map((p) => [p.phaseName, p]));
   const receipts = [...(state.clientReceipts ?? [])].sort(
@@ -132,7 +180,7 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
     let left = round2(r.amountInclVat);
     for (const p of orderedPhases) {
       if (left <= EPS) break;
-      const open = round2(Math.max(0, p.grossInclVat - p.collectedInclVat));
+      const open = round2(Math.max(0, p.netInclVat - p.collectedInclVat));
       if (open <= EPS) continue;
       const applied = round2(Math.min(left, open));
       p.collectedInclVat = round2(p.collectedInclVat + applied);
@@ -142,7 +190,7 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
   }
 
   const phases: ClientPhaseFinancialStatus[] = orderedPhases.map((p) => {
-    const remainingInclVat = round2(Math.max(0, p.grossInclVat - p.collectedInclVat));
+    const remainingInclVat = round2(Math.max(0, p.netInclVat - p.collectedInclVat));
     const remainingExclVat = round2(remainingInclVat / (1 + vatRate));
     const isSettled = remainingInclVat <= EPS;
     return {
@@ -150,6 +198,9 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
       firstDate: p.firstDate,
       grossExclVat: p.grossExclVat,
       grossInclVat: p.grossInclVat,
+      retentionInclVat: p.retentionInclVat,
+      advanceRecoveryInclVat: p.advanceRecoveryInclVat,
+      netInclVat: p.netInclVat,
       collectedInclVat: p.collectedInclVat,
       remainingInclVat,
       remainingExclVat,
@@ -161,8 +212,13 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
   });
 
   const totalGrossInclVat = round2(totalGrossExclVat * (1 + vatRate));
+  const totalNetInclVat = round2(
+    totalGrossInclVat -
+      totalAdvanceRecoveredInclVat -
+      (terms.retentionReleased ? 0 : totalRetentionInclVat)
+  );
   const totalCollectedInclVat = round2(receipts.reduce((s, r) => s + r.amountInclVat, 0));
-  const totalRemainingInclVat = round2(Math.max(0, totalGrossInclVat - totalCollectedInclVat));
+  const totalRemainingInclVat = round2(Math.max(0, totalNetInclVat - totalCollectedInclVat));
   const totalRemainingExclVat = round2(totalRemainingInclVat / (1 + vatRate));
 
   return {
@@ -170,6 +226,10 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
     eligiblePhases: phases.filter((p) => !p.isSettled),
     totalGrossExclVat,
     totalGrossInclVat,
+    totalRetentionInclVat,
+    totalAdvanceRecoveredInclVat,
+    advanceOutstandingInclVat: round2(Math.max(0, terms.advanceReceivedInclVat - totalAdvanceRecoveredInclVat)),
+    totalNetInclVat,
     totalCollectedInclVat,
     totalRemainingInclVat,
     totalRemainingExclVat,
@@ -183,6 +243,8 @@ export interface ContractorPhaseFinancialStatus {
   firstDate: string;
   earnedExclVat: number;
   earnedInclVat: number;
+  /** Withheld from this phase until retention is released */
+  retentionInclVat: number;
   paidInclVat: number;
   remainingInclVat: number;
   paymentsCount: number;
@@ -206,6 +268,8 @@ export interface ContractorSettlementSummary {
   eligiblePhases: ContractorPhaseFinancialStatus[];
   totalEarnedExclVat: number;
   totalEarnedInclVat: number;
+  /** Retention currently withheld (0 once released) */
+  totalRetentionInclVat: number;
   totalPaidInclVat: number;
   netBalanceInclVat: number;
   totalPaymentsCount: number;
@@ -240,6 +304,8 @@ export function computeContractorSettlementSummary(
     allocatedPayments: ContractorPhaseFinancialStatus['allocatedPayments'];
   }
 
+  const payableFactor = getSubcontractorPayableFactor(state);
+  const payableOf = (earned: number) => round2(earned * payableFactor);
   const phaseMap = new Map<string, PhaseWork>();
   let totalEarnedExclVat = 0;
   let totalEarnedInclVat = 0;
@@ -325,8 +391,8 @@ export function computeContractorSettlementSummary(
       if (left <= EPS) break;
       const boqEarned = ph.boqEarnedMap.get(boqId) ?? 0;
       const boqPaid = ph.boqPaidMap.get(boqId) ?? 0;
-      const boqOpen = round2(Math.max(0, boqEarned - boqPaid));
-      const phaseOpen = round2(Math.max(0, ph.earnedInclVat - ph.paidInclVat));
+      const boqOpen = round2(Math.max(0, payableOf(boqEarned) - boqPaid));
+      const phaseOpen = round2(Math.max(0, payableOf(ph.earnedInclVat) - ph.paidInclVat));
       const cap = Math.min(boqOpen, phaseOpen);
       if (cap <= EPS) continue;
       const applied = round2(Math.min(left, cap));
@@ -353,7 +419,7 @@ export function computeContractorSettlementSummary(
     let left = round2(entry.remainingAmt);
     for (const ph of orderedPhases) {
       if (left <= EPS) break;
-      const open = round2(Math.max(0, ph.earnedInclVat - ph.paidInclVat));
+      const open = round2(Math.max(0, payableOf(ph.earnedInclVat) - ph.paidInclVat));
       if (open <= EPS) continue;
       const applied = round2(Math.min(left, open));
       ph.paidInclVat = round2(ph.paidInclVat + applied);
@@ -371,13 +437,14 @@ export function computeContractorSettlementSummary(
   }
 
   const phases: ContractorPhaseFinancialStatus[] = orderedPhases.map((ph) => {
-    const remainingInclVat = round2(Math.max(0, ph.earnedInclVat - ph.paidInclVat));
+    const remainingInclVat = round2(Math.max(0, payableOf(ph.earnedInclVat) - ph.paidInclVat));
     const isSettled = remainingInclVat <= EPS;
     return {
       phaseName: ph.phaseName,
       firstDate: ph.firstDate,
       earnedExclVat: ph.earnedExclVat,
       earnedInclVat: ph.earnedInclVat,
+      retentionInclVat: round2(ph.earnedInclVat - payableOf(ph.earnedInclVat)),
       paidInclVat: ph.paidInclVat,
       remainingInclVat,
       paymentsCount: ph.paymentsCount,
@@ -389,7 +456,8 @@ export function computeContractorSettlementSummary(
   });
 
   const totalPaidInclVat = round2(payments.reduce((s, p) => s + p.amountInclVat, 0));
-  const netBalanceInclVat = round2(totalEarnedInclVat - totalPaidInclVat);
+  const totalRetentionInclVat = round2(totalEarnedInclVat - payableOf(totalEarnedInclVat));
+  const netBalanceInclVat = round2(totalEarnedInclVat - totalRetentionInclVat - totalPaidInclVat);
 
   return {
     contractorName: name,
@@ -397,6 +465,7 @@ export function computeContractorSettlementSummary(
     eligiblePhases: phases.filter((p) => !p.isSettled),
     totalEarnedExclVat,
     totalEarnedInclVat,
+    totalRetentionInclVat,
     totalPaidInclVat,
     netBalanceInclVat,
     totalPaymentsCount: payments.length,
@@ -444,4 +513,80 @@ export function countSupplierPayments(state: ProjectState, supplierName: string)
     }
   }
   return count;
+}
+
+export interface ProjectCashPosition {
+  /** Client receipts + advance received */
+  cashInInclVat: number;
+  /** Supplier/lessor payments + contractor payments + net petty cash out */
+  cashOutInclVat: number;
+  netCashInclVat: number;
+  /** Still owed by the client (excl. withheld retention) */
+  receivableInclVat: number;
+  /** Retention held by the client */
+  retentionHeldByClientInclVat: number;
+  /** Still owed to suppliers, lessors, contractors and supervisors */
+  payableInclVat: number;
+}
+
+/** Cash actually in and out of the project, plus what remains to collect and to pay. */
+export function computeProjectCashPosition(state: ProjectState): ProjectCashPosition {
+  const terms = getContractTerms(state);
+  const client = computeClientCollectionsSummary(state);
+  const supplies = computeSupplyMetrics(state);
+  const rentals = computeEquipmentRentalMetrics(state);
+
+  const supplierPaid = round2(
+    supplies.reduce((s, m) => s + m.paidAmountInclVat, 0) +
+      rentals.reduce((s, m) => s + m.paidAmountInclVat, 0)
+  );
+  const contractorPaid = round2(
+    (state.subcontractorPayments ?? []).reduce((s, p) => s + p.amountInclVat, 0)
+  );
+  const pettyIssued = round2(
+    state.pettyCashCustodies
+      .filter((c) => !c.isHandover && !c.id.startsWith('cust-xfer-'))
+      .reduce((s, c) => s + c.issuedAmountInclVat, 0)
+  );
+  const pettyReturned = round2(
+    state.pettyCashCustodies.reduce((s, c) => s + (c.returnedAmountInclVat ?? 0), 0)
+  );
+  const pettyReimbursed = round2(
+    state.pettyCashCustodies.reduce((s, c) => s + (c.reimbursedAmountInclVat ?? 0), 0)
+  );
+
+  const cashInInclVat = round2(client.totalCollectedInclVat + terms.advanceReceivedInclVat);
+  const cashOutInclVat = round2(
+    supplierPaid + contractorPaid + pettyIssued - pettyReturned + pettyReimbursed
+  );
+
+  const supplierDue = round2(
+    supplies.reduce((s, m) => s + m.remainingBalanceInclVat, 0) +
+      rentals.reduce((s, m) => s + m.remainingBalanceInclVat, 0)
+  );
+  const contractorNames = new Set(
+    state.progressMeasurements.map((p) => p.subcontractorName.trim()).filter(Boolean)
+  );
+  let contractorDue = 0;
+  for (const n of contractorNames) {
+    contractorDue += Math.max(0, computeContractorSettlementSummary(state, n).netBalanceInclVat);
+  }
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  let owedToSupervisors = 0;
+  for (const c of state.pettyCashCustodies) {
+    if (c.status === 'Settled') continue;
+    const spent = state.pettyCashExpenses
+      .filter((e) => e.custodyId === c.id)
+      .reduce((s, e) => s + expenseInclVat(e, vatRate), 0);
+    owedToSupervisors += Math.max(0, spent - c.issuedAmountInclVat);
+  }
+
+  return {
+    cashInInclVat,
+    cashOutInclVat,
+    netCashInclVat: round2(cashInInclVat - cashOutInclVat),
+    receivableInclVat: client.totalRemainingInclVat,
+    retentionHeldByClientInclVat: terms.retentionReleased ? 0 : client.totalRetentionInclVat,
+    payableInclVat: round2(supplierDue + contractorDue + owedToSupervisors),
+  };
 }
