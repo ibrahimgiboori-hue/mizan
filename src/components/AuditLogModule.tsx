@@ -217,7 +217,6 @@ export function AuditLogModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'auditTitle')}
-        subtitle={t(lang, 'auditSubtitle')}
         meta={
           <>
             <span className="font-mono-num font-semibold text-teal-800">

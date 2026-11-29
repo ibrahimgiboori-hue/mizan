@@ -18,6 +18,7 @@ import {
   computePettyCashSummary,
   expenseInclVat,
   formatCurrency,
+  formatNumber,
   getCustodyPosition,
   getExpenseAmounts,
   round2,
@@ -33,7 +34,6 @@ import {
   INPUT_CLS,
   LABEL_CLS,
   LedgerStatStrip,
-  PriorSummaryCard,
   SectionHeader,
   ViewDetailsButton,
 } from './ui/ArchitecturalKit';
@@ -51,7 +51,7 @@ import {
 import { useFeedback } from './ui/Feedback';
 import { dateProblem } from '../utils/workflowRules';
 import { useWorkflowGate } from './ui/WorkflowGate';
-import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { PositionCard } from './ui/PositionCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
@@ -346,32 +346,39 @@ export function PettyCashModule({
         onBack={close}
         savedNotice={savedNotice}
         onDismissSavedNotice={() => setSavedNotice(null)}
-        preview={
-          <div className="space-y-4">
-            <ImpactPreviewCard
-              preview={computeCustodyImpactPreview(
-                isEdit ? { ...state, pettyCashCustodies: state.pettyCashCustodies.filter((c) => c.id !== entry.id) } : state,
-                lang,
-                { issuedAmountInclVat: amt, supervisorName }
-              )}
+        preview={(() => {
+          const pv = computeCustodyImpactPreview(
+            isEdit ? { ...state, pettyCashCustodies: state.pettyCashCustodies.filter((c) => c.id !== entry.id) } : state,
+            lang,
+            { issuedAmountInclVat: amt, supervisorName }
+          );
+          const capRow = pv?.metrics.find((m) => m.label === L('استهلاك السقف', 'Cap Usage'));
+          const typed = amt > 0 && !isEdit;
+          return (
+            <PositionCard
               lang={lang}
-            />
-            <PriorSummaryCard
-              lang={lang}
-              title={L('عهد مفتوحة لدى هذا المشرف', 'Open custodies with this supervisor')}
-              isEmpty={supervisorActive.length === 0}
-              emptyText={L('لا توجد عهد مفتوحة لديه.', 'No open custodies.')}
-              items={[
-                { label: L('عدد العهد المفتوحة', 'Open custodies'), value: String(supervisorActive.length) },
-                { label: L('الرصيد غير المصروف', 'Unspent balance'), value: formatCurrency(supervisorBalance, currency), tone: 'amber' },
+              title={supervisorName || L('المشرف', 'Supervisor')}
+              rows={[
+                {
+                  label: L('عهد مفتوحة', 'Open custodies'),
+                  now: String(supervisorActive.length),
+                  after: typed ? String(supervisorActive.length + 1) : undefined,
+                },
+                {
+                  label: L('النقد لدى المشرف', 'Cash held'),
+                  now: formatNumber(supervisorBalance),
+                  after: typed ? formatNumber(supervisorBalance + amt) : undefined,
+                },
+                ...(capRow ? [{ label: L('من سقف العهد', 'Of petty-cash cap'), now: capRow.before, after: capRow.after, tone: (capRow.tone === 'red' ? 'red' : 'default') as 'red' | 'default' }] : []),
               ]}
-              onViewDetails={() => {
+              warnings={pv?.warningMessage ? [pv.warningMessage] : []}
+              onDetails={() => {
                 close();
                 onSubViewChange('details');
               }}
             />
-          </div>
-        }
+          );
+        })()}
       >
         <form onSubmit={submit} className="p-6 space-y-5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -481,7 +488,6 @@ export function PettyCashModule({
     const custPrior = baseState.pettyCashExpenses.filter((e) => e.custodyId === expCustodyId);
     const custSpentPrior = round2(custPrior.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
     const custRemaining = cust ? round2(cust.issuedAmountInclVat - custSpentPrior) : 0;
-    const overBalance = cust && amounts.incl > custRemaining + 0.005;
 
     const submit = (e: React.FormEvent) => {
       e.preventDefault();
@@ -537,36 +543,57 @@ export function PettyCashModule({
         savedNotice={savedNotice}
         onDismissSavedNotice={() => setSavedNotice(null)}
         preview={
-          <div className="space-y-4">
-            <ImpactPreviewCard
-              preview={computeExpenseImpactPreview(baseState, lang, {
-                custodyId: expCustodyId,
-                amountExclVat: amounts.excl,
-                amountInclVat: amounts.incl,
-              })}
-              lang={lang}
-            />
-            {cust && (
-              <PriorSummaryCard
+          cust ? (() => {
+            const pv = computeExpenseImpactPreview(baseState, lang, {
+              custodyId: expCustodyId,
+              amountExclVat: amounts.excl,
+              amountInclVat: amounts.incl,
+            });
+            const typed = amounts.incl > 0;
+            const remainingAfter = round2(custRemaining - amounts.incl);
+            const warnings: string[] = [];
+            if (typed && remainingAfter < -0.01) {
+              warnings.push(
+                L(
+                  `يتجاوز رصيد العهدة بـ ${formatNumber(-remainingAfter)}؛ يُسجَّل الفرق مستحقاً للمشرف.`,
+                  `Exceeds the custody balance by ${formatNumber(-remainingAfter)}; the difference is owed to the supervisor.`
+                )
+              );
+            }
+            // The preview repeats the over-balance warning; keep its other warnings only
+            if (pv?.warningMessage && !(typed && remainingAfter < -0.01)) warnings.push(pv.warningMessage);
+            return (
+              <PositionCard
                 lang={lang}
-                title={L(`ملخص العهدة ${cust.custodyRef}`, `Custody ${cust.custodyRef}`)}
-                items={[
-                  { label: L('مبلغ العهدة', 'Issued'), value: formatCurrency(cust.issuedAmountInclVat, currency) },
-                  { label: L('مصروفات سابقة', 'Previous expenses'), value: `${custPrior.length} · ${formatCurrency(custSpentPrior, currency)}` },
+                title={`${cust.custodyRef} · ${cust.supervisorName}`}
+                rows={[
+                  { label: L('مبلغ العهدة', 'Issued'), now: formatNumber(cust.issuedAmountInclVat) },
                   {
-                    label: L('المتبقي قبل هذا المصروف', 'Remaining before this'),
-                    value: formatCurrency(custRemaining, currency),
-                    tone: custRemaining > 0 ? 'teal' : 'red',
+                    label: L('عدد المصروفات', 'Expenses'),
+                    now: String(custPrior.length),
+                    after: typed && !isEdit ? String(custPrior.length + 1) : undefined,
+                  },
+                  {
+                    label: L('المصروف', 'Spent'),
+                    now: formatNumber(custSpentPrior),
+                    after: typed ? formatNumber(custSpentPrior + amounts.incl) : undefined,
+                  },
+                  {
+                    label: L('المتبقي', 'Remaining'),
+                    now: formatNumber(custRemaining),
+                    after: typed ? formatNumber(remainingAfter) : undefined,
+                    tone: (typed ? remainingAfter : custRemaining) < 0 ? 'red' : 'emerald',
                   },
                 ]}
-                onViewDetails={() => {
+                warnings={warnings}
+                onDetails={() => {
                   setCustodyFilter(cust.id);
                   close();
                   onSubViewChange('details');
                 }}
               />
-            )}
-          </div>
+            );
+          })() : undefined
         }
       >
         {selectable.length === 0 ? (
@@ -643,11 +670,6 @@ export function PettyCashModule({
                   {L('الإجمالي', 'Total')} {formatCurrency(amounts.incl, currency)}
                 </strong>
               </p>
-              {overBalance && (
-                <p className="mt-1 text-xs text-amber-800">
-                  {L(`أكبر من المتبقي في العهدة (${formatCurrency(custRemaining, currency)}).`, `Exceeds the custody balance (${formatCurrency(custRemaining, currency)}).`)}
-                </p>
-              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -973,7 +995,6 @@ export function PettyCashModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'pettyCashTitle')}
-        subtitle={t(lang, 'pettyCashSubtitle')}
         actions={
           <>
             {onCreateModuleReport && (

@@ -1209,7 +1209,6 @@ export function SupplyModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'supplyTitle')}
-        subtitle={t(lang, 'supplySubtitle')}
         actions={
           <>
             {(onCreateModuleReport || onOpenStudio) && (() => {

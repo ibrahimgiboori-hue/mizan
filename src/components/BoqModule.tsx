@@ -1828,7 +1828,6 @@ export function BoqModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'boqTitle')}
-        subtitle={t(lang, 'boqSubtitle')}
         meta={
           <>
             <span className="font-mono-num font-semibold text-teal-800">

@@ -6,7 +6,6 @@ import {
   Clock,
   CreditCard,
   Edit3,
-  Eye,
   FileSpreadsheet,
   FileText,
   HardHat,
@@ -66,7 +65,6 @@ import {
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
-import { buildPartnerAccountBrief } from '../utils/briefBuilders';
 import { QuickPartnerModal } from './QuickPartnerModal';
 
 interface AccountsModuleProps {
@@ -1732,7 +1730,6 @@ export function AccountsModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'accountsTitle')}
-        subtitle={t(lang, 'accountsSubtitle')}
         meta={
           <>
             <span className="font-mono-num font-semibold text-teal-800">
@@ -1996,7 +1993,6 @@ export function AccountsModule({
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                   <th className="py-3 px-4 text-start">{t(lang, 'subcontractor')}</th>
-                  <th className="py-3 px-4 text-end">{t(lang, 'totalAssignedValueIncl')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'earnedValueIncl')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'paidToContractor')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'netBalanceDue')}</th>
@@ -2006,7 +2002,7 @@ export function AccountsModule({
               <tbody className="divide-y divide-slate-100">
                 {filteredSubcontractors.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                    <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
                       {t(lang, 'noData')}
                     </td>
                   </tr>
@@ -2019,9 +2015,6 @@ export function AccountsModule({
                     >
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{acc.name}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-end font-mono-num text-slate-700 whitespace-nowrap">
-                        {formatCurrency(acc.assignedInclVat, currency)}
                       </td>
                       <td className="py-3.5 px-4 text-end font-mono-num font-medium text-slate-900 whitespace-nowrap">
                         {formatCurrency(acc.earnedInclVat, currency)}
@@ -2045,17 +2038,6 @@ export function AccountsModule({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBriefData(buildPartnerAccountBrief(state, 'subcontractor', acc.name, lang))
-                            }
-                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
-                            title={L('بطاقة مختصرة', 'Quick Brief')}
-                            aria-label={L('بطاقة مختصرة', 'Quick Brief')}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
                           {acc.netBalanceDueInclVat > 0.01 ? (
                             <button
                               type="button"
@@ -2068,13 +2050,6 @@ export function AccountsModule({
                               <span>{t(lang, 'addPaymentEntry')}</span>
                             </button>
                           ) : null}
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPartyName(acc.name)}
-                            className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
-                          >
-                            {t(lang, 'viewStatement')}
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -2558,17 +2533,15 @@ export function AccountsModule({
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                   <th className="py-3 px-4 text-start">{t(lang, 'supplier')}</th>
-                  <th className="py-3 px-4 text-end">{t(lang, 'exclVat')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'totalBilledInclVat')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'totalPaidToSuppliers')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'netBalanceDue')}</th>
-                  <th className="py-3 px-4 text-end">{t(lang, 'actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredSuppliers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                    <td colSpan={4} className="py-8 text-center text-xs text-slate-500">
                       {t(lang, 'noData')}
                     </td>
                   </tr>
@@ -2582,9 +2555,6 @@ export function AccountsModule({
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{acc.name}</div>
                       </td>
-                      <td className="py-3.5 px-4 text-end font-mono-num text-slate-700 whitespace-nowrap">
-                        {formatCurrency(acc.totalExclVat, currency)}
-                      </td>
                       <td className="py-3.5 px-4 text-end font-mono-num font-medium text-slate-900 whitespace-nowrap">
                         {formatCurrency(acc.totalInclVat, currency)}
                       </td>
@@ -2597,31 +2567,6 @@ export function AccountsModule({
                         }`}
                       >
                         {formatCurrency(acc.netBalanceDueInclVat, currency)}
-                      </td>
-                      <td
-                        className="py-3.5 px-4 text-end whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBriefData(buildPartnerAccountBrief(state, 'supplier', acc.name, lang))
-                            }
-                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
-                            title={L('بطاقة مختصرة', 'Quick Brief')}
-                            aria-label={L('بطاقة مختصرة', 'Quick Brief')}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPartyName(acc.name)}
-                            className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
-                          >
-                            {t(lang, 'viewStatement')}
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   ))

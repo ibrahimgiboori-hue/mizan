@@ -13,6 +13,7 @@ import {
 } from '../types';
 import {
   computeAllBoqMetrics,
+  computeBoqItemMetrics,
   formatCurrency,
   formatNumber,
   getMeasurementPayable,
@@ -21,7 +22,6 @@ import {
 } from '../utils/calculations';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
-import { computeProgressImpactPreview } from '../utils/impactPreview';
 import { getProjectPartnerNames } from '../utils/partners';
 import { PartnerPicker } from './PartnerPicker';
 import { QuickPartnerModal } from './QuickPartnerModal';
@@ -31,7 +31,6 @@ import {
   INPUT_CLS,
   LABEL_CLS,
   LedgerStatStrip,
-  PriorSummaryCard,
   SectionHeader,
   ViewDetailsButton,
 } from './ui/ArchitecturalKit';
@@ -50,7 +49,7 @@ import { useFeedback } from './ui/Feedback';
 import { dateProblem } from '../utils/workflowRules';
 import { useWorkflowGate } from './ui/WorkflowGate';
 import { computeContractorSettlementSummary } from '../utils/settlementLedger';
-import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
+import { PositionCard, PositionRow } from './ui/PositionCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { computeClientCollectionsSummary } from '../utils/settlementLedger';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
@@ -261,12 +260,69 @@ export function ProgressModule({
     const priorExecuted = round2(priorForItem.reduce((s, p) => s + p.newlyExecutedQty, 0));
     const priorByThis = priorForItem.filter((p) => p.subcontractorName === subcontractorName);
     const priorByThisQty = round2(priorByThis.reduce((s, p) => s + p.newlyExecutedQty, 0));
-    const priorEarned = round2(priorByThis.reduce((s, p) => s + getMeasurementPayable(state, p).incl, 0));
     const split = splits.find((s) => s.subcontractorName === subcontractorName);
     const capQty = split ? split.allocatedQty : item?.contractQty ?? 0;
     const capUsed = split ? priorByThisQty : priorExecuted;
     const remainingCap = round2(capQty - capUsed);
     const exceeds = qtyNum > 0 && qtyNum > remainingCap + 0.0001;
+
+    // Item & contractor now, and after the quantity being typed
+    const typed = item && subcontractorName && qtyNum > 0
+      ? { id: '__typed__', date, boqItemId, phaseName, subcontractorName, newlyExecutedQty: qtyNum, notes: '' }
+      : null;
+    const afterState: ProjectState | null = typed
+      ? { ...baseState, progressMeasurements: [...baseState.progressMeasurements, typed] }
+      : null;
+    const itemNow = item ? computeBoqItemMetrics(item, baseState) : undefined;
+    const itemAfter = item && afterState ? computeBoqItemMetrics(item, afterState) : undefined;
+    const subNow = subcontractorName ? computeContractorSettlementSummary(baseState, subcontractorName) : undefined;
+    const subAfter = subcontractorName && afterState ? computeContractorSettlementSummary(afterState, subcontractorName) : undefined;
+    const fq = (n: number) => formatNumber(n, Number.isInteger(round2(n)) ? 0 : 2);
+    const unitTxt = item?.unit ?? '';
+    const execText = (m?: ReturnType<typeof computeBoqItemMetrics>) =>
+      m ? L(`${fq(m.cumulativeExecutedQty)} من ${fq(m.boqItem.contractQty)} ${unitTxt} · ${m.completionPct.toFixed(0)}%`, `${fq(m.cumulativeExecutedQty)} of ${fq(m.boqItem.contractQty)} ${unitTxt} · ${m.completionPct.toFixed(0)}%`) : '';
+    const progressRows: PositionRow[] = itemNow
+      ? [
+          { label: L('المنفذ في البند', 'Executed on item'), now: execText(itemNow), after: itemAfter ? execText(itemAfter) : undefined },
+          ...(split
+            ? [
+                {
+                  label: L('حصة المقاول', "Contractor's share"),
+                  now: L(`${fq(priorByThisQty)} من ${fq(split.allocatedQty)} ${unitTxt}`, `${fq(priorByThisQty)} of ${fq(split.allocatedQty)} ${unitTxt}`),
+                  after: typed ? L(`${fq(priorByThisQty + qtyNum)} من ${fq(split.allocatedQty)} ${unitTxt}`, `${fq(priorByThisQty + qtyNum)} of ${fq(split.allocatedQty)} ${unitTxt}`) : undefined,
+                  tone: (exceeds ? 'red' : 'default') as PositionRow['tone'],
+                },
+              ]
+            : []),
+          ...(subNow
+            ? [
+                {
+                  label: L('مستحقات المقاول (شامل الضريبة)', 'Contractor earned (incl. VAT)'),
+                  now: formatNumber(subNow.totalEarnedInclVat),
+                  after: subAfter ? formatNumber(subAfter.totalEarnedInclVat) : undefined,
+                },
+                { label: L('المدفوع للمقاول', 'Paid to contractor'), now: formatNumber(subNow.totalPaidInclVat), tone: 'emerald' as const },
+                {
+                  label: L('المستحق صرفه الآن', 'Due now'),
+                  now: formatNumber(subNow.netBalanceInclVat),
+                  after: subAfter ? formatNumber(subAfter.netBalanceInclVat) : undefined,
+                  tone: ((subAfter ?? subNow).netBalanceInclVat > 0.01 ? 'red' : 'emerald') as PositionRow['tone'],
+                },
+              ]
+            : []),
+        ]
+      : [];
+    const progressWarnings: string[] = [];
+    if (itemAfter && itemAfter.cumulativeExecutedQty > itemAfter.boqItem.contractQty + 0.001) {
+      progressWarnings.push(
+        L(
+          `يتجاوز كمية العقد بـ ${fq(itemAfter.cumulativeExecutedQty - itemAfter.boqItem.contractQty)} ${unitTxt}؛ الزيادة لا تُطالب من المالك قبل أمر تغيير.`,
+          `Exceeds the contract qty by ${fq(itemAfter.cumulativeExecutedQty - itemAfter.boqItem.contractQty)} ${unitTxt}; the excess is not billable without a variation.`
+        )
+      );
+    } else if (split && exceeds) {
+      progressWarnings.push(L('الكمية أكبر من المتبقي من حصة المقاول.', "Quantity exceeds the contractor's remaining share."));
+    }
 
     const close = () => {
       setEntry(null);
@@ -342,43 +398,22 @@ export function ProgressModule({
         savedNotice={savedNotice}
         onDismissSavedNotice={() => setSavedNotice(null)}
         preview={
-          <div className="space-y-4">
-            <ImpactPreviewCard
-              preview={computeProgressImpactPreview(baseState, lang, {
-                boqItemId,
-                subcontractorName,
-                newlyExecutedQty: qtyNum,
-              })}
+          item ? (
+            <PositionCard
               lang={lang}
+              title={`${item.itemCode} · ${(lang === 'ar' ? item.descriptionAr : item.descriptionEn) || ''}`}
+              subtitle={subcontractorName || undefined}
+              rows={progressRows}
+              warnings={progressWarnings}
+              onDetails={() => {
+                setItemFilter(boqItemId);
+                setContractorFilter('');
+                setSearchQuery('');
+                close();
+                onSubViewChange('details');
+              }}
             />
-            {item && (
-              <PriorSummaryCard
-                lang={lang}
-                title={L('المسجّل سابقاً على هذا البند', 'Already recorded on this item')}
-                isEmpty={priorForItem.length === 0}
-                emptyText={L('لم يُسجّل أي إنجاز على هذا البند بعد.', 'No progress logged on this item yet.')}
-                items={[
-                  {
-                    label: L('المنفذ / كمية العقد', 'Executed / contract'),
-                    value: `${formatNumber(priorExecuted, 0)} / ${formatNumber(item.contractQty, 0)} ${item.unit}`,
-                  },
-                  { label: L('عدد القياسات', 'Measurements'), value: String(priorForItem.length) },
-                  {
-                    label: L('منفذ بواسطة هذا المقاول', 'By this contractor'),
-                    value: `${formatNumber(priorByThisQty, 0)} ${item.unit}`,
-                  },
-                  { label: L('مستحقه حتى الآن', 'Earned so far'), value: formatCurrency(priorEarned, currency), tone: 'teal' },
-                ]}
-                onViewDetails={() => {
-                  setItemFilter(boqItemId);
-                  setContractorFilter('');
-                  setSearchQuery('');
-                  close();
-                  onSubViewChange('details');
-                }}
-              />
-            )}
-          </div>
+          ) : undefined
         }
       >
         <form onSubmit={submit} className="p-6 space-y-5" noValidate>
@@ -421,7 +456,7 @@ export function ProgressModule({
                   const rem = round2(Math.max(0, sp.allocatedQty - done));
                   return (
                     <option key={sp.id} value={sp.subcontractorName}>
-                      {sp.subcontractorName} — {L('متبقي', 'rem.')} {formatNumber(rem, 0)} / {formatNumber(sp.allocatedQty, 0)} {item?.unit}
+                      {sp.subcontractorName} — {L(`متبقي ${formatNumber(rem, 0)} من ${formatNumber(sp.allocatedQty, 0)}`, `${formatNumber(rem, 0)} of ${formatNumber(sp.allocatedQty, 0)} left`)} {item?.unit}
                     </option>
                   );
                 })}
@@ -735,7 +770,6 @@ export function ProgressModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'progressTitle')}
-        subtitle={t(lang, 'progressSubtitle')}
         actions={
           <>
             {onOpenStudio && (
