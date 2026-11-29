@@ -188,6 +188,50 @@ export function getRiskLevel(costRatioPct: number, targetProfitPct = DEFAULT_BUD
   return 'loss';
 }
 
+/** Material cost of one unit of the item (0 for labor-only scope). */
+export function getMaterialUnitCost(state: ProjectState, item: Pick<BoqItem, 'scopeType'> & { id?: string }): number {
+  if (state.projectInfo.projectMode === 'Labor Only' || item.scopeType === 'Labor Only' || !item.id) return 0;
+  return state.materialRecipes
+    .filter((m) => m.boqItemId === item.id)
+    .reduce((s, m) => s + m.qtyPerBoqUnit * m.approvedUnitPriceExclVat, 0);
+}
+
+/**
+ * Highest contractor rate that still leaves the project's target profit on this item:
+ * owner rate × (1 − target profit) − material cost per unit.
+ */
+export function getLaborCeilingRate(
+  state: ProjectState,
+  item: Pick<BoqItem, 'scopeType' | 'sellRateExclVat'> & { id?: string }
+): number {
+  const target = getEffectiveBudgetPolicy(state).minProfitPct;
+  const ceiling = item.sellRateExclVat * (1 - target / 100) - getMaterialUnitCost(state, item);
+  return round2(Math.max(0, ceiling));
+}
+
+/** The rate still follows the ceiling: auto mode, nobody assigned, no work logged yet. */
+export function isLaborRateAuto(state: ProjectState, item: BoqItem): boolean {
+  return (
+    item.laborRateMode === 'auto' &&
+    !item.laborSubcontractorName?.trim() &&
+    !(item.laborSplits && item.laborSplits.length > 0) &&
+    !state.progressMeasurements.some((p) => p.boqItemId === item.id)
+  );
+}
+
+/** Re-prices every auto item after any change (owner rate, materials, target profit). */
+export function syncAutoLaborRates<T extends ProjectState>(state: T): T {
+  let changed = false;
+  const boqItems = state.boqItems.map((b) => {
+    if (!isLaborRateAuto(state, b)) return b;
+    const rate = getLaborCeilingRate(state, b);
+    if (Math.abs(rate - b.laborUnitRate) < 0.005) return b;
+    changed = true;
+    return { ...b, laborUnitRate: rate };
+  });
+  return changed ? { ...state, boqItems } : state;
+}
+
 export function getEffectiveLaborUnitRate(item: BoqItem): number {
   return item.contractQty > 0
     ? getTotalLaborCost(item) / item.contractQty

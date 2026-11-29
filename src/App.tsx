@@ -76,6 +76,7 @@ import {
   computePettyCashSummary,
   computeSupplyMetrics,
   DEFAULT_BUDGET_POLICY,
+  syncAutoLaborRates,
   expenseInclVat,
   formatCurrency,
   getEffectiveLaborUnitRate,
@@ -556,7 +557,8 @@ function MainApp({
           partners,
           companyProfile: latestWs.current.companyProfile,
         };
-        const next = typeof updater === 'function' ? updater(view) : updater;
+        // Auto contractor rates follow owner rate, materials and target profit on every change
+        const next = syncAutoLaborRates(typeof updater === 'function' ? updater(view) : updater);
         const { partners: nextPartners, companyProfile: _omitCompany, ...rest } = next;
         return {
           proj: { ...proj, state: { ...rest }, updatedAt: new Date().toISOString() },
@@ -967,6 +969,8 @@ function MainApp({
             laborSubcontractorName: nextLaborName,
             laborUnitRate: nextLaborRate,
             laborSplits: nextSplits,
+            // assigning a contractor or entering a rate fixes the price
+            laborRateMode: nextLaborName?.trim() || payload.laborUnitRate !== undefined ? 'agreed' : b.laborRateMode,
             primarySupplierName:
               payload.supplierName && b.scopeType !== 'Labor Only'
                 ? payload.supplierName

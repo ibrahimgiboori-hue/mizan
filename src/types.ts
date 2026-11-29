@@ -158,6 +158,11 @@ export interface BoqItem {
   laborSubcontractorName: string;
   laborUnitRate: number;
   laborSplits?: LaborSplit[];
+  /**
+   * 'auto': the contractor rate follows the ceiling (owner rate × (1 − target profit) − materials)
+   * until a price is agreed, a contractor is assigned, or work is logged. Missing = agreed.
+   */
+  laborRateMode?: 'auto' | 'agreed';
   primarySupplierName: string;
   pettyCashUnitAllowance: number;
 }

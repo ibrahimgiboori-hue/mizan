@@ -33,7 +33,9 @@ import {
   computeAllBoqMetrics,
   formatCurrency,
   formatNumber,
+  getEffectiveBudgetPolicy,
   getEffectiveLaborUnitRate,
+  getLaborCeilingRate,
   round2,
 } from '../utils/calculations';
 import {
@@ -85,10 +87,11 @@ const EMPTY_BOQ_ITEM: Omit<BoqItem, 'id'> = {
   descriptionEn: '',
   scopeType: 'Supply & Install',
   unit: '',
-  contractQty: 100,
-  sellRateExclVat: 100,
+  contractQty: 0,
+  sellRateExclVat: 0,
   laborSubcontractorName: '',
-  laborUnitRate: 20,
+  laborUnitRate: 0,
+  laborRateMode: 'auto',
   primarySupplierName: '',
   pettyCashUnitAllowance: 0,
 };
@@ -426,6 +429,7 @@ export function BoqModule({
       sellRateExclVat: item.sellRateExclVat,
       laborSubcontractorName: item.laborSubcontractorName,
       laborUnitRate: item.laborUnitRate,
+      laborRateMode: item.laborRateMode,
       laborSplits: item.laborSplits ? item.laborSplits.map((sp) => ({ ...sp })) : undefined,
       primarySupplierName: item.primarySupplierName,
       pettyCashUnitAllowance: item.pettyCashUnitAllowance,
@@ -455,6 +459,16 @@ export function BoqModule({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAction?.nonce]);
 
+  // Contractor rate follows the ceiling while the item is still being priced
+  const formHasProgress = !!editingBoq && state.progressMeasurements.some((p) => p.boqItemId === editingBoq.id);
+  const formAutoRate = boqForm.laborRateMode === 'auto' && !(boqForm.laborSplits && boqForm.laborSplits.length > 0) && !formHasProgress;
+  const formCeiling = getLaborCeilingRate(state, {
+    id: editingBoq?.id,
+    scopeType: boqForm.scopeType,
+    sellRateExclVat: boqForm.sellRateExclVat,
+  });
+  const formLaborRate = formAutoRate ? formCeiling : boqForm.laborUnitRate;
+
   const submitBoqForm = (e: React.FormEvent) => {
     e.preventDefault();
     const id = editingBoq ? editingBoq.id : `boq-${Date.now()}`;
@@ -475,7 +489,10 @@ export function BoqModule({
               ...boqForm,
               laborSplits: cleanSplits,
             })
-          : boqForm.laborUnitRate,
+          : formLaborRate,
+      // Assigning a contractor fixes the price at its current value
+      laborRateMode:
+        formAutoRate && cleanSplits.length === 0 && !boqForm.laborSubcontractorName.trim() ? 'auto' : 'agreed',
     };
     const L2 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
     const executed = state.progressMeasurements
@@ -596,7 +613,7 @@ export function BoqModule({
     const effectiveLaborRate =
       boqForm.laborSplits && boqForm.laborSplits.length > 0
         ? getEffectiveLaborUnitRate({ id: 'preview', ...boqForm })
-        : boqForm.laborUnitRate;
+        : formLaborRate;
 
     const preview = computeBoqItemImpactPreview(state, lang, {
       editingBoqId: editingBoq?.id ?? null,
@@ -758,20 +775,41 @@ export function BoqModule({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                {t(lang, 'laborUnitRate')}
+              <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 mb-1">
+                <span>{t(lang, 'laborUnitRate')}</span>
+                {formAutoRate ? (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded">
+                    {lang === 'ar' ? 'تلقائي' : 'Auto'}
+                  </span>
+                ) : (
+                  !formHasProgress &&
+                  !(boqForm.laborSplits && boqForm.laborSplits.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setBoqForm({ ...boqForm, laborRateMode: 'auto' })}
+                      className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+                    >
+                      {lang === 'ar' ? 'تلقائي' : 'Auto'}
+                    </button>
+                  )
+                )}
               </label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
                 required
-                value={boqForm.laborUnitRate}
+                value={formLaborRate}
                 onChange={(e) =>
-                  setBoqForm({ ...boqForm, laborUnitRate: Number(e.target.value) || 0 })
+                  setBoqForm({ ...boqForm, laborUnitRate: Number(e.target.value) || 0, laborRateMode: 'agreed' })
                 }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
+                className={`w-full px-3 py-2 text-sm border rounded-lg font-mono-num ${formAutoRate ? 'border-teal-300 bg-teal-50/40' : 'border-slate-300'}`}
               />
+              <div className="mt-1 text-[11px] text-slate-500 font-mono-num">
+                {lang === 'ar'
+                  ? `السقف لهامش ${getEffectiveBudgetPolicy(state).minProfitPct}%: ${formatNumber(formCeiling)}`
+                  : `Ceiling for ${getEffectiveBudgetPolicy(state).minProfitPct}% margin: ${formatNumber(formCeiling)}`}
+              </div>
             </div>
           </div>
 
@@ -1860,7 +1898,7 @@ export function BoqModule({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-800 bg-white border border-teal-200 hover:bg-teal-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <Percent className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'نسب الميزانية' : 'Budget %'}</span>
+                <span>{lang === 'ar' ? 'ميزانية المشروع' : 'Project budget'}</span>
               </button>
             )}
             <button

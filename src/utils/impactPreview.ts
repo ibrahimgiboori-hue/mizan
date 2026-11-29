@@ -3,6 +3,7 @@ import {
   computeAllBoqMetrics,
   computeBoqItemMetrics,
   computeBudgetControlSummary,
+  syncAutoLaborRates,
   computeEquipmentRentalMetrics,
   computePettyCashSummary,
   computeSupplyMetrics,
@@ -571,13 +572,15 @@ export function computeExpenseImpactPreview(
  */
 function itemEconomicsPreview(
   before: ProjectState,
-  after: ProjectState,
+  afterRaw: ProjectState,
   itemId: string,
   lang: Language,
   title: string,
   subtitle: string
 ): ImpactPreviewResult {
   const ar = lang === 'ar';
+  // Auto contractor rates re-price with the change, exactly as they will once saved
+  const after = syncAutoLaborRates(afterRaw);
   const policy = getEffectiveBudgetPolicy(after);
   const target = policy.minProfitPct;
   const item = (st: ProjectState) => {

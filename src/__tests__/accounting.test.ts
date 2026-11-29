@@ -9,6 +9,8 @@ import {
   computeSupplyMetrics,
   getCustodyPosition,
   getEffectiveLaborUnitRate,
+  getLaborCeilingRate,
+  syncAutoLaborRates,
 } from '../utils/calculations';
 import {
   computeClientCollectionsSummary,
@@ -230,5 +232,53 @@ describe('budget limits follow what was priced', () => {
     expect(computeBoqItemMetrics(s.boqItems[0], s).riskLevel).toBe('medium');
     s.boqItems[0].laborUnitRate = 105;
     expect(computeBoqItemMetrics(s.boqItems[0], s).riskLevel).toBe('loss');
+  });
+});
+
+describe('auto contractor rate (labor ceiling)', () => {
+  // Owner pays 100; target profit 25% → the contractor may get at most 75 minus materials
+  const pricing = (): ProjectState => {
+    const s = project();
+    s.boqItems = [{ ...s.boqItems[0], laborSubcontractorName: '', laborUnitRate: 0, laborRateMode: 'auto' }];
+    s.materialRecipes = [];
+    s.projectInfo.budgetPolicy = { minProfitPct: 25, maxTotalCostPct: 75, materialsCapPct: 0, laborCapPct: 0, equipmentCapPct: 5, pettyCashCapPct: 5, otherCapPct: 5 };
+    return s;
+  };
+
+  it('follows owner rate × (1 − target) − materials', () => {
+    const s = syncAutoLaborRates(pricing());
+    expect(s.boqItems[0].laborUnitRate).toBe(75);
+    s.materialRecipes = [{ id: 'm', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 2, approvedUnitPriceExclVat: 10 }];
+    expect(syncAutoLaborRates(s).boqItems[0].laborUnitRate).toBe(55);
+    s.projectInfo.budgetPolicy!.minProfitPct = 30;
+    expect(getLaborCeilingRate(s, s.boqItems[0])).toBe(50);
+  });
+
+  it('keeps the item at the target margin automatically', () => {
+    const s = syncAutoLaborRates(pricing());
+    const m = computeBoqItemMetrics(s.boqItems[0], s);
+    expect(m.expectedProfitExclVat).toBe(25000); // 1000 × 100 × 25%
+  });
+
+  it('stops following once a contractor is assigned, a price agreed, or work logged', () => {
+    const assigned = pricing();
+    assigned.boqItems[0].laborSubcontractorName = 'A';
+    assigned.boqItems[0].laborUnitRate = 70;
+    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(70);
+
+    const agreed = pricing();
+    agreed.boqItems[0].laborRateMode = 'agreed';
+    agreed.boqItems[0].laborUnitRate = 70;
+    expect(syncAutoLaborRates(agreed).boqItems[0].laborUnitRate).toBe(70);
+
+    const started = pricing();
+    started.boqItems[0].laborUnitRate = 70;
+    started.progressMeasurements = [{ id: 'p', date: '2026-01-03', boqItemId: 'b1', phaseName: 'P', subcontractorName: 'X', newlyExecutedQty: 1, notes: '' }];
+    expect(syncAutoLaborRates(started).boqItems[0].laborUnitRate).toBe(70);
+  });
+
+  it('existing items without a mode keep their price', () => {
+    const s = project(); // laborRateMode undefined
+    expect(syncAutoLaborRates(s)).toBe(s);
   });
 });

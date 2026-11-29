@@ -230,7 +230,7 @@ export function OverviewModule({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Percent className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'ميزانية المشروع المبدئية' : 'Preliminary Budget'}</span>
+                <span>{lang === 'ar' ? 'ميزانية المشروع' : 'Project budget'}</span>
               </button>
             )}
             {onUpdateProjectInfo && (
