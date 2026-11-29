@@ -464,6 +464,7 @@ export function BoqModule({
     const nextItem: BoqItem = {
       id,
       ...boqForm,
+      descriptionEn: boqForm.descriptionEn.trim() || boqForm.descriptionAr,
       laborSplits: cleanSplits.length > 0 ? cleanSplits : undefined,
       laborSubcontractorName:
         cleanSplits.length > 0 ? cleanSplits[0].subcontractorName.trim() : boqForm.laborSubcontractorName,
@@ -698,7 +699,6 @@ export function BoqModule({
               </label>
               <input
                 type="text"
-                required
                 value={boqForm.descriptionEn}
                 onChange={(e) => setBoqForm({ ...boqForm, descriptionEn: e.target.value })}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"

@@ -39,8 +39,8 @@ describe('budget & profit', () => {
   it('projected profit follows the BOQ estimate, not the policy target', () => {
     const s = project();
     s.materialRecipes[0].approvedUnitPriceExclVat = 10;
-    // contract 100,000; materials 10,000; labor 20,000; equipment/petty/other caps 5% each = 15,000
-    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(55000);
+    // contract 100,000; materials 10,000; labor 20,000; limits outside the BOQ are not costs until spent
+    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(70000);
   });
 
   it('actual overspend above estimate lowers projected profit', () => {
@@ -52,7 +52,7 @@ describe('budget & profit', () => {
     }];
     const sum = computeBudgetControlSummary(s);
     expect(sum.actualTotalCostExclVat).toBe(40000);
-    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000 + 15000);
+    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000);
   });
 
   it('closed project profit = contract - actual cost', () => {
@@ -191,5 +191,44 @@ describe('round 2: overpayment, billing cap, VAT cost, custody, retention, cash'
     expect(cash.netCashInclVat).toBe(4000);
     expect(cash.receivableInclVat).toBe(6500);
     expect(cash.payableInclVat).toBe(1300);
+  });
+});
+
+describe('budget limits follow what was priced', () => {
+  // Owner pays 100 per unit, the contractor is paid 70: a 30% margin item, labor only
+  const laborItem = (): ProjectState => {
+    const s = project();
+    s.boqItems = [{ ...s.boqItems[0], scopeType: 'Labor Only', contractQty: 3000, sellRateExclVat: 100, laborUnitRate: 70 }];
+    s.materialRecipes = [];
+    return s;
+  };
+
+  it('a profitable labor item is not flagged as over its labor budget', () => {
+    const s = laborItem();
+    const b = computeBudgetControlSummary(s);
+    const labor = b.buckets.find((x) => x.key === 'labor')!;
+    expect(labor.capAmountExclVat).toBe(210000);
+    expect(labor.isExceeded).toBe(false);
+    expect(b.projectedProfitExclVat).toBe(90000);
+    expect(b.isProfitBelowTarget).toBe(false);
+    expect(computeBoqItemMetrics(s.boqItems[0], s).riskLevel).toBe('safe');
+    expect(computeProjectAlerts(s, '2026-01-02').some((a) => a.category === 'budget' || a.category === 'boq_risk' && a.severity === 'critical')).toBe(false);
+  });
+
+  it('labor is over budget only when paying more than priced', () => {
+    const s = laborItem();
+    s.progressMeasurements = [{ id: 'p', date: '2026-01-03', boqItemId: 'b1', phaseName: 'P', subcontractorName: 'A', newlyExecutedQty: 3000, notes: '' }];
+    s.boqItems[0].laborSplits = [{ id: 'l', subcontractorName: 'A', allocatedQty: 3000, laborUnitRate: 80 }];
+    const labor = computeBudgetControlSummary(s).buckets.find((x) => x.key === 'labor')!;
+    // the split rate is now the priced rate too, so still within what was priced
+    expect(labor.isExceeded).toBe(false);
+  });
+
+  it('an item below the target margin is a warning, not a loss', () => {
+    const s = laborItem();
+    s.boqItems[0].laborUnitRate = 85; // 15% margin, target 25%
+    expect(computeBoqItemMetrics(s.boqItems[0], s).riskLevel).toBe('medium');
+    s.boqItems[0].laborUnitRate = 105;
+    expect(computeBoqItemMetrics(s.boqItems[0], s).riskLevel).toBe('loss');
   });
 });

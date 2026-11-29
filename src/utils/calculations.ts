@@ -176,10 +176,15 @@ export function getBillableQtyMap(state: ProjectState): Map<string, number> {
   return out;
 }
 
-export function getRiskLevel(costRatioPct: number): RiskLevel {
-  if (costRatioPct <= 70.0) return 'safe';
-  if (costRatioPct <= 85.0) return 'medium';
-  if (costRatioPct <= 100.0) return 'high';
+/**
+ * Risk of an item judged by its margin against the project's target profit:
+ * safe = meets the target, medium = at least half the target, high = still profitable, loss = negative.
+ */
+export function getRiskLevel(costRatioPct: number, targetProfitPct = DEFAULT_BUDGET_POLICY.minProfitPct): RiskLevel {
+  const margin = 100 - costRatioPct;
+  if (margin >= targetProfitPct - 0.05) return 'safe';
+  if (margin >= targetProfitPct / 2) return 'medium';
+  if (margin >= 0) return 'high';
   return 'loss';
 }
 
@@ -242,7 +247,7 @@ export function computeBoqItemMetrics(
       ? 999.9
       : 0;
 
-  const riskLevel = getRiskLevel(costRatioPct);
+  const riskLevel = getRiskLevel(costRatioPct, getEffectiveBudgetPolicy(state).minProfitPct);
 
   const totalSellExclVat = round2(item.contractQty * item.sellRateExclVat);
   const totalSellInclVat = round2(totalSellExclVat * (1 + vatRate));
@@ -508,9 +513,10 @@ export function computeBudgetControlSummary(
     key: BudgetBucketStatus['key'],
     capPct: number,
     actualAmountExclVat: number,
-    estimateExclVat: number
+    estimateExclVat: number,
+    capAmountOverride?: number
   ): BudgetBucketStatus & { forecastExclVat: number } => {
-    const capAmountExclVat = round2(contractValueExclVat * (capPct / 100));
+    const capAmountExclVat = round2(capAmountOverride ?? contractValueExclVat * (capPct / 100));
     const forecastExclVat = isProjectClosed
       ? actualAmountExclVat
       : round2(Math.max(estimateExclVat, actualAmountExclVat));
@@ -543,13 +549,16 @@ export function computeBudgetControlSummary(
     };
   };
 
-  const capOf = (pct: number) => round2(contractValueExclVat * (pct / 100));
+  const pctOfContract = (amount: number) =>
+    contractValueExclVat > 0 ? round2((amount / contractValueExclVat) * 100) : 0;
   const rawBuckets = [
-    makeBucket('materials', policy.materialsCapPct, materialsActual, plannedMaterials),
-    makeBucket('labor', policy.laborCapPct, laborActual, plannedLabor),
-    makeBucket('equipment', policy.equipmentCapPct, equipmentActual, capOf(policy.equipmentCapPct)),
-    makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual, capOf(policy.pettyCashCapPct)),
-    makeBucket('other', policy.otherCapPct, otherExpenseExcl, capOf(policy.otherCapPct)),
+    // Materials and labor: the limit is what was priced in the BOQ, not a fixed percentage
+    makeBucket('materials', pctOfContract(plannedMaterials), materialsActual, plannedMaterials, plannedMaterials),
+    makeBucket('labor', pctOfContract(plannedLabor), laborActual, plannedLabor, plannedLabor),
+    // Costs outside the BOQ count only when actually incurred; their policy % is an alert limit
+    makeBucket('equipment', policy.equipmentCapPct, equipmentActual, equipmentActual),
+    makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual, pettyCashActual),
+    makeBucket('other', policy.otherCapPct, otherExpenseExcl, otherExpenseExcl),
   ];
   const buckets: BudgetBucketStatus[] = rawBuckets.map(({ forecastExclVat: _f, ...b }) => b);
 
@@ -986,13 +995,13 @@ export function computeProjectAlerts(
         titleAr:
           m.riskLevel === 'loss'
             ? `بند يحقق خسارة مالية: ${item.descriptionAr}`
-            : `مخاطرة تكلفة مرتفعة: ${item.descriptionAr}`,
+            : `هامش منخفض: ${item.descriptionAr}`,
         titleEn:
           m.riskLevel === 'loss'
             ? `Loss-Making BOQ Item: ${item.descriptionEn}`
-            : `High Cost Ratio Alert: ${item.descriptionEn}`,
-        detailAr: `نسبة التكلفة المباشرة ${m.costRatioPct}% من سعر البيع — الهامش التقديري ${formatCurrency(m.expectedProfitExclVat, currency)}`,
-        detailEn: `Direct cost is ${m.costRatioPct}% of sell rate — estimated margin ${formatCurrency(m.expectedProfitExclVat, currency)}`,
+            : `Low margin: ${item.descriptionEn}`,
+        detailAr: `التكلفة ${m.costRatioPct}% من سعر المالك — هامش البند ${round2(100 - m.costRatioPct)}% (${formatCurrency(m.expectedProfitExclVat, currency)}) مقابل المستهدف ${getEffectiveBudgetPolicy(state).minProfitPct}%`,
+        detailEn: `Cost is ${m.costRatioPct}% of the owner's rate — item margin ${round2(100 - m.costRatioPct)}% (${formatCurrency(m.expectedProfitExclVat, currency)}) vs ${getEffectiveBudgetPolicy(state).minProfitPct}% target`,
         metricBadgeAr: `${m.costRatioPct}% تكلفة`,
         metricBadgeEn: `${m.costRatioPct}% Cost`,
         actionTarget: {
