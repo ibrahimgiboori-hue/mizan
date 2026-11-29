@@ -6,7 +6,7 @@ import {
   Cloud,
   CloudOff,
   Download,
-  FileSpreadsheet,
+  Archive,
   Globe,
   HardHat,
   Landmark,
@@ -2252,7 +2252,7 @@ function MainApp({
     { id: 'progress', label: t(lang, 'navProgress'), icon: HardHat },
     { id: 'pettyCash', label: t(lang, 'navPettyCash'), icon: Wallet },
     { id: 'accounts', label: t(lang, 'navAccounts'), icon: Landmark },
-    { id: 'reports', label: t(lang, 'navReports'), icon: FileSpreadsheet },
+    { id: 'reports', label: t(lang, 'navReports'), icon: Archive },
   ];
   const settingsLabel = t(lang, 'navAudit');
   const currentLabel =

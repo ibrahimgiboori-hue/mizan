@@ -1789,6 +1789,30 @@ export function AccountsModule({
                                 sourceTab: 'accounts',
                               }),
                           },
+                          {
+                            id: 'contractor-recovery',
+                            label: L('مطالبة استرداد من مقاول', 'Recovery Claim to Contractor'),
+                            kind: 'letter' as const,
+                            disabled: !elig.contractorRecoveryClaim.available,
+                            onSelect: () =>
+                              onOpenStudio({
+                                kind: 'contractor_recovery_claim',
+                                presetParty: activeSubcontractor?.name,
+                                sourceTab: 'accounts',
+                              }),
+                          },
+                          {
+                            id: 'supplier-recovery',
+                            label: L('مطالبة استرداد من مورد', 'Recovery Claim to Supplier'),
+                            kind: 'letter' as const,
+                            disabled: !elig.supplierRecoveryClaim.available,
+                            onSelect: () =>
+                              onOpenStudio({
+                                kind: 'supplier_recovery_claim',
+                                presetParty: activeSupplier?.name,
+                                sourceTab: 'accounts',
+                              }),
+                          },
                         ]
                       : []),
                   ]}
