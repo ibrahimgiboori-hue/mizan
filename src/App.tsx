@@ -2138,7 +2138,7 @@ function MainApp({
     const backup = await choose({
       title: L('هل تريد عمل نسخة احتياطية قبل الحذف؟', 'Make a backup before deleting?'),
       message: L(
-        'النسخة الاحتياطية ملف ينزل على جهازك، وتقدر تسترجع منه كل البيانات لاحقاً من صفحة الإعدادات.',
+        'النسخة الاحتياطية ملف يُحفظ على جهازك، ويمكن استرجاع جميع البيانات منه لاحقاً من صفحة الإعدادات.',
         'The backup is a file saved to your device; you can restore everything from it later in Settings.'
       ),
       confirmLabel: L('نعم، نزّل نسخة ثم احذف', 'Yes, back up then delete'),
@@ -2830,7 +2830,7 @@ function MainApp({
               </div>
               <div className="text-xs text-slate-600 mt-1">
                 {L(
-                  'سنحفظ نسخة تلقائية من الوضع الحالي في اللقطات قبل الاستبدال، فتقدر ترجع لها.',
+                  'تُحفظ نسخة تلقائية من الوضع الحالي في اللقطات قبل الاستبدال، ويمكن الرجوع إليها.',
                   'An automatic snapshot of the current state is saved first, so you can go back.'
                 )}
               </div>

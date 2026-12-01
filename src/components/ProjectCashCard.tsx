@@ -77,17 +77,17 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">{L('فلوس المشروع', 'Project money')}</h2>
-        <span className="text-[11px] text-slate-500">{L('المبالغ بدون ضريبة القيمة المضافة', 'Amounts exclude VAT')}</span>
+        <h2 className="text-sm font-bold text-slate-900">{L('المركز النقدي للمشروع', 'Project cash position')}</h2>
+        <span className="text-[11px] text-slate-500">{L('المبالغ قبل ضريبة القيمة المضافة', 'Amounts before VAT')}</span>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* 1. Cost budget fills up with every cost; expected profit stays put inside it */}
         <div className="space-y-2.5">
-          <div className="text-xs font-bold text-slate-800">{L('ميزانية التكاليف', 'Cost budget')}</div>
+          <div className="text-xs font-bold text-slate-800">{L('الموازنة التقديرية للتكاليف', 'Estimated cost budget')}</div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-slate-600">
-              {L(`تكاليف مسجلة ${formatNumber(used)} من ${formatNumber(budget)}`, `${formatNumber(used)} recorded of ${formatNumber(budget)}`)}
+              {L(`التكاليف الفعلية ${formatNumber(used)} من التكاليف التقديرية ${formatNumber(budget)}`, `Actual costs ${formatNumber(used)} of estimated ${formatNumber(budget)}`)}
             </span>
             <span className={`font-mono-num text-sm font-bold ${overBudget ? 'text-red-700' : 'text-slate-900'}`}>
               {usedPct.toFixed(0)}%
@@ -102,19 +102,19 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
           <div className="text-[11px] text-slate-500 leading-relaxed">
             {overBudget
               ? L(
-                  `تجاوزت الميزانية بـ ${formatNumber(used - budget)}، وهذا الفرق ينقص الربح.`,
-                  `Over budget by ${formatNumber(used - budget)}; that comes out of the profit.`
+                  `تجاوزت التكاليف الفعلية الموازنة بمبلغ ${formatNumber(used - budget)}، ويُخصم التجاوز من صافي الربح التقديري.`,
+                  `Actual costs exceed the budget by ${formatNumber(used - budget)}; the overrun reduces estimated net profit.`
                 )
               : L(
-                  `الربح المتوقع ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%) يبقى ثابتاً ما دامت التكاليف داخل الميزانية.`,
-                  `Expected profit ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%) stays put while costs stay inside the budget.`
+                  `صافي الربح التقديري ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)، ولا يتأثر ما دامت التكاليف الفعلية ضمن الموازنة.`,
+                  `Estimated net profit ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%) is unaffected while actual costs stay within budget.`
                 )}
           </div>
         </div>
 
         {/* 2. Owner's money: costs, keep, profit — or own pocket */}
         <div className="space-y-2">
-          <div className="text-xs font-bold text-slate-800">{L('فلوس المالك: وين راحت؟', "Owner's money: where it went")}</div>
+          <div className="text-xs font-bold text-slate-800">{L('توزيع المتحصلات من المالك', 'Allocation of owner collections')}</div>
           <div className="relative h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
             {segs
               .filter((s) => s.w > 0.005)
@@ -123,18 +123,18 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               ))}
           </div>
           <div className="divide-y divide-slate-100">
-            <Line label={L('استلمت من المالك', 'Received from the owner')} value={cash.receivedExclVat} strong />
+            <Line label={L('المتحصلات من المالك', 'Collections from the owner')} value={cash.receivedExclVat} strong />
             <Line
               color={C_PAID}
-              label={L('دفعت على المشروع', 'Paid out on the project')}
-              note={L('موردين ومقاولين ومعدات وعهد', 'Suppliers, contractors, equipment, petty cash')}
+              label={L('المدفوعات على المشروع', 'Project disbursements')}
+              note={L('الموردون ومقاولو الباطن وإيجار المعدات والعُهد', 'Suppliers, subcontractors, equipment rental, petty cash')}
               value={cash.paidExclVat}
             />
             {cash.selfFundedExclVat > 0 ? (
               <Line
                 color={C_POCKET}
-                label={L('دفعته من جيبك', 'Paid from your own pocket')}
-                note={L('يرجع لك من أول دفعات المالك القادمة', "Comes back from the owner's next payments")}
+                label={L('تمويل ذاتي من الشركة', 'Company self-financing')}
+                note={L('يُسترد من دفعات المالك القادمة', "Recovered from the owner's next payments")}
                 value={cash.selfFundedExclVat}
                 tone="red"
                 strong
@@ -143,17 +143,17 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               <>
                 <Line
                   color={C_KEEP}
-                  label={L('خلّه للتكاليف', 'Keep for costs')}
+                  label={L('رصيد محجوز للالتزامات والتكاليف', 'Reserved for obligations and costs')}
                   note={
                     cash.duesExclVat > 0.005
-                      ? L(`منها ${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} مستحق عليك الآن`, `${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} of it is owed now`)
-                      : L('للتكاليف القادمة', 'For the coming costs')
+                      ? L(`منه ${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} التزامات مستحقة السداد`, `${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} of it is due for payment`)
+                      : L('لتغطية التكاليف المتبقية', 'For the remaining costs')
                   }
                   value={cash.keepForCostsExclVat}
                 />
                 <Line
                   color={C_PROFIT}
-                  label={L('ربح متاح تقدر تسحبه', 'Profit you can take')}
+                  label={L('ربح محقق قابل للتوزيع', 'Realized distributable profit')}
                   value={cash.profitAvailableExclVat}
                   tone="green"
                   strong
@@ -165,8 +165,8 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
             <div className="flex items-start gap-2 p-2.5 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               {L(
-                `عليك مستحقات ${formatNumber(cash.duesUncoveredExclVat)} ما تغطيها فلوس المشروع الحالية.`,
-                `${formatNumber(cash.duesUncoveredExclVat)} of dues are not covered by the project money in hand.`
+                `عجز نقدي: التزامات مستحقة بمبلغ ${formatNumber(cash.duesUncoveredExclVat)} لا يغطيها الرصيد النقدي للمشروع.`,
+                `Cash shortfall: ${formatNumber(cash.duesUncoveredExclVat)} of due obligations are not covered by the project's cash balance.`
               )}
             </div>
           )}
@@ -175,19 +175,19 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               <div>
                 {cash.vatDueInclVat > 0
                   ? L(
-                      `ضريبة القيمة المضافة المستحقة للهيئة ${formatNumber(cash.vatDueInclVat)}: ليست ربحاً، لا تصرفها.`,
-                      `VAT owed to the authority ${formatNumber(cash.vatDueInclVat)}: not profit, keep it aside.`
+                      `صافي ضريبة القيمة المضافة المستحقة للهيئة ${formatNumber(cash.vatDueInclVat)} (ضريبة المخرجات ناقص ضريبة المدخلات)، وهي التزام على الشركة وليست ربحاً.`,
+                      `Net VAT payable to the authority ${formatNumber(cash.vatDueInclVat)} (output less input VAT): a liability, not profit.`
                     )
                   : L(
-                      `لك عند هيئة الزكاة والضريبة ${formatNumber(-cash.vatDueInclVat)} ضريبة مدفوعة على المشتريات.`,
-                      `${formatNumber(-cash.vatDueInclVat)} of input VAT is reclaimable from the authority.`
+                      `صافي ضريبة قابلة للاسترداد من الهيئة ${formatNumber(-cash.vatDueInclVat)} (ضريبة المدخلات أعلى من ضريبة المخرجات).`,
+                      `Net VAT refundable ${formatNumber(-cash.vatDueInclVat)} (input VAT exceeds output VAT).`
                     )}
               </div>
             )}
             <div>
               {L(
-                `القاعدة: من كل دفعة من المالك ${marginPct}% ربح حسب ربحك المتوقع، ويصير متاحاً بعد تغطية ما دفعته والمستحق عليك.`,
-                `Rule: ${marginPct}% of every owner payment is profit (your expected margin); it becomes available once what you paid and what you owe are covered.`
+                `أساس التوزيع: يُخصَّص من كل دفعة ${marginPct}% ربحاً وفق هامش الربح التقديري، ولا يصبح قابلاً للتوزيع إلا بعد استرداد التمويل الذاتي وتغطية الالتزامات المستحقة.`,
+                `Allocation basis: ${marginPct}% of every owner payment is profit at the estimated margin; it becomes distributable only after self-financing is recovered and due obligations are covered.`
               )}
             </div>
           </div>

@@ -911,7 +911,7 @@ export function AccountsModule({
               {L('ملخص التحصيل', 'Collection Summary')}
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">{L('المنجز بسعر العقد (شامل)', 'Executed Contract Value (Incl.)')}</span>
+              <span className="text-slate-600">{L('قيمة الأعمال المنجزة (شامل الضريبة)', 'Value of Work Executed (Incl. VAT)')}</span>
               <span className="font-mono-num font-semibold text-slate-900">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.grossInclVat : clientSummary.totalGrossInclVat,
@@ -920,7 +920,7 @@ export function AccountsModule({
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">{L('المحصّل سابقاً', 'Previously Collected')}</span>
+              <span className="text-slate-600">{L('المتحصلات السابقة', 'Previous Collections')}</span>
               <span className="font-mono-num font-semibold text-emerald-700">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.collectedInclVat : clientSummary.totalCollectedInclVat,
@@ -929,7 +929,7 @@ export function AccountsModule({
               </span>
             </div>
             <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-              <span className="font-semibold text-slate-900">{L('المتبقي للتحصيل', 'Remaining Receivable')}</span>
+              <span className="font-semibold text-slate-900">{L('الرصيد المستحق على المالك', 'Receivable Balance')}</span>
               <span className="font-mono-num font-bold text-teal-800">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat,
@@ -938,23 +938,23 @@ export function AccountsModule({
               </span>
             </div>
             {!isEdit && clientReceiptAmount > 0 && (() => {
-              // Where this payment goes: VAT, back to your pocket, costs and dues, profit
+              // Allocation of this payment: output VAT, self-financing recovery, costs and obligations, profit
               const sp = splitOwnerReceipt(state, clientReceiptAmount);
               const rows: Array<{ label: string; value: number; cls: string; note?: string }> = [
-                { label: L('ضريبة القيمة المضافة (للهيئة)', 'VAT (for the authority)'), value: sp.vat, cls: 'text-slate-600' },
+                { label: L('ضريبة القيمة المضافة (ضريبة مخرجات)', 'VAT (output tax)'), value: sp.vat, cls: 'text-slate-600' },
                 ...(sp.repaysPocket > 0.005
-                  ? [{ label: L('يرجّع لك ما دفعته من جيبك', 'Pays back what you paid yourself'), value: sp.repaysPocket, cls: 'text-red-700' }]
+                  ? [{ label: L('استرداد التمويل الذاتي', 'Self-financing recovered'), value: sp.repaysPocket, cls: 'text-slate-900' }]
                   : []),
                 {
-                  label: L('للتكاليف والمستحقات', 'For costs and dues'),
+                  label: L('تغطية التكاليف والالتزامات', 'Costs and obligations'),
                   value: sp.costs,
                   cls: 'text-slate-900',
                 },
-                { label: L('ربح تقدر تسحبه', 'Profit you can take'), value: sp.profit, cls: 'text-emerald-700' },
+                { label: L('ربح محقق قابل للتوزيع', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
               ];
               return (
                 <div className="pt-3 mt-1 border-t-2 border-slate-200 space-y-2">
-                  <div className="font-bold text-slate-900">{L('وين تروح هذه الدفعة؟', 'Where this payment goes')}</div>
+                  <div className="font-bold text-slate-900">{L('توزيع الدفعة', 'Payment allocation')}</div>
                   {rows.map((r) => (
                     <div key={r.label} className="flex items-center justify-between">
                       <span className={r.cls === 'text-slate-600' ? 'text-slate-600' : `font-semibold ${r.cls}`}>{r.label}</span>
@@ -964,12 +964,12 @@ export function AccountsModule({
                   <div className="text-[11px] text-slate-500 leading-relaxed">
                     {sp.after.selfFundedExclVat > 0.005
                       ? L(
-                          `بعد هذه الدفعة يبقى لك على المشروع ${formatCurrency(sp.after.selfFundedExclVat, currency)} دفعتها من جيبك.`,
-                          `After this payment the project still owes you ${formatCurrency(sp.after.selfFundedExclVat, currency)} you paid yourself.`
+                          `تمويل ذاتي غير مسترد بعد هذه الدفعة: ${formatCurrency(sp.after.selfFundedExclVat, currency)}.`,
+                          `Self-financing not yet recovered after this payment: ${formatCurrency(sp.after.selfFundedExclVat, currency)}.`
                         )
                       : L(
-                          `بعد هذه الدفعة: ربح متاح ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، وللتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}.`,
-                          `After this payment: profit available ${formatCurrency(sp.after.profitAvailableExclVat, currency)}, kept for costs ${formatCurrency(sp.after.keepForCostsExclVat, currency)}.`
+                          `الرصيد بعد الدفعة: ربح قابل للتوزيع ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، ورصيد محجوز للالتزامات والتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. المبالغ قبل الضريبة.`,
+                          `Balance after this payment: distributable profit ${formatCurrency(sp.after.profitAvailableExclVat, currency)}, reserved for obligations and costs ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. Amounts before VAT.`
                         )}
                   </div>
                 </div>
@@ -1991,7 +1991,7 @@ export function AccountsModule({
         <LedgerStatStrip
           items={[
             {
-              label: L('المنجز بسعر العقد (شامل)', 'Executed Contract Value (Incl.)'),
+              label: L('قيمة الأعمال المنجزة (شامل الضريبة)', 'Value of Work Executed (Incl. VAT)'),
               value: formatCurrency(clientSummary.totalGrossInclVat, currency),
               subValue: state.projectInfo.clientName || undefined,
             },

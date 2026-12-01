@@ -58,12 +58,12 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">{ar ? 'الصرف مقابل الحد المسموح' : 'Spend vs. allowed limit'}</h2>
+        <h2 className="text-sm font-bold text-slate-900">{ar ? 'التكاليف الفعلية مقابل الموازنة' : 'Actual costs vs. budget'}</h2>
         <Legend
           items={[
-            { label: ar ? 'مصروف' : 'Spent', swatch: <Box color={SPENT} /> },
-            { label: ar ? 'متوقع حتى النهاية' : 'Expected to finish', swatch: <Box color={EXPECTED} /> },
-            { label: ar ? 'الحد' : 'Limit', swatch: <span className="inline-block w-0.5 h-3 bg-slate-900" /> },
+            { label: ar ? 'فعلي' : 'Actual', swatch: <Box color={SPENT} /> },
+            { label: ar ? 'تقديري حتى الإنجاز' : 'Estimate at completion', swatch: <Box color={EXPECTED} /> },
+            { label: ar ? 'الموازنة' : 'Budget', swatch: <span className="inline-block w-0.5 h-3 bg-slate-900" /> },
           ]}
         />
       </div>
@@ -75,10 +75,10 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
           const label = r.key === 'total' ? (ar ? 'إجمالي التكاليف' : 'Total cost') : ar ? BUCKET_LABEL[r.key][0] : BUCKET_LABEL[r.key][1];
           const tip = r.allowance
             ? ar
-              ? `${label}: مصروف ${formatNumber(r.actual, 0)} من المخصص ${formatNumber(r.cap, 0)}`
+              ? `${label}: الفعلي ${formatNumber(r.actual, 0)} من المخصص ${formatNumber(r.cap, 0)}`
               : `${label}: spent ${formatNumber(r.actual, 0)} of the ${formatNumber(r.cap, 0)} allowance`
             : ar
-            ? `${label}: مصروف ${formatNumber(r.actual, 0)} · متوقع ${formatNumber(r.forecast, 0)} · الحد ${formatNumber(r.cap, 0)}`
+            ? `${label}: الفعلي ${formatNumber(r.actual, 0)} · التقديري ${formatNumber(r.forecast, 0)} · الموازنة ${formatNumber(r.cap, 0)}`
             : `${label}: spent ${formatNumber(r.actual, 0)} · expected ${formatNumber(r.forecast, 0)} · limit ${formatNumber(r.cap, 0)}`;
           return (
             <div

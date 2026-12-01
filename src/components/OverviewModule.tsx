@@ -291,7 +291,7 @@ export function OverviewModule({
       <LedgerStatStrip
         items={[
           {
-            label: lang === 'ar' ? 'المصروف حتى الآن' : 'Spent so far',
+            label: lang === 'ar' ? 'التكاليف الفعلية حتى تاريخه' : 'Actual costs to date',
             value: formatCurrency(budgetSummary.actualTotalCostExclVat, currency),
             subValue:
               budgetSummary.contractValueExclVat > 0
@@ -301,13 +301,13 @@ export function OverviewModule({
                 : undefined,
           },
           {
-            label: lang === 'ar' ? 'المستحق للموردين' : 'Owed to suppliers',
+            label: lang === 'ar' ? 'مستحقات الموردين' : 'Payable to suppliers',
             value: formatCurrency(dues.suppliers, currency),
             subValue: lang === 'ar' ? `عن ${dues.supplierInvoices} فاتورة توريد/إيجار` : `${dues.supplierInvoices} unpaid invoice(s)`,
             tone: dues.suppliers > 0.01 ? 'red' : 'emerald',
           },
           {
-            label: lang === 'ar' ? 'المستحق للمقاولين' : 'Owed to contractors',
+            label: lang === 'ar' ? 'مستحقات مقاولي الباطن' : 'Payable to subcontractors',
             value: formatCurrency(dues.contractors, currency),
             subValue: lang === 'ar' ? `عن إنجاز ${dues.contractorCount} مقاول` : `for work by ${dues.contractorCount} contractor(s)`,
             tone: dues.contractors > 0.01 ? 'red' : 'emerald',
@@ -318,8 +318,8 @@ export function OverviewModule({
                 ? 'صافي الربح'
                 : 'Final profit'
               : lang === 'ar'
-              ? 'الربح المتوقع'
-              : 'Expected profit',
+              ? 'صافي الربح التقديري'
+              : 'Estimated net profit',
             value: formatCurrency(expectedProfitExcl, currency),
             subValue:
               lang === 'ar'

@@ -788,7 +788,7 @@ export function BoqModule({
                 <span>{t(lang, 'laborUnitRate')}</span>
                 {formAwaitingMaterials ? (
                   <span className="px-1.5 py-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded">
-                    {lang === 'ar' ? 'مؤقت — بانتظار المواد' : 'Provisional — needs materials'}
+                    {lang === 'ar' ? 'سعر مبدئي — المواد غير مسعّرة' : 'Provisional — materials not priced'}
                   </span>
                 ) : formAutoRate ? (
                   <span className="px-1.5 py-0.5 text-[10px] font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded">
@@ -828,29 +828,29 @@ export function BoqModule({
               />
               <div className="mt-1 space-y-0.5 text-[11px] text-slate-500">
                 <div className="font-mono-num">
-                  {lang === 'ar' ? `السقف: ${formatNumber(formCeiling)}` : `Ceiling: ${formatNumber(formCeiling)}`}
+                  {lang === 'ar' ? `سقف سعر المقاول: ${formatNumber(formCeiling)}` : `Contractor rate ceiling: ${formatNumber(formCeiling)}`}
                 </div>
                 <div>
                   {lang === 'ar'
-                    ? `يحجز ربح ${formCeilingInfo.profitPct}% ومخصصات ${formCeilingInfo.allowancePct}% للمعدات والعهد والمصروفات الأخرى`
-                    : `Keeps ${formCeilingInfo.profitPct}% profit and ${formCeilingInfo.allowancePct}% for equipment, petty cash and other costs`}
+                    ? `بعد خصم هامش الربح ${formCeilingInfo.profitPct}% ومخصصات المصروفات غير المباشرة ${formCeilingInfo.allowancePct}% (المعدات والعُهد والمصروفات الأخرى)`
+                    : `After the ${formCeilingInfo.profitPct}% profit margin and ${formCeilingInfo.allowancePct}% indirect-cost allowances (equipment, petty cash, other)`}
                   {formCeilingInfo.materialUnitCost > 0 &&
                     (lang === 'ar'
-                      ? `، ويخصم المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`
-                      : `, after materials of ${formatNumber(formCeilingInfo.materialUnitCost)} per unit.`)}
+                      ? `، وتكلفة المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`
+                      : `, and material cost of ${formatNumber(formCeilingInfo.materialUnitCost)} per unit.`)}
                 </div>
                 {formAwaitingMaterials && (
                   <div className="font-medium text-amber-700">
                     {lang === 'ar'
-                      ? 'البند بدون مواد. أدخل المواد أولاً، وبعدها ينزل السعر تلقائياً بقيمتها.'
-                      : 'No materials yet. Enter them first; the rate then drops by their cost automatically.'}
+                      ? 'مواد البند غير مسعّرة؛ السعر مبدئي، ويُخفَّض تلقائياً بتكلفة المواد عند تسعيرها.'
+                      : 'Materials are not priced yet; the rate is provisional and is reduced by their cost once priced.'}
                   </div>
                 )}
                 {formOverCeiling && (
                   <div className="font-medium text-amber-700">
                     {lang === 'ar'
-                      ? `أعلى من السقف بـ ${formatNumber(formLaborRate - formCeiling)} للوحدة؛ الفرق يُخصم من ربحك.`
-                      : `${formatNumber(formLaborRate - formCeiling)} per unit above the ceiling; the difference comes out of your profit.`}
+                      ? `يتجاوز السقف بمبلغ ${formatNumber(formLaborRate - formCeiling)} للوحدة، ويُخصم الفرق من هامش الربح.`
+                      : `${formatNumber(formLaborRate - formCeiling)} per unit above the ceiling; the difference reduces the profit margin.`}
                   </div>
                 )}
               </div>
@@ -1548,11 +1548,11 @@ export function BoqModule({
                       <div className={`mt-1 text-[11px] ${waiting ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
                         {lang === 'ar'
                           ? waiting
-                            ? 'اتركه فارغاً: السعر يبقى تلقائياً، وينزل بقيمة المواد بعد إدخالها.'
-                            : 'اتركه فارغاً ليبقى السعر تلقائياً حسب السقف.'
+                            ? 'اترك الحقل فارغاً للإبقاء على التسعير التلقائي؛ يُخفَّض السعر بتكلفة المواد عند تسعيرها.'
+                            : 'اترك الحقل فارغاً للإبقاء على التسعير التلقائي وفق السقف.'
                           : waiting
-                          ? 'Leave blank: the rate stays automatic and drops by the materials once entered.'
-                          : 'Leave blank to keep the automatic ceiling rate.'}
+                          ? 'Leave blank to keep automatic pricing; the rate is reduced by the material cost once priced.'
+                          : 'Leave blank to keep automatic pricing at the ceiling.'}
                       </div>
                     );
                   })()}
@@ -2309,11 +2309,11 @@ export function BoqModule({
                                     className="text-[10px] font-semibold text-amber-700"
                                     title={
                                       lang === 'ar'
-                                        ? 'سعر المقاول مؤقت حتى تُدخل مواد البند'
-                                        : 'Contractor rate is provisional until the materials are entered'
+                                        ? 'سعر المقاول مبدئي حتى تُسعَّر مواد البند'
+                                        : 'Contractor rate is provisional until the materials are priced'
                                     }
                                   >
-                                    {lang === 'ar' ? 'مؤقت — بانتظار المواد' : 'Provisional — needs materials'}
+                                    {lang === 'ar' ? 'سعر مبدئي — المواد غير مسعّرة' : 'Provisional — materials not priced'}
                                   </div>
                                 )}
                               </td>

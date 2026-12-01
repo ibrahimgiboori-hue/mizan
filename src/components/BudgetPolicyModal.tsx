@@ -156,7 +156,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
             </span>
           </div>
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
-            <span className="text-sm text-slate-900">{L('الربح حسب جدول الكميات', 'Profit as priced')}</span>
+            <span className="text-sm text-slate-900">{L('مجمل الربح حسب جدول الكميات', 'Gross profit as priced')}</span>
             <span className={`font-mono-num text-sm ${expectedProfit < 0 || overCeiling ? 'text-red-700' : 'text-emerald-700'}`}>
               {formatNumber(expectedProfit)} · {pct(expectedProfit).toFixed(1)}%
             </span>
@@ -165,11 +165,11 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
           <div className="pt-3 pb-1 text-xs font-semibold text-slate-500">
-            {L('مخصصات خارج جدول الكميات', 'Allowances outside the BOQ')}
+            {L('مخصصات المصروفات غير المباشرة', 'Indirect-cost allowances')}
             <div className="mt-0.5 font-normal text-[11px] text-slate-500">
               {L(
-                'محجوزة من البداية: سعر المقاول التلقائي يتركها، والربح المتوقع يخصمها. الصرف منها لا ينقص الربح، والتجاوز فقط ينقصه، وما يتبقى يرجع ربحاً عند إغلاق المشروع.',
-                'Reserved from the start: the automatic contractor rate leaves them out and expected profit deducts them. Spending within them does not lower profit, only an overrun does; what is left returns to profit when the project closes.'
+                'تُحجز من بداية المشروع: يستبعدها سقف سعر المقاول، ويخصمها صافي الربح التقديري. الصرف ضمنها لا يؤثر على الربح، والتجاوز وحده يخفّضه، ويُحرَّر غير المصروف منها إلى الربح عند إغلاق المشروع.',
+                'Reserved from the start: excluded from the contractor rate ceiling and deducted from estimated net profit. Spending within them does not affect profit; only an overrun reduces it, and the unspent balance is released to profit at project close.'
               )}
             </div>
           </div>
@@ -177,7 +177,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <Row label={L('العهد والمصروفات', 'Petty cash')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} />
           <Row label={L('أخرى', 'Other')} value={amount(otherPct)} percent={otherPct} onChange={setOtherPct} />
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
-            <span className="text-sm text-slate-900">{L('الربح المتوقع بعد المخصصات', 'Expected profit after allowances')}</span>
+            <span className="text-sm text-slate-900">{L('صافي الربح التقديري بعد المخصصات', 'Estimated net profit after allowances')}</span>
             <span
               className={`font-mono-num text-sm ${
                 profitAfterAllowances < 0 || overCeiling ? 'text-red-700' : belowTargetAfterAllowances ? 'text-amber-700' : 'text-emerald-700'
@@ -192,8 +192,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             {L(
-              'تكلفة جدول الكميات مع المخصصات أعلى من سقف التكاليف، فالربح المتوقع أقل من المستهدف. السبب غالباً سعر مقاول أعلى من السقف التلقائي.',
-              'BOQ cost plus allowances exceeds the cost ceiling, so expected profit is below target — usually a contractor rate above the automatic ceiling.'
+              'تكلفة جدول الكميات مضافاً إليها المخصصات تتجاوز سقف التكاليف، وصافي الربح التقديري أقل من المستهدف؛ غالباً بسبب سعر مقاول يتجاوز السقف التلقائي.',
+              'BOQ cost plus allowances exceeds the cost ceiling, so estimated net profit is below target — usually a contractor rate above the automatic ceiling.'
             )}
           </div>
         )}

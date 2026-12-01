@@ -371,8 +371,8 @@ export function ProgressModule({
     if (rateAwaitingMaterials && item) {
       progressWarnings.push(
         L(
-          `البند بدون مواد، وسعر المقاول مؤقت (${formatNumber(item.laborUnitRate)} للوحدة). تسجيل الإنجاز يثبّت هذا السعر؛ أدخل المواد أولاً.`,
-          `This item has no materials and the contractor rate is provisional (${formatNumber(item.laborUnitRate)} per unit). Logging work fixes it; enter the materials first.`
+          `مواد البند غير مسعّرة، وسعر المقاول مبدئي (${formatNumber(item.laborUnitRate)} للوحدة). تسجيل الإنجاز يعتمد هذا السعر نهائياً؛ يُفضَّل تسعير المواد أولاً.`,
+          `The item's materials are not priced and the contractor rate is provisional (${formatNumber(item.laborUnitRate)} per unit). Logging work makes it final; price the materials first.`
         )
       );
     }
@@ -392,13 +392,13 @@ export function ProgressModule({
       if (qtyNum <= 0) return setFormError(L('أدخل الكمية المنفذة.', 'Enter the executed quantity.'));
       if (rateAwaitingMaterials && item) {
         const ok = await confirm({
-          title: L('البند بدون مواد', 'Item has no materials'),
+          title: L('مواد البند غير مسعّرة', 'Item materials not priced'),
           message: L(
-            `سعر المقاول لهذا البند مؤقت (${formatNumber(item.laborUnitRate)} للوحدة) لأنه لم تُخصم منه قيمة المواد بعد. تسجيل الإنجاز يثبّت هذا السعر.`,
-            `The contractor rate on this item is provisional (${formatNumber(item.laborUnitRate)} per unit) because the materials are not deducted yet. Logging work fixes it.`
+            `سعر المقاول لهذا البند مبدئي (${formatNumber(item.laborUnitRate)} للوحدة) لأن تكلفة المواد لم تُخصم منه بعد. تسجيل الإنجاز يعتمد هذا السعر نهائياً.`,
+            `The contractor rate on this item is provisional (${formatNumber(item.laborUnitRate)} per unit) because the material cost is not deducted yet. Logging work makes it final.`
           ),
-          confirmLabel: L('سجّل الإنجاز بهذا السعر', 'Log at this rate'),
-          cancelLabel: L('رجوع لإدخال المواد', 'Back to enter materials'),
+          confirmLabel: L('اعتماد السعر وتسجيل الإنجاز', 'Approve rate and log work'),
+          cancelLabel: L('العودة لتسعير المواد', 'Back to price materials'),
         });
         if (!ok) return;
       }
