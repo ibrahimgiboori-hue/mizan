@@ -336,7 +336,7 @@ function MainApp({
   ws: WorkspaceData;
   setWs: SetWs;
 }) {
-  const { toast, confirm } = useFeedback();
+  const { toast, confirm, choose } = useFeedback();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
 
   // ---------------- Persistence & Cloud Sync (IndexedDB + Firestore) ----------------
@@ -969,8 +969,9 @@ function MainApp({
             laborSubcontractorName: nextLaborName,
             laborUnitRate: nextLaborRate,
             laborSplits: nextSplits,
-            // assigning a contractor or entering a rate fixes the price
-            laborRateMode: nextLaborName?.trim() || payload.laborUnitRate !== undefined ? 'agreed' : b.laborRateMode,
+            // entering a rate fixes the price; assigning a name alone keeps it automatic
+            laborRateMode:
+              payload.laborUnitRate !== undefined || (nextSplits && nextSplits.length > 0) ? 'agreed' : b.laborRateMode,
             primarySupplierName:
               payload.supplierName && b.scopeType !== 'Labor Only'
                 ? payload.supplierName
@@ -2103,23 +2104,58 @@ function MainApp({
     toast(t(lang, 'importSuccess'));
   };
 
-  /** Deletes every project and its history; keeps the company profile. Downloads a backup first. */
+  /**
+   * Deletes every project and its history; keeps the company profile.
+   * Step 1: "Delete all data?"  Step 2: "Make a backup first?" (yes / no / cancel).
+   */
   const handleWipeAll = async () => {
+    const partnerCount = ws.partners.length;
     const ok = await confirm({
-      title: L('مسح كل البيانات والبدء من الصفر؟', 'Erase all data and start from scratch?'),
-      message: L(
-        `سيتم حذف كل المشاريع (${ws.projects.length}) ولقطاتها وسجلاتها وأرشيفها ودليل المقاولين والموردين. بيانات الشركة تبقى. سيتم تنزيل نسخة احتياطية تلقائياً قبل المسح.`,
-        `All ${ws.projects.length} project(s), their snapshots, logs, archive and the partner directory will be deleted. Company details are kept. A backup is downloaded first.`
+      title: L('هل تريد حذف جميع البيانات؟', 'Delete all data?'),
+      message: (
+        <div className="space-y-2">
+          <p>{L('سيتم حذف كل ما يلي نهائياً:', 'The following will be permanently deleted:')}</p>
+          <ul className="list-disc ps-5 space-y-0.5">
+            <li>{L(`المشاريع (${ws.projects.length}) بكل بنودها وتوريداتها وقياساتها وعهدها`, `All ${ws.projects.length} project(s) with their items, deliveries, measurements and custodies`)}</li>
+            <li>{L('الحسابات: كشوف المقاولين والموردين والمالك وكل الدفعات والتحصيلات', 'Accounts: contractor, supplier and owner statements with all payments and receipts')}</li>
+            <li>{L(`دليل المقاولين والموردين (${partnerCount})`, `Partner directory (${partnerCount})`)}</li>
+            <li>{L('اللقطات وسجل التعديلات وأرشيف المستندات', 'Snapshots, change log and document archive')}</li>
+          </ul>
+          <p className="font-semibold text-slate-800">{L('تبقى بيانات الشركة فقط.', 'Only the company profile is kept.')}</p>
+          {cloudUser && (
+            <p className="text-red-800 font-semibold">
+              {L('أنت مسجّل في الحفظ السحابي، فستُحذف البيانات من النسخة السحابية أيضاً.', 'You are signed in to cloud sync, so the cloud copy will be deleted too.')}
+            </p>
+          )}
+        </div>
       ),
-      confirmLabel: L('مسح كل البيانات', 'Erase everything'),
+      confirmLabel: L('نعم، احذف', 'Yes, delete'),
+      cancelLabel: L('لا', 'No'),
       danger: true,
     });
     if (!ok) return;
-    try {
-      downloadBlob(buildBackupBlob(ws), `mizan-backup-before-reset-${toLocalDateString(new Date())}.json`);
-    } catch {
-      /* the reset still proceeds; the user confirmed */
+
+    const backup = await choose({
+      title: L('هل تريد عمل نسخة احتياطية قبل الحذف؟', 'Make a backup before deleting?'),
+      message: L(
+        'النسخة الاحتياطية ملف ينزل على جهازك، وتقدر تسترجع منه كل البيانات لاحقاً من صفحة الإعدادات.',
+        'The backup is a file saved to your device; you can restore everything from it later in Settings.'
+      ),
+      confirmLabel: L('نعم، نزّل نسخة ثم احذف', 'Yes, back up then delete'),
+      secondaryLabel: L('لا، احذف بدون نسخة', 'No, delete without backup'),
+      cancelLabel: L('إلغاء الحذف', 'Cancel'),
+    });
+    if (backup === null) return;
+    if (backup === 'primary') {
+      try {
+        downloadBlob(buildBackupBlob(ws), `mizan-backup-before-reset-${toLocalDateString(new Date())}.json`);
+      } catch {
+        toast(L('تعذر تنزيل النسخة الاحتياطية، لم يُحذف شيء.', 'Backup download failed; nothing was deleted.'), { type: 'error' });
+        return;
+      }
     }
+
+    const previous = ws;
     const fresh = createBlankProject();
     setWs((prev) =>
       normalizeWorkspace({
@@ -2128,11 +2164,23 @@ function MainApp({
         activeId: fresh.id,
         partners: [],
         companyProfile: prev.companyProfile,
-        lastBackupAt: new Date().toISOString(),
+        lastBackupAt: backup === 'primary' ? new Date().toISOString() : prev.lastBackupAt,
       })
     );
     navigate('overview');
-    toast(L('تم مسح كل البيانات. ابدأ بإنشاء مشروعك الأول.', 'All data erased. Start by creating your first project.'));
+    toast(
+      backup === 'primary'
+        ? L('تم تنزيل النسخة الاحتياطية وحذف كل البيانات.', 'Backup downloaded and all data deleted.')
+        : L('تم حذف كل البيانات.', 'All data deleted.'),
+      {
+        actionLabel: L('تراجع', 'Undo'),
+        onAction: () => {
+          setWs(() => previous);
+          toast(L('تم التراجع واستعادة كل البيانات.', 'Undone — all data restored.'));
+        },
+        durationMs: 10000,
+      }
+    );
   };
 
   // ---------------- Backups ----------------

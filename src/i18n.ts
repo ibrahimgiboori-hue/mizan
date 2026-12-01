@@ -304,7 +304,7 @@ export const TRANSLATIONS = {
     // Comprehensive Operational Alerts
     alertsCenterTitle: 'التنبيهات',
     alertsAllCategories: 'الكل',
-    alertCatWaste: 'هدر المواد',
+    alertCatWaste: 'المواد',
     alertCatProgress: 'تأخر الإنجاز',
     alertCatSupply: 'تأخر التوريد',
     alertCatPayments: 'المستحقات',
@@ -645,7 +645,7 @@ export const TRANSLATIONS = {
     // Comprehensive Operational Alerts
     alertsCenterTitle: 'Alerts',
     alertsAllCategories: 'All',
-    alertCatWaste: 'Material Waste',
+    alertCatWaste: 'Materials',
     alertCatProgress: 'Progress Delay',
     alertCatSupply: 'Supply Delay',
     alertCatPayments: 'Payables',

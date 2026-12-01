@@ -490,9 +490,8 @@ export function BoqModule({
               laborSplits: cleanSplits,
             })
           : formLaborRate,
-      // Assigning a contractor fixes the price at its current value
-      laborRateMode:
-        formAutoRate && cleanSplits.length === 0 && !boqForm.laborSubcontractorName.trim() ? 'auto' : 'agreed',
+      // Only a typed price (or a split) fixes the rate; picking a contractor keeps it automatic
+      laborRateMode: formAutoRate && cleanSplits.length === 0 ? 'auto' : 'agreed',
     };
     const L2 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
     const executed = state.progressMeasurements

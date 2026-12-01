@@ -23,7 +23,11 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Optional middle button; when set, use choose() to know which one was pressed */
+  secondaryLabel?: string;
 }
+
+export type ChoiceResult = 'primary' | 'secondary' | null;
 
 interface FeedbackApi {
   toast: (
@@ -31,11 +35,14 @@ interface FeedbackApi {
     opts?: { type?: ToastType; actionLabel?: string; onAction?: () => void; durationMs?: number }
   ) => void;
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
+  /** Three-way dialog: primary (confirm), secondary, or null (cancel/escape) */
+  choose: (opts: ConfirmOptions & { secondaryLabel: string }) => Promise<ChoiceResult>;
 }
 
 const FeedbackContext = createContext<FeedbackApi>({
   toast: () => undefined,
   confirm: async () => false,
+  choose: async () => null,
 });
 
 export function useFeedback(): FeedbackApi {
@@ -44,7 +51,7 @@ export function useFeedback(): FeedbackApi {
 
 export function FeedbackProvider({ lang, children }: { lang: Language; children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [dialog, setDialog] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(
+  const [dialog, setDialog] = useState<(ConfirmOptions & { resolve: (v: ChoiceResult) => void }) | null>(
     null
   );
   const idRef = useRef(0);
@@ -67,17 +74,25 @@ export function FeedbackProvider({ lang, children }: { lang: Language; children:
   );
 
   const confirm = useCallback<FeedbackApi['confirm']>(
-    (opts) => new Promise<boolean>((resolve) => setDialog({ ...opts, resolve })),
+    (opts) =>
+      new Promise<boolean>((resolve) =>
+        setDialog({ ...opts, secondaryLabel: undefined, resolve: (v) => resolve(v === 'primary') })
+      ),
     []
   );
 
-  const close = (v: boolean) => {
+  const choose = useCallback<FeedbackApi['choose']>(
+    (opts) => new Promise<ChoiceResult>((resolve) => setDialog({ ...opts, resolve })),
+    []
+  );
+
+  const close = (v: ChoiceResult) => {
     dialog?.resolve(v);
     setDialog(null);
   };
 
   return (
-    <FeedbackContext.Provider value={{ toast, confirm }}>
+    <FeedbackContext.Provider value={{ toast, confirm, choose }}>
       {children}
 
       {/* Floating toasts — never push page content around */}
@@ -138,15 +153,16 @@ function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   danger,
+  secondaryLabel,
   onClose,
-}: ConfirmOptions & { lang: Language; onClose: (v: boolean) => void }) {
+}: ConfirmOptions & { lang: Language; onClose: (v: ChoiceResult) => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     (danger ? cancelRef : okRef).current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose(false);
+      if (e.key === 'Escape') onClose(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -156,7 +172,7 @@ function ConfirmDialog({
     <div
       className="no-print fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px] drawer-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose(false);
+        if (e.target === e.currentTarget) onClose(null);
       }}
     >
       <div
@@ -176,19 +192,28 @@ function ConfirmDialog({
             {message && <div className="text-sm text-slate-600 leading-relaxed">{message}</div>}
           </div>
         </div>
-        <div className="px-5 py-3.5 bg-slate-100/70 border-t border-slate-200 flex items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 bg-slate-100/70 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
           <button
             ref={cancelRef}
             type="button"
-            onClick={() => onClose(false)}
+            onClick={() => onClose(null)}
             className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
           >
             {cancelLabel ?? (lang === 'ar' ? 'إلغاء' : 'Cancel')}
           </button>
+          {secondaryLabel && (
+            <button
+              type="button"
+              onClick={() => onClose('secondary')}
+              className="px-4 py-2 text-sm font-semibold text-red-800 bg-white border border-red-300 hover:bg-red-50 rounded-lg"
+            >
+              {secondaryLabel}
+            </button>
+          )}
           <button
             ref={okRef}
             type="button"
-            onClick={() => onClose(true)}
+            onClick={() => onClose('primary')}
             className={`px-5 py-2 text-sm font-semibold text-white rounded-lg ${
               danger ? 'bg-red-700 hover:bg-red-800' : 'bg-teal-700 hover:bg-teal-800'
             }`}

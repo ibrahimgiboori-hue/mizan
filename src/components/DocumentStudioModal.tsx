@@ -1106,7 +1106,14 @@ export function DocumentStudioModal({
                     <input
                       type="date"
                       value={issueDate}
-                      onChange={(e) => setIssueDate(e.target.value)}
+                      onChange={(e) => {
+                        const d = e.target.value;
+                        setIssueDate(d);
+                        // An auto-generated reference carries the date; keep it in step with the issue date
+                        const m = /^([A-Z]{3})-\d{4}-\d{4}-(\d{4})$/.exec(refNumber.trim());
+                        const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+                        if (m && dm) setRefNumber(`${m[1]}-${dm[1]}-${dm[2]}${dm[3]}-${m[2]}`);
+                      }}
                       className={`${INPUT_CLS} font-mono-num text-xs`}
                     />
                   </div>

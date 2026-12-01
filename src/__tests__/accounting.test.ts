@@ -260,12 +260,15 @@ describe('auto contractor rate (labor ceiling)', () => {
     expect(m.expectedProfitExclVat).toBe(25000); // 1000 × 100 × 25%
   });
 
-  it('stops following once a contractor is assigned, a price agreed, or work logged', () => {
-    const assigned = pricing();
+  it('keeps following after a contractor is picked (materials come later)', () => {
+    const assigned = syncAutoLaborRates({ ...pricing() });
     assigned.boqItems[0].laborSubcontractorName = 'A';
-    assigned.boqItems[0].laborUnitRate = 70;
-    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(70);
+    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(75);
+    assigned.materialRecipes = [{ id: 'm', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 2, approvedUnitPriceExclVat: 10 }];
+    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(55);
+  });
 
+  it('stops following once a price is agreed or work logged', () => {
     const agreed = pricing();
     agreed.boqItems[0].laborRateMode = 'agreed';
     agreed.boqItems[0].laborUnitRate = 70;

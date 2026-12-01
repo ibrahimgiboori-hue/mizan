@@ -143,12 +143,14 @@ export function evaluateStep(
         .filter((m) => m.remainingQty > 0.001)
         .map((m) => m.boqItem);
       const target = open.find((b) => !hasSubcontractor(b)) ?? open[0];
+      // Everything executed: nothing left to assign. Payments and the setup card must not be
+      // blocked by this (only logging *new* progress is — see checkWorkflow).
       if (state.boqItems.length > 0 && open.length === 0) {
         return {
           id,
-          done: false,
-          missingAr: 'كل البنود منفذة بالكامل.',
-          missingEn: 'All items are fully executed.',
+          done: state.boqItems.some(hasSubcontractor) || state.progressMeasurements.length > 0,
+          missingAr: 'لا يوجد مقاول مصنعية.',
+          missingEn: 'No subcontractor is assigned.',
         };
       }
       return {
@@ -255,6 +257,19 @@ export function checkWorkflow(
   if (action === 'close_project') {
     const missing = nextCloseCheck(state);
     return missing ? { missing, continueLabelAr: 'إغلاق رغم ذلك', continueLabelEn: 'Close anyway' } : {};
+  }
+  if (action === 'log_progress' && state.boqItems.length > 0) {
+    const open = computeAllBoqMetrics(state).filter((m) => m.remainingQty > 0.001).length;
+    if (open === 0) {
+      return {
+        missing: {
+          id: 'check',
+          done: false,
+          missingAr: 'كل البنود منفذة بالكامل.',
+          missingEn: 'All items are fully executed.',
+        },
+      };
+    }
   }
   const missing = nearestMissing(state, ACTION_PREREQS[action], opts);
   if (!missing) return {};

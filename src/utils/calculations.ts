@@ -209,11 +209,14 @@ export function getLaborCeilingRate(
   return round2(Math.max(0, ceiling));
 }
 
-/** The rate still follows the ceiling: auto mode, nobody assigned, no work logged yet. */
+/**
+ * The rate still follows the ceiling: auto mode (nobody typed a price), no split, no work logged.
+ * Choosing a contractor alone does not freeze it — materials are usually added after the item
+ * and its contractor, and the rate must keep leaving room for them.
+ */
 export function isLaborRateAuto(state: ProjectState, item: BoqItem): boolean {
   return (
     item.laborRateMode === 'auto' &&
-    !item.laborSubcontractorName?.trim() &&
     !(item.laborSplits && item.laborSplits.length > 0) &&
     !state.progressMeasurements.some((p) => p.boqItemId === item.id)
   );
@@ -971,28 +974,53 @@ export function computeProjectAlerts(
 
   const alerts: ProjectAlert[] = [];
 
-  // 1. Over-Consumption / Waste Alerts
+  // 1. Materials: real over-supply (beyond what the whole contract needs) is critical;
+  //    materials simply delivered ahead of progress are a warning, not "waste".
   for (const v of variances) {
     if (!v.isOverConsumed) continue;
-    alerts.push({
-      id: `waste-${v.materialId}`,
-      category: 'waste',
-      severity: v.variancePct >= 15 ? 'critical' : 'warning',
-      refCode: v.itemCode,
-      titleAr: `هدر / إفراط في التوريد: ${v.materialName}`,
-      titleEn: `Over-Consumption / Waste: ${v.materialName}`,
-      detailAr: `نسبة التوريد ${v.materialSupplyPct}% مقابل إنجاز فعلي ${v.itemWorkProgressPct}% (كمية زائدة ${v.excessQty} ${v.unit})`,
-      detailEn: `Supplied ${v.materialSupplyPct}% vs. ${v.itemWorkProgressPct}% work progress (excess ${v.excessQty} ${v.unit})`,
-      metricBadgeAr: `+${v.variancePct}% هدر`,
-      metricBadgeEn: `+${v.variancePct}% Excess`,
-      actionTarget: {
-        tab: 'supply',
-        intent: 'inspect_supply',
-        boqItemId: v.boqItemId,
-        actionLabelAr: 'مراجعة التوريدات',
-        actionLabelEn: 'Review Supply',
-      },
-    });
+    const beyondNeed = round2(v.cumulativeDeliveredQty - v.totalRequiredContractQty);
+    const overNeed = v.totalRequiredContractQty > 0 && beyondNeed > v.totalRequiredContractQty * 0.05;
+    if (overNeed) {
+      alerts.push({
+        id: `waste-${v.materialId}`,
+        category: 'waste',
+        severity: 'critical',
+        refCode: v.itemCode,
+        titleAr: `توريد يتجاوز احتياج البند: ${v.materialName}`,
+        titleEn: `Supplied beyond the item's need: ${v.materialName}`,
+        detailAr: `المورد ${v.cumulativeDeliveredQty} ${v.unit} والاحتياج الكامل للعقد ${v.totalRequiredContractQty} ${v.unit} (زيادة ${beyondNeed} ${v.unit})`,
+        detailEn: `Delivered ${v.cumulativeDeliveredQty} ${v.unit} vs. full contract need ${v.totalRequiredContractQty} ${v.unit} (excess ${beyondNeed} ${v.unit})`,
+        metricBadgeAr: `+${round2((beyondNeed / v.totalRequiredContractQty) * 100)}% زيادة`,
+        metricBadgeEn: `+${round2((beyondNeed / v.totalRequiredContractQty) * 100)}% over need`,
+        actionTarget: {
+          tab: 'supply',
+          intent: 'inspect_supply',
+          boqItemId: v.boqItemId,
+          actionLabelAr: 'مراجعة التوريدات',
+          actionLabelEn: 'Review Supply',
+        },
+      });
+    } else {
+      alerts.push({
+        id: `waste-${v.materialId}`,
+        category: 'waste',
+        severity: 'warning',
+        refCode: v.itemCode,
+        titleAr: `مواد في الموقع تسبق الإنجاز: ${v.materialName}`,
+        titleEn: `Materials on site ahead of progress: ${v.materialName}`,
+        detailAr: `نسبة التوريد ${v.materialSupplyPct}% مقابل إنجاز ${v.itemWorkProgressPct}% — كمية لم تُستخدم بعد ${v.excessQty} ${v.unit}. تأكد من تخزينها وحمايتها.`,
+        detailEn: `Supplied ${v.materialSupplyPct}% vs. ${v.itemWorkProgressPct}% progress — ${v.excessQty} ${v.unit} not used yet. Make sure it is stored safely.`,
+        metricBadgeAr: `${v.excessQty} ${v.unit} غير مستخدمة`,
+        metricBadgeEn: `${v.excessQty} ${v.unit} unused`,
+        actionTarget: {
+          tab: 'supply',
+          intent: 'inspect_supply',
+          boqItemId: v.boqItemId,
+          actionLabelAr: 'مراجعة التوريدات',
+          actionLabelEn: 'Review Supply',
+        },
+      });
+    }
   }
 
   // 2. Material Approved Price Overruns

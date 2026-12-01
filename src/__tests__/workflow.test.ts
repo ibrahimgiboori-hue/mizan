@@ -110,3 +110,15 @@ describe('dates', () => {
     expect(dateProblem(s, '2026-01-05', 'en')).toBeNull();
   });
 });
+
+describe('completed projects', () => {
+  it('a fully executed project still allows paying the contractor, but not logging more work', () => {
+    const s = empty();
+    s.boqItems = [item('Labor Only', 'A')];
+    s.progressMeasurements = [{ id: 'p', date: '2026-02-01', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 100, notes: '' }];
+    expect(checkWorkflow(s, 'pay_contractor', { partnerName: 'A' }).missing).toBeUndefined();
+    expect(checkWorkflow(s, 'client_receipt').missing).toBeUndefined();
+    expect(checkWorkflow(s, 'log_progress').missing?.missingEn).toBe('All items are fully executed.');
+    expect(nextSetupStep(s)).toBeUndefined();
+  });
+});

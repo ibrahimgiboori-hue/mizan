@@ -574,7 +574,7 @@ export function AccountsModule({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAction?.nonce]);
 
-  const handleSubPaymentSubmit = (e: React.FormEvent) => {
+  const handleSubPaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     if (!subPayContractor.trim()) return setFormError(L('اختر المقاول.', 'Choose the subcontractor.'));
@@ -582,6 +582,26 @@ export function AccountsModule({
     const subDateErr = dateProblem(state, subPayDate, lang);
     if (subDateErr) return setFormError(subDateErr);
     const paidVal = round2(subPayAmount);
+    // Paying more than the contractor has earned must be a conscious decision (an advance)
+    {
+      const acc = subcontractorAccounts.find((a) => a.name === subPayContractor.trim());
+      const editedOld = editingSubPaymentId
+        ? subcontractorPayments.find((p) => p.id === editingSubPaymentId)?.amountInclVat ?? 0
+        : 0;
+      const due = round2(Math.max(0, (acc?.netBalanceDueInclVat ?? 0) + editedOld));
+      if (paidVal > due + 0.01) {
+        const ok = await confirm({
+          title: L('المبلغ أكبر من المستحق للمقاول', 'Amount exceeds what the contractor has earned'),
+          message: L(
+            `المستحق لـ«${subPayContractor.trim()}» حالياً ${formatCurrency(due, currency)}، والمبلغ المدخل ${formatCurrency(paidVal, currency)}. الفرق ${formatCurrency(round2(paidVal - due), currency)} سيُسجل كدفعة مقدمة على حسابه. هل تريد المتابعة؟`,
+            `${subPayContractor.trim()} has ${formatCurrency(due, currency)} due; you entered ${formatCurrency(paidVal, currency)}. The difference of ${formatCurrency(round2(paidVal - due), currency)} will be recorded as an advance. Continue?`
+          ),
+          confirmLabel: L('نعم، دفعة مقدمة', 'Yes, as an advance'),
+          cancelLabel: L('رجوع للتعديل', 'Go back'),
+        });
+        if (!ok) return;
+      }
+    }
     if (editingSubPaymentId) {
       const orig = subcontractorPayments.find((p) => p.id === editingSubPaymentId);
       if (orig) {
@@ -1029,10 +1049,11 @@ export function AccountsModule({
   // Focused, distraction-free Contractor Payment View
   if (subPayModalOpen) {
     const isEdit = !!editingSubPaymentId;
+    // Everyone can be paid (advances included); those with a balance due are listed first
     const selectableContractors = isEdit
       ? subcontractorAccounts
-      : subcontractorAccounts.filter(
-          (acc) => acc.netBalanceDueInclVat > 0.01 || acc.name === subPayContractor
+      : [...subcontractorAccounts].sort(
+          (a, b) => Number(b.netBalanceDueInclVat > 0.01) - Number(a.netBalanceDueInclVat > 0.01)
         );
     const selectedContractorAccount = subcontractorAccounts.find(
       (a) => a.name === subPayContractor
@@ -1087,6 +1108,11 @@ export function AccountsModule({
                   setSubPayContractor(next);
                   setSubPayPhase('');
                   setSubPayBoqId('');
+                  // The amount must follow the chosen contractor, never keep the previous one's balance
+                  if (!isEdit) {
+                    const acc = subcontractorAccounts.find((a) => a.name === next);
+                    setSubPayAmount(acc && acc.netBalanceDueInclVat > 0.01 ? round2(acc.netBalanceDueInclVat) : 0);
+                  }
                 }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
@@ -1966,9 +1992,8 @@ export function AccountsModule({
               />
             </div>
             {(() => {
-              const firstOpenContractor = subcontractorAccounts.find(
-                (a) => a.netBalanceDueInclVat > 0.01
-              );
+              const firstOpenContractor =
+                subcontractorAccounts.find((a) => a.netBalanceDueInclVat > 0.01) ?? subcontractorAccounts[0];
               if (!firstOpenContractor) return null;
               return (
                 <button
@@ -2038,18 +2063,21 @@ export function AccountsModule({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-2">
-                          {acc.netBalanceDueInclVat > 0.01 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openSubPaymentModal(acc.name, acc.netBalanceDueInclVat)
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
-                            >
-                              <CreditCard className="w-3.5 h-3.5" />
-                              <span>{t(lang, 'addPaymentEntry')}</span>
-                            </button>
-                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openSubPaymentModal(acc.name, Math.max(0, acc.netBalanceDueInclVat))
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md border ${
+                              acc.netBalanceDueInclVat > 0.01
+                                ? 'text-teal-800 bg-teal-50 border-teal-200 hover:bg-teal-100'
+                                : 'text-slate-600 bg-white border-slate-200 hover:bg-slate-50'
+                            }`}
+                            title={acc.netBalanceDueInclVat > 0.01 ? undefined : L('لا يوجد مستحق — ستُسجل كدفعة مقدمة', 'Nothing due — recorded as an advance')}
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>{acc.netBalanceDueInclVat > 0.01 ? t(lang, 'addPaymentEntry') : L('دفعة مقدمة', 'Advance')}</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -2098,21 +2126,23 @@ export function AccountsModule({
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>{t(lang, 'editPartnerDetails')}</span>
                 </button>
-                {activeSubcontractor.netBalanceDueInclVat > 0.01 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openSubPaymentModal(
-                        activeSubcontractor.name,
-                        activeSubcontractor.netBalanceDueInclVat
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t(lang, 'recordContractorPayment')}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    openSubPaymentModal(
+                      activeSubcontractor.name,
+                      Math.max(0, activeSubcontractor.netBalanceDueInclVat)
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    {activeSubcontractor.netBalanceDueInclVat > 0.01
+                      ? t(lang, 'recordContractorPayment')
+                      : L('دفعة مقدمة', 'Advance payment')}
+                  </span>
+                </button>
                 {onOpenStudio && (
                   <button
                     type="button"
