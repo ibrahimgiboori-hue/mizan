@@ -51,7 +51,8 @@ import { buildBoqItemBrief } from '../utils/briefBuilders';
 import { PartnerPicker } from './PartnerPicker';
 import { FocusedEntryView, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
-import { useDeleteGuard } from './ui/WorkflowGate';
+import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
+import { isBudgetReady } from '../utils/workflowRules';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
@@ -115,6 +116,8 @@ export function BoqModule({
 }: BoqModuleProps) {
   const { confirm, toast } = useFeedback();
   const isDeleteBlocked = useDeleteGuard();
+  const gate = useWorkflowGate();
+  const budgetReady = isBudgetReady(state);
   const [infoForm, setInfoForm] = useState<ProjectInfo>(state.projectInfo);
   const [infoSavedNotice, setInfoSavedNotice] = useState(false);
   const [showProjectSettings, setShowProjectSettings] = useState(false);
@@ -632,6 +635,7 @@ export function BoqModule({
       contractQty: boqForm.contractQty,
       sellRateExclVat: boqForm.sellRateExclVat,
       laborUnitRate: effectiveLaborRate,
+      laborRateMode: formAutoRate ? 'auto' : 'agreed',
       pettyCashUnitAllowance: boqForm.pettyCashUnitAllowance,
     });
 
@@ -768,6 +772,8 @@ export function BoqModule({
             </div>
           </div>
 
+          {budgetReady ? (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -833,12 +839,12 @@ export function BoqModule({
                 </div>
                 <div>
                   {lang === 'ar'
-                    ? `من حصة التكاليف (${round2(100 - formCeilingInfo.profitPct)}% من سعر المالك) بعد مخصصات المعدات والعُهد والمصروفات الأخرى (${formCeilingInfo.allowancePct}%)`
-                    : `From the cost share (${round2(100 - formCeilingInfo.profitPct)}% of the owner's rate) after the equipment, petty cash and other allowances (${formCeilingInfo.allowancePct}%)`}
+                    ? `حصة المواد والمصنعية من سعر المالك ${formCeilingInfo.directPct}% (بعد الربح المستهدف ${formCeilingInfo.profitPct}% وميزانيتي المعدات والعُهد)`
+                    : `Materials + labor share of the owner's rate: ${formCeilingInfo.directPct}% (after the ${formCeilingInfo.profitPct}% target profit and the equipment and petty-cash budgets)`}
                   {formCeilingInfo.materialUnitCost > 0 &&
                     (lang === 'ar'
-                      ? `، وتكلفة المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`
-                      : `, and material cost of ${formatNumber(formCeilingInfo.materialUnitCost)} per unit.`)}
+                      ? `، ناقص تكلفة المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`
+                      : `, less material cost of ${formatNumber(formCeilingInfo.materialUnitCost)} per unit.`)}
                 </div>
                 {formAwaitingMaterials && (
                   <div className="font-medium text-amber-700">
@@ -1021,6 +1027,25 @@ export function BoqModule({
                 }
                 onSavePartner={onSavePartner}
               />
+            </div>
+          )}
+            </>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+              <span className="text-slate-700 leading-relaxed">
+                {lang === 'ar'
+                  ? 'إسناد المقاول والمورد يأتي بعد اعتماد ميزانية المشروع، حتى تقارن سعر كل مقاول وعرض كل مورد بالميزانية. احفظ البنود بكمياتها وأسعار المالك أولاً.'
+                  : 'Contractors and suppliers are assigned after the project budget is approved, so each price can be judged against it. Save the items with owner quantities and rates first.'}
+              </span>
+              {onOpenBudgetPolicy && (
+                <button
+                  type="button"
+                  onClick={onOpenBudgetPolicy}
+                  className="shrink-0 px-3 py-1.5 font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
+                >
+                  {lang === 'ar' ? 'ضبط ميزانية المشروع' : 'Set the budget'}
+                </button>
+              )}
             </div>
           )}
 
@@ -1966,7 +1991,7 @@ export function BoqModule({
             )}
             <button
               type="button"
-              onClick={() => openAssignModal(selectedIds)}
+              onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <UserCheck className="w-3.5 h-3.5" />
@@ -2186,7 +2211,7 @@ export function BoqModule({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => openAssignModal(selectedIds)}
+                  onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
                   className="px-3 py-1 bg-teal-700 text-white font-semibold rounded-md hover:bg-teal-800"
                 >
                   {t(lang, 'assignSelectedBtn')}
@@ -2338,7 +2363,7 @@ export function BoqModule({
                               <Eye className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => openAssignModal([item.id])}
+                              onClick={() => gate('assign_partners', () => openAssignModal([item.id]))}
                               title={t(lang, 'assignModalTitle')}
                               className="p-1.5 text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
                               aria-label={t(lang, 'assignModalTitle')}
@@ -2392,7 +2417,7 @@ export function BoqModule({
                               {!isLaborOnly && (
                                 <button
                                   type="button"
-                                  onClick={() => openAddMaterialDrawer(item.id)}
+                                  onClick={() => gate('add_material', () => openAddMaterialDrawer(item.id))}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md transition-colors whitespace-nowrap shrink-0"
                                 >
                                   <Plus className="w-3.5 h-3.5" />

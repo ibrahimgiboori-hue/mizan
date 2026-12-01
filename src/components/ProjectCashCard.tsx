@@ -39,7 +39,7 @@ function Line({
           {note && <div className="text-[11px] text-slate-500">{note}</div>}
         </div>
       </div>
-      <span className={`font-mono-num text-sm shrink-0 ${strong ? 'font-bold' : 'font-semibold'} ${toneCls}`}>
+      <span dir="ltr" className={`font-mono-num text-sm shrink-0 ${strong ? 'font-bold' : 'font-semibold'} ${toneCls}`}>
         {formatNumber(value)}
       </span>
     </div>
@@ -204,12 +204,12 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               <div>
                 {cash.vatDueInclVat > 0
                   ? L(
-                      `صافي ضريبة القيمة المضافة المستحقة للهيئة ${formatNumber(cash.vatDueInclVat)} (ضريبة المخرجات ناقص ضريبة المدخلات)، وهي التزام على الشركة وليست ربحاً.`,
-                      `Net VAT payable to the authority ${formatNumber(cash.vatDueInclVat)} (output less input VAT): a liability, not profit.`
+                      `في الرصيد النقدي ضريبة قيمة مضافة ${formatNumber(cash.vatDueInclVat)} (المحصّلة ناقص المدفوعة): التزام للهيئة وليست ربحاً. المستحق للإقرار في الملخص الضريبي.`,
+                      `The cash balance holds ${formatNumber(cash.vatDueInclVat)} of VAT (collected less paid): owed to the authority, not profit. The return figure is in the VAT summary.`
                     )
                   : L(
-                      `صافي ضريبة قابلة للاسترداد من الهيئة ${formatNumber(-cash.vatDueInclVat)} (ضريبة المدخلات أعلى من ضريبة المخرجات).`,
-                      `Net VAT refundable ${formatNumber(-cash.vatDueInclVat)} (input VAT exceeds output VAT).`
+                      `دفعت ضريبة على المشتريات أكثر مما حصّلت بـ ${formatNumber(-cash.vatDueInclVat)}. المستحق للإقرار في الملخص الضريبي.`,
+                      `${formatNumber(-cash.vatDueInclVat)} more VAT paid on purchases than collected. The return figure is in the VAT summary.`
                     )}
               </div>
             )}

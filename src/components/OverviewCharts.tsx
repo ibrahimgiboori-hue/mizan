@@ -40,11 +40,11 @@ const Box = ({ color }: { color: string }) => (
  */
 export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: ProjectBudgetControlSummary }) {
   const ar = lang === 'ar';
-  const rows: Array<{ key: string; cap: number; actual: number; forecast: number; exceeded: boolean; allowance?: boolean }> = budget.buckets
+  const rows: Array<{ key: string; cap: number; actual: number; forecast: number; exceeded: boolean; allowance?: boolean; abovePlan?: boolean }> = budget.buckets
     .map((b) => {
       const forecast = b.actualAmountExclVat + b.reservedRemainingExclVat;
       const allowance = b.key === 'equipment' || b.key === 'pettyCash' || b.key === 'other';
-      return { key: b.key, cap: b.capAmountExclVat, actual: b.actualAmountExclVat, forecast, exceeded: b.isExceeded, allowance };
+      return { key: b.key, cap: b.capAmountExclVat, actual: b.actualAmountExclVat, forecast, exceeded: b.isExceeded, allowance, abovePlan: b.isAbovePlan };
     })
     .filter((r) => r.cap > 0 || r.forecast > 0);
   rows.push({
@@ -100,8 +100,13 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
                   <div className="absolute -top-1 -bottom-1 w-0.5 bg-slate-900" style={{ insetInlineStart: `calc(${(r.cap / scale) * 100}% - 1px)` }} />
                 )}
               </div>
-              <span className={`text-xs font-mono-num text-end inline-flex items-center justify-end gap-1 ${r.exceeded ? 'text-red-700 font-semibold' : 'text-slate-600'}`}>
-                {r.exceeded && <AlertTriangle className="w-3.5 h-3.5" />}
+              <span
+                className={`text-xs font-mono-num text-end inline-flex items-center justify-end gap-1 ${
+                  r.exceeded ? 'text-red-700 font-semibold' : r.abovePlan ? 'text-amber-700' : 'text-slate-600'
+                }`}
+                title={r.abovePlan ? (ar ? 'أعلى من المخطط، ويغطيه وفر في بند آخر' : 'Above plan, offset by savings elsewhere') : undefined}
+              >
+                {(r.exceeded || r.abovePlan) && <AlertTriangle className="w-3.5 h-3.5" />}
                 {r.cap > 0 ? `${(r.exceeded && Math.round(pctOfCap) <= 100 ? pctOfCap.toFixed(1) : pctOfCap.toFixed(0))}%` : '—'}
                 {r.exceeded && <span>{ar ? 'تجاوز' : 'over'}</span>}
               </span>

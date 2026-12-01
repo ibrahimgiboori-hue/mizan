@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ContractTerms, Language, ProjectInfo, ProjectState } from '../types';
 import { getContractTerms } from '../utils/calculations';
+import { todayLocal } from '../utils/date';
 import { SlideDrawer } from './ui/ArchitecturalKit';
 
 interface ContractTermsDrawerProps {
@@ -98,6 +99,18 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
               <span className={LABEL}>{L('نسبة الاسترداد من كل مستخلص %', 'Recovery per certificate %')}</span>
               <input {...num('advanceRecoveryPct', 100)} disabled={draft.advanceReceivedInclVat <= 0} />
             </label>
+            {draft.advanceReceivedInclVat > 0 && (
+              <label>
+                <span className={LABEL}>{L('تاريخ استلام الدفعة المقدمة', 'Advance received on')}</span>
+                <input
+                  type="date"
+                  value={draft.advanceReceivedDate ?? startDate}
+                  max={todayLocal()}
+                  onChange={(e) => setDraft((d) => ({ ...d, advanceReceivedDate: e.target.value || undefined }))}
+                  className={INPUT}
+                />
+              </label>
+            )}
           </div>
           {draft.advanceReceivedInclVat > 0 && draft.advanceRecoveryPct <= 0 && (
             <p className="text-xs text-amber-700">

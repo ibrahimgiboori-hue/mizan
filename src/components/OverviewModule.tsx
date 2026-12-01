@@ -21,7 +21,9 @@ import {
   round2,
 } from '../utils/calculations';
 import { computeReportEligibility } from '../utils/reportEligibility';
-import { computeContractorSettlementSummary, computeProjectCashAllocation } from '../utils/settlementLedger';
+import { computeContractorSettlementSummary, computeProjectCashAllocation, computeProjectCashFlow, computeProjectVatSummary } from '../utils/settlementLedger';
+import { VatSummaryCard } from './VatSummaryCard';
+import { CashFlowChart } from './CashFlowChart';
 import { BudgetLimitsChart, ProgressSupplyChart } from './OverviewCharts';
 import { ProjectCashCard } from './ProjectCashCard';
 import { ContractTermsDrawer } from './ContractTermsDrawer';
@@ -42,6 +44,7 @@ interface OverviewModuleProps {
   onUpdateProjectInfo?: (info: ProjectInfo) => void;
   /** Present only while the workspace holds the blank starter project */
   onCreateFirstProject?: () => void;
+  onOpenDemo?: () => void;
 }
 
 export function OverviewModule({
@@ -54,6 +57,7 @@ export function OverviewModule({
   onOpenBudgetPolicy,
   onUpdateProjectInfo,
   onCreateFirstProject,
+  onOpenDemo,
 }: OverviewModuleProps) {
   const { confirm } = useFeedback();
   const gate = useWorkflowGate();
@@ -62,6 +66,8 @@ export function OverviewModule({
   const [termsOpen, setTermsOpen] = useState(false);
   const budgetSummary = useMemo(() => computeBudgetControlSummary(state), [state]);
   const cashAllocation = useMemo(() => computeProjectCashAllocation(state), [state]);
+  const cashFlow = useMemo(() => computeProjectCashFlow(state), [state]);
+  const vatSummary = useMemo(() => computeProjectVatSummary(state), [state]);
   const reportEligibility = useMemo(() => computeReportEligibility(state), [state]);
 
   const [alertCategoryFilter, setAlertCategoryFilter] = useState<'all' | ProjectAlertCategory>('all');
@@ -183,6 +189,14 @@ export function OverviewModule({
         >
           {lang === 'ar' ? 'مشروع جديد' : 'New project'}
         </button>
+        {onOpenDemo && (
+          <div className="pt-2 text-xs text-slate-600">
+            {lang === 'ar' ? 'أو استعرض البرنامج على ' : 'Or explore the app on '}
+            <button type="button" onClick={onOpenDemo} className="font-semibold text-teal-700 hover:underline">
+              {lang === 'ar' ? 'المشروع التجريبي' : 'the demo project'}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -331,6 +345,10 @@ export function OverviewModule({
       />
 
       {budgetSummary.contractValueExclVat > 0 && <ProjectCashCard lang={lang} cash={cashAllocation} />}
+
+      {budgetSummary.contractValueExclVat > 0 && cashFlow.daily.length > 0 && <CashFlowChart lang={lang} flow={cashFlow} />}
+
+      {(vatSummary.outputVat > 0.005 || vatSummary.inputVat > 0.005) && <VatSummaryCard lang={lang} vat={vatSummary} />}
 
       {budgetSummary.contractValueExclVat > 0 && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">

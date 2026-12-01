@@ -1,6 +1,5 @@
 import { todayLocal } from './date';
 import { findPartnerProfile } from './partners';
-import { isOtherExpenseCategory } from './categories';
 import {
   BoqItem,
   BudgetBucketStatus,
@@ -23,14 +22,15 @@ import {
 
 export const VAT_RATE_DEFAULT = 0.15;
 
+/** The cost ceiling (100% − target profit) is split into four budgets: materials, labor, equipment, petty cash. */
 export const DEFAULT_BUDGET_POLICY: BudgetPolicy = {
   minProfitPct: 25,
   maxTotalCostPct: 75,
   materialsCapPct: 35,
-  laborCapPct: 25,
+  laborCapPct: 30,
   equipmentCapPct: 5,
   pettyCashCapPct: 5,
-  otherCapPct: 5,
+  otherCapPct: 0,
 };
 
 export const DEFAULT_CONTRACT_TERMS: ContractTerms = {
@@ -47,6 +47,7 @@ export function getContractTerms(state: ProjectState): ContractTerms {
   return {
     clientRetentionPct: pct(t?.clientRetentionPct),
     advanceReceivedInclVat: Math.max(0, Number(t?.advanceReceivedInclVat) || 0),
+    advanceReceivedDate: t?.advanceReceivedDate || undefined,
     advanceRecoveryPct: pct(t?.advanceRecoveryPct),
     subcontractorRetentionPct: pct(t?.subcontractorRetentionPct),
     retentionReleased: Boolean(t?.retentionReleased),
@@ -67,10 +68,10 @@ export function getEffectiveBudgetPolicy(state: ProjectState): BudgetPolicy {
         minProfitPct: 25,
         maxTotalCostPct: 75,
         materialsCapPct: 0,
-        laborCapPct: 55,
+        laborCapPct: 60,
         equipmentCapPct: 10,
         pettyCashCapPct: 5,
-        otherCapPct: 5,
+        otherCapPct: 0,
       };
     }
     return { ...DEFAULT_BUDGET_POLICY };
@@ -83,9 +84,28 @@ export function getEffectiveBudgetPolicy(state: ProjectState): BudgetPolicy {
     materialsCapPct: Math.max(0, Number(p.materialsCapPct) || 0),
     laborCapPct: Math.max(0, Number(p.laborCapPct) || 0),
     equipmentCapPct: Math.max(0, Number(p.equipmentCapPct) || 0),
-    pettyCashCapPct: Math.max(0, Number(p.pettyCashCapPct) || 0),
-    otherCapPct: Math.max(0, Number(p.otherCapPct) || 0),
+    // There is no separate "other expenses" budget: an old one is kept as petty cash
+    pettyCashCapPct: Math.max(0, Number(p.pettyCashCapPct) || 0) + Math.max(0, Number(p.otherCapPct) || 0),
+    otherCapPct: 0,
+    approvedAt: p.approvedAt || undefined,
   };
+}
+
+/** The owner has approved how the cost ceiling is split. */
+export function isBudgetApproved(state: ProjectState): boolean {
+  return Boolean(state.projectInfo.budgetPolicy?.approvedAt);
+}
+
+/**
+ * Share of the owner's rate available for materials + labor on each item.
+ * Approved budget: materials % + labor % (anything left unallocated stays protected).
+ * Not approved yet: everything under the ceiling except the equipment and petty-cash budgets.
+ */
+export function getDirectCostPct(state: ProjectState): number {
+  const p = getEffectiveBudgetPolicy(state);
+  const room = Math.max(0, 100 - p.minProfitPct - p.equipmentCapPct - p.pettyCashCapPct);
+  if (!p.approvedAt) return round2(room);
+  return round2(Math.max(0, Math.min(room, p.materialsCapPct + p.laborCapPct)));
 }
 
 export function round2(val: number): number {
@@ -224,7 +244,7 @@ export function getMaterialUnitCost(state: ProjectState, item: Pick<BoqItem, 'sc
  */
 export function getIndirectAllowancePct(state: ProjectState): number {
   const p = getEffectiveBudgetPolicy(state);
-  const sum = p.equipmentCapPct + p.pettyCashCapPct + p.otherCapPct;
+  const sum = p.equipmentCapPct + p.pettyCashCapPct;
   return round2(Math.max(0, Math.min(100 - p.minProfitPct, sum)));
 }
 
@@ -232,6 +252,8 @@ export interface LaborCeilingBreakdown {
   sellRate: number;
   profitPct: number;
   allowancePct: number;
+  /** Materials + labor share of the owner's rate */
+  directPct: number;
   materialUnitCost: number;
   ceiling: number;
   /** Supply & Install item whose materials are not entered yet: the ceiling does not deduct them. */
@@ -249,15 +271,17 @@ export function getLaborCeilingBreakdown(
 ): LaborCeilingBreakdown {
   const profitPct = getEffectiveBudgetPolicy(state).minProfitPct;
   const allowancePct = getIndirectAllowancePct(state);
+  const directPct = getDirectCostPct(state);
   const materialUnitCost = getMaterialUnitCost(state, item);
   const needsMaterials = state.projectInfo.projectMode !== 'Labor Only' && item.scopeType !== 'Labor Only';
   const awaitingMaterials =
     needsMaterials && (!item.id || !state.materialRecipes.some((m) => m.boqItemId === item.id));
-  const raw = item.sellRateExclVat * (1 - (profitPct + allowancePct) / 100) - materialUnitCost;
+  const raw = item.sellRateExclVat * (directPct / 100) - materialUnitCost;
   return {
     sellRate: item.sellRateExclVat,
     profitPct,
     allowancePct,
+    directPct,
     materialUnitCost: round2(materialUnitCost),
     ceiling: round2(Math.max(0, raw)),
     awaitingMaterials,
@@ -602,13 +626,9 @@ export function computeBudgetControlSummary(
 
   const equipmentActual = round2(rentalMetrics.reduce((s, rm) => s + rm.totalExclVat, 0));
 
-  const isOtherCategory = isOtherExpenseCategory;
-  const otherExpenseExcl = round2(
-    state.pettyCashExpenses.filter((e) => isOtherCategory(e.category)).reduce((s, e) => s + e.amountExclVat, 0)
-  );
-  const pettyCashActual = round2(
-    state.pettyCashExpenses.filter((e) => !isOtherCategory(e.category)).reduce((s, e) => s + e.amountExclVat, 0)
-  );
+  // Every site expense (whatever its category) is charged to the petty-cash budget
+  const otherExpenseExcl = 0;
+  const pettyCashActual = round2(state.pettyCashExpenses.reduce((s, e) => s + e.amountExclVat, 0));
 
   const actualTotalCostExclVat = round2(
     materialsActual + laborActual + equipmentActual + pettyCashActual + otherExpenseExcl
@@ -666,16 +686,31 @@ export function computeBudgetControlSummary(
   const pctOfContract = (amount: number) =>
     contractValueExclVat > 0 ? round2((amount / contractValueExclVat) * 100) : 0;
   const pctOfContractAmount = (pct: number) => round2(contractValueExclVat * (pct / 100));
+  // Materials and labor: the approved budget is the limit; before approval, what was priced.
+  const approved = Boolean(policy.approvedAt);
+  const materialsCap = approved ? pctOfContractAmount(policy.materialsCapPct) : plannedMaterials;
+  const laborCap = approved ? pctOfContractAmount(policy.laborCapPct) : plannedLabor;
+  const materialsBucket = makeBucket('materials', approved ? policy.materialsCapPct : pctOfContract(plannedMaterials), materialsActual, plannedMaterials, materialsCap);
+  const laborBucket = makeBucket('labor', approved ? policy.laborCapPct : pctOfContract(plannedLabor), laborActual, plannedLabor, laborCap);
+  // One category above its plan is not an overrun while materials + labor stay within their joint
+  // budget (an automatic contractor rate takes up what cheaper materials leave free, and vice versa).
+  const directOver =
+    materialsBucket.forecastExclVat + laborBucket.forecastExclVat > materialsCap + laborCap + 0.01;
+  for (const b of [materialsBucket, laborBucket]) {
+    if (approved && b.isExceeded && !directOver) {
+      b.isExceeded = false;
+      b.isAbovePlan = true;
+      b.overrunAmountExclVat = 0;
+    }
+  }
   const rawBuckets = [
-    // Materials and labor: the limit is what was priced in the BOQ, not a fixed percentage
-    makeBucket('materials', pctOfContract(plannedMaterials), materialsActual, plannedMaterials, plannedMaterials),
-    makeBucket('labor', pctOfContract(plannedLabor), laborActual, plannedLabor, plannedLabor),
+    materialsBucket,
+    laborBucket,
     // Costs outside the BOQ: their allowance is reserved from the start (the automatic contractor
     // rate leaves room for it), so spending within it does not move the forecast — only an overrun
     // does. Whatever is left unspent is released into profit when the project closes.
     makeBucket('equipment', policy.equipmentCapPct, equipmentActual, pctOfContractAmount(policy.equipmentCapPct), undefined, true),
     makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual, pctOfContractAmount(policy.pettyCashCapPct), undefined, true),
-    makeBucket('other', policy.otherCapPct, otherExpenseExcl, pctOfContractAmount(policy.otherCapPct), undefined, true),
   ];
   const buckets: BudgetBucketStatus[] = rawBuckets.map(({ forecastExclVat: _f, ...b }) => b);
 

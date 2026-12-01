@@ -1,4 +1,5 @@
 import { Language, ProjectState } from '../types';
+import { todayLocal } from './date';
 import {
   computeBudgetControlSummary,
   computeEquipmentRentalMetrics,
@@ -753,4 +754,248 @@ export function splitOwnerReceipt(state: ProjectState, amountInclVat: number) {
   const profit = round2(Math.max(0, after.profitAvailableExclVat - before.profitAvailableExclVat));
   const costs = round2(Math.max(0, excl - repaysPocket - profit));
   return { vat, repaysPocket, costs, profit, before, after };
+}
+
+/**
+ * Cash flow month by month (actual money, incl. VAT):
+ *   in  = owner receipts + the advance (on its date) + petty cash returned to the treasury
+ *   out = supplier, lessor and subcontractor payments + petty cash handed to supervisors
+ *         + reimbursements to supervisors at settlement
+ * The running balance shows when the company was financing the project from its own money.
+ */
+export interface CashFlowMonth {
+  /** YYYY-MM */
+  month: string;
+  inflowInclVat: number;
+  outflowInclVat: number;
+  netInclVat: number;
+  /** Running balance at month end */
+  closingInclVat: number;
+  /** Lowest end-of-day balance within the month (a month-end figure can hide a dip) */
+  lowInclVat: number;
+}
+
+export interface ProjectCashFlow {
+  months: CashFlowMonth[];
+  totalInInclVat: number;
+  totalOutInclVat: number;
+  /** Lowest running balance (day by day) and its date; null when it never went below zero */
+  lowest: { amountInclVat: number; date: string } | null;
+  /** Days on which the running balance was negative */
+  negativeDays: number;
+  /** End-of-day running balance on every day with a movement */
+  daily: Array<{ date: string; balanceInclVat: number }>;
+}
+
+export function computeProjectCashFlow(state: ProjectState, today = todayLocal()): ProjectCashFlow {
+  const terms = getContractTerms(state);
+  const events: Array<{ date: string; amount: number }> = [];
+  const add = (date: string | undefined, amount: number) => {
+    if (date && Math.abs(amount) > 0.004) events.push({ date, amount });
+  };
+  if (terms.advanceReceivedInclVat > 0) add(terms.advanceReceivedDate || state.projectInfo.startDate, terms.advanceReceivedInclVat);
+  for (const r of state.clientReceipts ?? []) add(r.date, r.amountInclVat);
+  for (const d of state.supplyDeliveries) for (const p of d.payments ?? []) add(p.date, -p.amountInclVat);
+  for (const r of state.equipmentRentals ?? []) for (const p of r.payments ?? []) add(p.date, -p.amountInclVat);
+  for (const p of state.subcontractorPayments ?? []) add(p.date, -p.amountInclVat);
+  for (const c of state.pettyCashCustodies) {
+    if (!c.isHandover && !c.id.startsWith('cust-xfer-')) add(c.date, -c.issuedAmountInclVat);
+    const settled = c.settlementDate || c.date;
+    add(settled, c.returnedAmountInclVat ?? 0);
+    add(settled, -(c.reimbursedAmountInclVat ?? 0));
+  }
+  events.sort((a, b) => a.date.localeCompare(b.date));
+
+  const byMonth = new Map<string, { in: number; out: number }>();
+  let first = (state.projectInfo.startDate || today).slice(0, 7);
+  let last = first;
+  for (const e of events) {
+    const m = e.date.slice(0, 7);
+    if (m < first) first = m;
+    if (m > last) last = m;
+    const b = byMonth.get(m) ?? { in: 0, out: 0 };
+    if (e.amount > 0) b.in += e.amount;
+    else b.out -= e.amount;
+    byMonth.set(m, b);
+  }
+  if (state.projectInfo.projectStatus !== 'completed' && today.slice(0, 7) > last) last = today.slice(0, 7);
+
+  // Day by day: the true low point, which a month-end balance can hide
+  const daily: ProjectCashFlow['daily'] = [];
+  {
+    let bal = 0;
+    for (let i = 0; i < events.length; i++) {
+      bal += events[i].amount;
+      const endOfDay = i === events.length - 1 || events[i + 1].date !== events[i].date;
+      if (endOfDay) daily.push({ date: events[i].date, balanceInclVat: round2(bal) });
+    }
+  }
+
+  const months: CashFlowMonth[] = [];
+  let [y, mo] = first.split('-').map(Number);
+  let running = 0;
+  for (let guard = 0; guard < 240; guard++) {
+    const key = `${y}-${String(mo).padStart(2, '0')}`;
+    const b = byMonth.get(key) ?? { in: 0, out: 0 };
+    const opening = running;
+    running += b.in - b.out;
+    const inMonth = daily.filter((d) => d.date.slice(0, 7) === key).map((d) => d.balanceInclVat);
+    months.push({
+      month: key,
+      inflowInclVat: round2(b.in),
+      outflowInclVat: round2(b.out),
+      netInclVat: round2(b.in - b.out),
+      closingInclVat: round2(running),
+      lowInclVat: round2(Math.min(opening, ...inMonth, running)),
+    });
+    if (key >= last) break;
+    mo += 1;
+    if (mo > 12) { mo = 1; y += 1; }
+  }
+
+  let lowest: ProjectCashFlow['lowest'] = null;
+  let negativeDays = 0;
+  for (let i = 0; i < daily.length; i++) {
+    const { date, balanceInclVat: bal } = daily[i];
+    if (bal >= -0.005) continue;
+    if (!lowest || bal < lowest.amountInclVat) lowest = { amountInclVat: bal, date };
+    const next = i + 1 < daily.length ? daily[i + 1].date : today;
+    negativeDays += Math.max(1, Math.round((Date.parse(next) - Date.parse(date)) / 86400000));
+  }
+
+  return {
+    months,
+    totalInInclVat: round2(events.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0)),
+    totalOutInclVat: round2(-events.filter((e) => e.amount < 0).reduce((s, e) => s + e.amount, 0)),
+    lowest,
+    negativeDays,
+    daily,
+  };
+}
+
+/**
+ * VAT on the project's own operations, by tax period (quarter), on the invoice basis used for the
+ * VAT return: output tax when a certificate is issued (and on the advance when it is received, less
+ * what certificates recover of it); input tax when a supplier invoice, rental day, subcontractor
+ * certificate or expense receipt arises.
+ */
+export interface VatPeriod {
+  /** YYYY-Qn */
+  period: string;
+  outputVat: number;
+  inputVat: number;
+  netVat: number;
+}
+
+export interface ProjectVatSummary {
+  periods: VatPeriod[];
+  outputVat: number;
+  inputVat: number;
+  netVat: number;
+  /** Output tax by source */
+  outputOnCertificates: number;
+  outputOnAdvance: number;
+  outputAdvanceRecovered: number;
+  /** Input tax by source */
+  inputOnSupplies: number;
+  inputOnRentals: number;
+  inputOnSubcontractors: number;
+  inputOnExpenses: number;
+}
+
+export function computeProjectVatSummary(state: ProjectState, today = todayLocal()): ProjectVatSummary {
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  const quarter = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
+  const book = new Map<string, { out: number; inp: number }>();
+  const addOut = (date: string, v: number) => {
+    const q = quarter(date);
+    const b = book.get(q) ?? { out: 0, inp: 0 };
+    b.out += v;
+    book.set(q, b);
+  };
+  const addIn = (date: string, v: number) => {
+    const q = quarter(date);
+    const b = book.get(q) ?? { out: 0, inp: 0 };
+    b.inp += v;
+    book.set(q, b);
+  };
+
+  // Output: certificates (billable work), dated by the last measurement of each certificate
+  const billable = getBillableQtyMap(state);
+  const phaseDate = new Map<string, string>();
+  for (const pm of state.progressMeasurements) {
+    const prev = phaseDate.get(pm.phaseName);
+    if (!prev || pm.date > prev) phaseDate.set(pm.phaseName, pm.date);
+  }
+  let outputOnCertificates = 0;
+  for (const pm of state.progressMeasurements) {
+    const item = state.boqItems.find((b) => b.id === pm.boqItemId);
+    if (!item) continue;
+    const v = (billable.get(pm.id) ?? 0) * item.sellRateExclVat * vatRate;
+    outputOnCertificates += v;
+    addOut(phaseDate.get(pm.phaseName) ?? pm.date, v);
+  }
+  // The advance is taxed when received; certificates then recover it (and its tax)
+  const terms = getContractTerms(state);
+  const outputOnAdvance = (terms.advanceReceivedInclVat * vatRate) / (1 + vatRate);
+  if (outputOnAdvance > 0) addOut(terms.advanceReceivedDate || state.projectInfo.startDate || today, outputOnAdvance);
+  let outputAdvanceRecovered = 0;
+  for (const ph of computeClientCollectionsSummary(state).phases) {
+    if (ph.advanceRecoveryInclVat <= 0) continue;
+    const v = (ph.advanceRecoveryInclVat * vatRate) / (1 + vatRate);
+    outputAdvanceRecovered += v;
+    addOut(phaseDate.get(ph.phaseName) ?? ph.firstDate, -v);
+  }
+
+  // Input: supplier invoices on delivery
+  let inputOnSupplies = 0;
+  for (const sm of computeSupplyMetrics(state)) {
+    inputOnSupplies += sm.vatAmount;
+    addIn(sm.delivery.date, sm.vatAmount);
+  }
+  // Input: rent day by day (each quarter carries its own days)
+  let inputOnRentals = 0;
+  for (const rm of computeEquipmentRentalMetrics(state, today)) {
+    if (rm.vatAmount <= 0 || rm.activeDays <= 0) continue;
+    const start = Date.parse(`${rm.rental.startDate}T00:00:00Z`);
+    const perDay = rm.vatAmount / rm.activeDays;
+    for (let i = 0; i < rm.activeDays; i++) addIn(new Date(start + i * 86400000).toISOString().slice(0, 10), perDay);
+    inputOnRentals += rm.vatAmount;
+  }
+  // Input: subcontractor certificates (registered subcontractors only)
+  let inputOnSubcontractors = 0;
+  for (const pm of state.progressMeasurements) {
+    const pay = getMeasurementPayable(state, pm);
+    const tax = pay.incl - pay.excl;
+    if (tax <= 0) continue;
+    inputOnSubcontractors += tax;
+    addIn(pm.date, tax);
+  }
+  // Input: site expense receipts
+  let inputOnExpenses = 0;
+  for (const e of state.pettyCashExpenses) {
+    const tax = getExpenseAmounts(e, vatRate).vat;
+    if (tax <= 0) continue;
+    inputOnExpenses += tax;
+    addIn(e.date, tax);
+  }
+
+  const periods = [...book.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([period, b]) => ({ period, outputVat: round2(b.out), inputVat: round2(b.inp), netVat: round2(b.out - b.inp) }));
+  const outputVat = round2(outputOnCertificates + outputOnAdvance - outputAdvanceRecovered);
+  const inputVat = round2(inputOnSupplies + inputOnRentals + inputOnSubcontractors + inputOnExpenses);
+  return {
+    periods,
+    outputVat,
+    inputVat,
+    netVat: round2(outputVat - inputVat),
+    outputOnCertificates: round2(outputOnCertificates),
+    outputOnAdvance: round2(outputOnAdvance),
+    outputAdvanceRecovered: round2(outputAdvanceRecovered),
+    inputOnSupplies: round2(inputOnSupplies),
+    inputOnRentals: round2(inputOnRentals),
+    inputOnSubcontractors: round2(inputOnSubcontractors),
+    inputOnExpenses: round2(inputOnExpenses),
+  };
 }

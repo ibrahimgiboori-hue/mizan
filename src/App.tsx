@@ -37,6 +37,7 @@ import { SlideDrawer } from './components/ui/ArchitecturalKit';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { FeedbackProvider, useFeedback } from './components/ui/Feedback';
 import { WorkflowGateProvider } from './components/ui/WorkflowGate';
+import { isDemoProject, loadDemoProject } from './utils/demoProject';
 import { LuxuryDocumentSheet } from './components/ui/LuxuryDocumentSheet';
 import { auth } from './firebase';
 import { t } from './i18n';
@@ -906,13 +907,18 @@ function MainApp({
         budgetPolicy: policy,
       },
     }));
+    const firstApproval = !projectState.projectInfo.budgetPolicy?.approvedAt;
     appendLog(
       'project',
-      `تحديث سياسة الميزانية: حد أدنى للربح ${policy.minProfitPct}%، سقف العهد ${policy.pettyCashCapPct}%، سقف المعدات ${policy.equipmentCapPct}%`,
-      `Updated budget policy: min profit ${policy.minProfitPct}%, petty cash cap ${policy.pettyCashCapPct}%, equipment cap ${policy.equipmentCapPct}%`,
+      `${firstApproval ? 'اعتماد' : 'تعديل'} ميزانية المشروع: ربح مستهدف ${policy.minProfitPct}%، مواد ${policy.materialsCapPct}%، مصنعية ${policy.laborCapPct}%، معدات ${policy.equipmentCapPct}%، عُهد ${policy.pettyCashCapPct}%`,
+      `${firstApproval ? 'Approved' : 'Updated'} project budget: profit ${policy.minProfitPct}%, materials ${policy.materialsCapPct}%, labor ${policy.laborCapPct}%, equipment ${policy.equipmentCapPct}%, petty cash ${policy.pettyCashCapPct}%`,
       projectState.projectInfo.quotationRef
     );
-    toast(L('تم حفظ سياسة الميزانية وتحديث سقوف الصرف تلقائياً.', 'Budget policy saved and caps updated automatically.'));
+    toast(
+      firstApproval
+        ? L('تم اعتماد ميزانية المشروع. يمكنك الآن إسناد المقاولين وإضافة المواد.', 'Budget approved. You can now assign contractors and add materials.')
+        : L('تم حفظ تعديل الميزانية.', 'Budget changes saved.')
+    );
   };
 
   const handleBulkAssign = (payload: {
@@ -2322,6 +2328,39 @@ function MainApp({
     toast(t(lang, 'projectCreatedToast'));
   };
 
+  // Built-in demo project: added beside the user's projects, never over them
+  const handleOpenDemoProject = async (reset = false) => {
+    const existing = ws.projects.find((p) => isDemoProject(p));
+    if (existing && !reset) {
+      setWs((prev) => ({ ...prev, activeId: existing.id }));
+      navigate('overview');
+      return;
+    }
+    if (existing && reset) {
+      const ok = await confirm({
+        title: L('إعادة المشروع التجريبي لحالته الأصلية؟', 'Reset the demo project?'),
+        message: L('تُستبدل كل التعديلات التي أجريتها على المشروع التجريبي فقط. مشاريعك الأخرى لا تتأثر.', 'Only changes made to the demo project are replaced. Your other projects are untouched.'),
+        confirmLabel: L('إعادة', 'Reset'),
+      });
+      if (!ok) return;
+    }
+    try {
+      const { project, partners } = await loadDemoProject();
+      setWs((prev) => ({
+        ...prev,
+        partners: mergePartnerDirectories(prev.partners, partners),
+        projects: existing
+          ? prev.projects.map((p) => (isDemoProject(p) ? project : p))
+          : [...prev.projects.filter((p) => !isUntouchedPlaceholder(p)), project],
+        activeId: project.id,
+      }));
+      navigate('overview');
+      toast(existing ? L('أُعيد المشروع التجريبي لحالته الأصلية.', 'Demo project reset.') : L('أُضيف المشروع التجريبي.', 'Demo project added.'));
+    } catch {
+      toast(L('تعذّر تحميل المشروع التجريبي.', 'Could not load the demo project.'), { type: 'error' });
+    }
+  };
+
   const switchProject = (id: string) => {
     setWs((prev) => ({ ...prev, activeId: id }));
     setMobileNavOpen(false);
@@ -2353,6 +2392,10 @@ function MainApp({
   };
 
   const handleExecuteAlertAction = (target: AlertActionTarget) => {
+    if (target.intent === 'open_budget') {
+      setBudgetPolicyOpen(true);
+      return;
+    }
     setPendingAction({ ...target, nonce: Date.now() });
     navigate(target.tab);
   };
@@ -2455,6 +2498,7 @@ function MainApp({
               {ws.projects.map((proj) => (
                 <option key={proj.id} value={proj.id}>
                   {lang === 'ar' ? proj.state.projectInfo.projectNameAr : proj.state.projectInfo.projectNameEn}
+                  {isDemoProject(proj) ? (lang === 'ar' ? ' (تجريبي)' : ' (demo)') : ''}
                 </option>
               ))}
             </select>
@@ -2637,6 +2681,7 @@ function MainApp({
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               onUpdateProjectInfo={handleUpdateProjectInfo}
               onCreateFirstProject={isUntouchedPlaceholder(activeProject) ? openNewProjectModal : undefined}
+              onOpenDemo={() => void handleOpenDemoProject(false)}
             />
           )}
           {activeTab === 'boq' && (
@@ -2784,6 +2829,9 @@ function MainApp({
               }
               onDownloadBackup={handleDownloadBackup}
               onRestoreBackup={handleRestoreBackup}
+              demoExists={ws.projects.some((p) => isDemoProject(p))}
+              onOpenDemo={() => void handleOpenDemoProject(false)}
+              onResetDemo={() => void handleOpenDemoProject(true)}
             />
           )}
         </main>

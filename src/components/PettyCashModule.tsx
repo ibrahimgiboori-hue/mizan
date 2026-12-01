@@ -23,7 +23,7 @@ import {
   getExpenseAmounts,
   round2,
 } from '../utils/calculations';
-import { getExpenseCategoryOptions, isOtherExpenseCategory, localizeCategory } from '../utils/categories';
+import { getExpenseCategoryOptions, localizeCategory } from '../utils/categories';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
 import { computeCustodyImpactPreview, computeExpenseImpactPreview } from '../utils/impactPreview';
@@ -217,7 +217,7 @@ export function PettyCashModule({
     setExpCat('');
     setExpReceipt('');
     setExpAmount('');
-    setExpVatMode((recallChoice('petty_vat') as ExpenseVatMode) || 'incl');
+    setExpVatMode(recallChoice('petty_vat') === 'none' ? 'none' : 'incl');
     setExpNotes('');
     setSavedNotice(null);
     setFormError(null);
@@ -534,7 +534,7 @@ export function PettyCashModule({
       if (amounts.incl <= 0) return setFormError(L('أدخل المبلغ.', 'Enter the amount.'));
       if (!expCat.trim()) {
         return setFormError(
-          L('اختر تصنيف المصروف؛ فهو يحدد بند الموازنة الذي يُحمَّل عليه.', 'Choose a category; it decides which budget line the expense is charged to.')
+          L('اختر تصنيف المصروف.', 'Choose a category.')
         );
       }
       const record: PettyCashExpense = {
@@ -565,10 +565,12 @@ export function PettyCashModule({
       setExpNotes('');
     };
 
+    // Every amount is typed as paid (incl. VAT), or as a receipt that carries no VAT.
+    // Older receipts entered "before VAT" keep their mode when edited.
     const vatOptions: Array<{ id: ExpenseVatMode; ar: string; en: string }> = [
       { id: 'incl', ar: 'المبلغ شامل الضريبة', en: 'Amount incl. VAT' },
-      { id: 'excl', ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' },
-      { id: 'none', ar: 'بدون ضريبة', en: 'No VAT' },
+      ...(expVatMode === 'excl' ? [{ id: 'excl' as ExpenseVatMode, ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' }] : []),
+      { id: 'none', ar: 'بدون ضريبة (فاتورة غير خاضعة)', en: 'No VAT (non-taxable receipt)' },
     ];
 
     return (
@@ -714,13 +716,7 @@ export function PettyCashModule({
               <div>
                 <label className={LABEL_CLS}>{t(lang, 'expenseCategory')}</label>
                 <input type="text" list="mizan-exp-cats" value={expCat} onChange={(e) => setExpCat(e.target.value)} placeholder={L('اختر أو اكتب', 'Pick or type')} className={INPUT_CLS} />
-                {expCat.trim() && (
-                  <div className="mt-1 text-[11px] text-slate-500">
-                    {isOtherExpenseCategory(expCat)
-                      ? L('يُحمَّل على: المصروفات الأخرى', 'Charged to: other expenses')
-                      : L('يُحمَّل على: العُهد والمصروفات التشغيلية', 'Charged to: petty cash and site expenses')}
-                  </div>
-                )}
+
                 <datalist id="mizan-exp-cats">
                   {usedCategories.map((c) => (
                     <option key={c} value={c} />

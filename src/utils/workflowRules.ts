@@ -1,6 +1,6 @@
 import { AlertActionTarget, ProjectState } from '../types';
 import { todayLocal } from './date';
-import { computeAllBoqMetrics, computeEquipmentRentalMetrics, computeSupplyMetrics } from './calculations';
+import { computeAllBoqMetrics, computeEquipmentRentalMetrics, computeSupplyMetrics, isBudgetApproved } from './calculations';
 import { computeContractorSettlementSummary } from './settlementLedger';
 
 /**
@@ -10,6 +10,7 @@ import { computeContractorSettlementSummary } from './settlementLedger';
  */
 export type WorkflowStepId =
   | 'boq'
+  | 'budget'
   | 'supply_item'
   | 'materials'
   | 'supplier'
@@ -19,6 +20,7 @@ export type WorkflowStepId =
   | 'custody';
 
 export type WorkflowAction =
+  | 'assign_partners'
   | 'add_material'
   | 'record_supply'
   | 'log_progress'
@@ -48,9 +50,10 @@ export interface WorkflowGateResult {
 
 /** Ordered prerequisites, earliest first. The nearest missing one (last in list) is reported. */
 const ACTION_PREREQS: Record<Exclude<WorkflowAction, 'close_project'>, WorkflowStepId[]> = {
-  add_material: ['supply_item'],
-  record_supply: ['supply_item', 'materials', 'supplier'],
-  log_progress: ['boq', 'subcontractor'],
+  assign_partners: ['boq', 'budget'],
+  add_material: ['supply_item', 'budget'],
+  record_supply: ['supply_item', 'budget', 'materials', 'supplier'],
+  log_progress: ['boq', 'budget', 'subcontractor'],
   pay_contractor: ['boq', 'subcontractor', 'progress'],
   client_receipt: ['boq', 'progress'],
   issue_custody: ['supervisor'],
@@ -60,14 +63,28 @@ const ACTION_PREREQS: Record<Exclude<WorkflowAction, 'close_project'>, WorkflowS
 /** What each step itself needs before it can be done. */
 const STEP_PREREQS: Record<WorkflowStepId, WorkflowStepId[]> = {
   boq: [],
+  budget: ['boq'],
   supply_item: [],
-  materials: ['supply_item'],
-  supplier: ['supply_item', 'materials'],
-  subcontractor: ['boq'],
-  progress: ['boq', 'subcontractor'],
+  materials: ['supply_item', 'budget'],
+  supplier: ['supply_item', 'budget', 'materials'],
+  subcontractor: ['boq', 'budget'],
+  progress: ['boq', 'budget', 'subcontractor'],
   supervisor: [],
   custody: ['supervisor'],
 };
+
+/**
+ * Contractors, materials and supplies come after the budget is approved. Projects that were already
+ * priced before this rule keep working without asking for it.
+ */
+export function isBudgetReady(state: ProjectState): boolean {
+  if (isBudgetApproved(state)) return true;
+  return (
+    state.materialRecipes.length > 0 ||
+    state.progressMeasurements.length > 0 ||
+    state.boqItems.some((b) => Boolean(b.laborSubcontractorName?.trim()) || (b.laborSplits?.length ?? 0) > 0)
+  );
+}
 
 const isLaborOnlyItem = (state: ProjectState, scope: string) =>
   state.projectInfo.projectMode === 'Labor Only' || scope === 'Labor Only';
@@ -91,6 +108,15 @@ export function evaluateStep(
         missingAr: 'لا توجد بنود في جدول الكميات.',
         missingEn: 'There are no BOQ items yet.',
         fix: { tab: 'boq', intent: 'add_boq', actionLabelAr: 'إضافة بند', actionLabelEn: 'Add item' },
+      };
+
+    case 'budget':
+      return {
+        id,
+        done: isBudgetReady(state),
+        missingAr: 'لم تُعتمد ميزانية المشروع بعد. وزّع سقف التكاليف على المواد والمصنعية والمعدات والعُهد ثم اعتمدها.',
+        missingEn: 'The project budget is not approved yet. Split the cost ceiling across materials, labor, equipment and petty cash, then approve it.',
+        fix: { tab: 'overview', intent: 'open_budget', actionLabelAr: 'ضبط ميزانية المشروع', actionLabelEn: 'Set the budget' },
       };
 
     case 'supply_item': {
@@ -304,8 +330,8 @@ export function checkStep(state: ProjectState, step: WorkflowStepId): WorkflowGa
 export function nextSetupStep(state: ProjectState): WorkflowStepStatus | undefined {
   const hasSupplyItems = state.boqItems.some((b) => !isLaborOnlyItem(state, b.scopeType));
   const order: WorkflowStepId[] = hasSupplyItems
-    ? ['boq', 'materials', 'supplier', 'subcontractor', 'progress']
-    : ['boq', 'subcontractor', 'progress'];
+    ? ['boq', 'budget', 'materials', 'supplier', 'subcontractor', 'progress']
+    : ['boq', 'budget', 'subcontractor', 'progress'];
   for (const id of order) {
     const s = evaluateStep(state, id);
     if (!s.done) return s;

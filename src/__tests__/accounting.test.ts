@@ -12,6 +12,7 @@ import {
   getLaborCeilingRate,
   getLaborCeilingBreakdown,
   getIndirectAllowancePct,
+  getDirectCostPct,
   isLaborRateAwaitingMaterials,
   nextBoqItemCode,
   syncAutoLaborRates,
@@ -20,7 +21,9 @@ import {
   computeClientCollectionsSummary,
   computeContractorSettlementSummary,
   computeProjectCashAllocation,
+  computeProjectCashFlow,
   computeProjectCashPosition,
+  computeProjectVatSummary,
   splitOwnerReceipt,
 } from '../utils/settlementLedger';
 import { normalizeWorkspace } from '../utils/storage';
@@ -48,8 +51,8 @@ describe('budget & profit', () => {
   it('projected profit = contract − BOQ cost − allowances', () => {
     const s = project();
     s.materialRecipes[0].approvedUnitPriceExclVat = 10;
-    // contract 100,000; materials 10,000; labor 20,000; allowances 15% (equipment, petty, other) = 15,000
-    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(55000);
+    // contract 100,000; materials 10,000; labor 20,000; allowances 10% (equipment 5, petty cash 5) = 10,000
+    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(60000);
   });
 
   it('an equipment rental within its allowance does not lower projected profit', () => {
@@ -59,13 +62,13 @@ describe('budget & profit', () => {
     s.equipmentRentals = [{ id: 'r', equipmentName: 'رافعة', lessorName: 'L', startDate: '2026-01-01', returnDate: '2026-01-03', rateType: 'daily', rateExclVat: 200, payments: [], notes: '' }];
     const b = computeBudgetControlSummary(s, '2026-01-10');
     expect(b.actualTotalCostExclVat).toBe(600);
-    expect(b.projectedProfitExclVat).toBe(55000);
+    expect(b.projectedProfitExclVat).toBe(60000);
     const eq = b.buckets.find((x) => x.key === 'equipment')!;
     expect(eq.utilizationPct).toBe(12); // 600 of 5,000 spent
     expect(eq.reservedRemainingExclVat).toBe(4400);
     // Only the part above the allowance lowers it
     s.equipmentRentals[0].rateExclVat = 2000; // 6,000 → 1,000 over
-    expect(computeBudgetControlSummary(s, '2026-01-10').projectedProfitExclVat).toBe(54000);
+    expect(computeBudgetControlSummary(s, '2026-01-10').projectedProfitExclVat).toBe(59000);
   });
 
   it('closing releases the unspent allowances into profit', () => {
@@ -84,7 +87,7 @@ describe('budget & profit', () => {
     }];
     const sum = computeBudgetControlSummary(s);
     expect(sum.actualTotalCostExclVat).toBe(40000);
-    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000 + 15000);
+    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000 + 10000);
   });
 
   it('closed project profit = contract - actual cost', () => {
@@ -248,11 +251,11 @@ describe('budget limits follow what was priced', () => {
     expect(computeProjectAlerts(s, '2026-01-02').some((a) => a.category === 'budget' || a.category === 'boq_risk' && a.severity === 'critical')).toBe(false);
   });
 
-  it('a 30% item does not cover a 25% target once 15% allowances are reserved', () => {
+  it('a 30% item does not cover a 25% target once 10% allowances are reserved', () => {
     const s = laborItem();
     const b = computeBudgetControlSummary(s);
     expect(b.buckets.find((x) => x.key === 'labor')!.isExceeded).toBe(false);
-    expect(b.projectedProfitExclVat).toBe(45000); // 300,000 − 210,000 − 45,000
+    expect(b.projectedProfitExclVat).toBe(60000); // 300,000 − 210,000 − 30,000
     expect(b.isProfitBelowTarget).toBe(true);
   });
 
@@ -314,8 +317,8 @@ describe('auto contractor rate (labor ceiling)', () => {
     });
     s.pettyCashExpenses = [expense(5000)]; // the whole petty-cash allowance
     expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(25);
-    s.pettyCashExpenses = [expense(15000)]; // 10,000 above it
-    expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(15);
+    s.pettyCashExpenses = [expense(15000)]; // 5,000 above the 10,000 petty-cash budget (old "other" 5% folded in)
+    expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(20);
   });
 
   it('marks a Supply & Install rate provisional until its materials are entered', () => {
@@ -459,5 +462,124 @@ describe('item codes', () => {
   });
   it('uses the company code', () => {
     expect(nextBoqItemCode([], 'MKN')).toBe('MKN-01');
+  });
+});
+
+describe('monthly cash flow', () => {
+  const flowProject = (): ProjectState => {
+    const s = project();
+    s.projectInfo.contractTerms = { clientRetentionPct: 0, advanceReceivedInclVat: 10000, advanceReceivedDate: '2026-01-10', advanceRecoveryPct: 10, subcontractorRetentionPct: 0, retentionReleased: false };
+    s.subcontractorPayments = [
+      { id: 'p1', date: '2026-01-20', subcontractorName: 'A', amountInclVat: 4000, note: '' },
+      { id: 'p2', date: '2026-02-05', subcontractorName: 'A', amountInclVat: 15000, note: '' },
+    ];
+    s.clientReceipts = [{ id: 'r1', date: '2026-02-25', amountInclVat: 20000, note: '' }];
+    s.pettyCashCustodies = [{
+      id: 'c1', custodyRef: 'PC-1', supervisorName: 'S', date: '2026-01-15', issuedAmountInclVat: 2000, status: 'Settled',
+      returnedAmountInclVat: 500, settlementDate: '2026-02-28',
+    } as ProjectState['pettyCashCustodies'][number]];
+    return s;
+  };
+
+  it('adds up each month and carries the balance forward', () => {
+    const f = computeProjectCashFlow(flowProject(), '2026-03-15');
+    expect(f.months.map((m) => m.month)).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(f.months[0]).toMatchObject({ inflowInclVat: 10000, outflowInclVat: 6000, closingInclVat: 4000 });
+    expect(f.months[1]).toMatchObject({ inflowInclVat: 20500, outflowInclVat: 15000, closingInclVat: 9500 });
+    expect(f.months[2]).toMatchObject({ inflowInclVat: 0, outflowInclVat: 0, closingInclVat: 9500 });
+  });
+
+  it('finds a dip inside a month that the month-end balance hides', () => {
+    const f = computeProjectCashFlow(flowProject(), '2026-03-15');
+    expect(f.lowest).toEqual({ amountInclVat: -11000, date: '2026-02-05' });
+    expect(f.months[1].lowInclVat).toBe(-11000);
+    expect(f.negativeDays).toBe(20); // 5 Feb → 25 Feb
+  });
+
+  it('places the advance on the project start date when it has none', () => {
+    const s = flowProject();
+    s.projectInfo.contractTerms!.advanceReceivedDate = undefined;
+    expect(computeProjectCashFlow(s, '2026-03-15').daily[0]).toEqual({ date: '2026-01-01', balanceInclVat: 10000 });
+  });
+});
+
+describe('approved budget: the cost ceiling split into four budgets', () => {
+  // Contract 100,000 · target 30% → ceiling 70,000 = materials 30 + labor 25 + equipment 5 + petty 5 + 5 unallocated
+  const budgeted = (): ProjectState => {
+    const s = project();
+    s.boqItems = [{ ...s.boqItems[0], laborRateMode: 'auto', laborUnitRate: 0 }];
+    s.projectInfo.budgetPolicy = { minProfitPct: 30, maxTotalCostPct: 70, materialsCapPct: 30, laborCapPct: 25, equipmentCapPct: 5, pettyCashCapPct: 5, otherCapPct: 0, approvedAt: '2026-01-02' };
+    return s;
+  };
+
+  it('prices contractors from the materials + labor share, keeping the unallocated part', () => {
+    const s = syncAutoLaborRates(budgeted());
+    expect(getDirectCostPct(s)).toBe(55);
+    expect(s.boqItems[0].laborUnitRate).toBe(25); // 100 × 55% − 30 materials
+  });
+
+  it('cheaper materials are not reported as a labor overrun', () => {
+    const s = budgeted();
+    s.materialRecipes[0].approvedUnitPriceExclVat = 20; // 10 under the materials plan
+    const synced = syncAutoLaborRates(s);
+    expect(synced.boqItems[0].laborUnitRate).toBe(35); // takes up the 10
+    const b = computeBudgetControlSummary(synced);
+    const labor = b.buckets.find((x) => x.key === 'labor')!;
+    expect(labor.isExceeded).toBe(false);
+    expect(labor.isAbovePlan).toBe(true);
+    expect(b.projectedProfitExclVat).toBe(35000); // 30% target + 5% unallocated
+  });
+
+  it('a supplier price above the materials budget shows as an overrun once labor is agreed', () => {
+    const s = budgeted();
+    s.boqItems[0] = { ...s.boqItems[0], laborRateMode: 'agreed', laborUnitRate: 25 };
+    s.materialRecipes[0].approvedUnitPriceExclVat = 40; // 10 over
+    const b = computeBudgetControlSummary(s);
+    expect(b.buckets.find((x) => x.key === 'materials')!.isExceeded).toBe(true);
+    expect(b.projectedProfitExclVat).toBe(25000);
+  });
+
+  it('an old "other expenses" budget is kept as petty cash', () => {
+    const s = project();
+    s.projectInfo.budgetPolicy = { minProfitPct: 25, maxTotalCostPct: 75, materialsCapPct: 0, laborCapPct: 0, equipmentCapPct: 5, pettyCashCapPct: 5, otherCapPct: 5 };
+    expect(computeBudgetControlSummary(s).buckets.map((b) => b.key)).toEqual(['materials', 'labor', 'equipment', 'pettyCash']);
+    expect(getIndirectAllowancePct(s)).toBe(15);
+  });
+});
+
+describe('VAT summary (invoice basis)', () => {
+  const taxed = (): ProjectState => {
+    const s = project();
+    s.projectInfo.contractTerms = { clientRetentionPct: 0, advanceReceivedInclVat: 11500, advanceReceivedDate: '2026-01-05', advanceRecoveryPct: 10, subcontractorRetentionPct: 0, retentionReleased: false };
+    s.supplyDeliveries = [{
+      id: 'd', date: '2026-01-20', boqItemId: 'b1', materialId: 'm1', deliveredQty: 1000,
+      actualUnitPriceExclVat: 30, supplierName: 'S', isAlternativeSupplier: false,
+      paymentMethod: 'Single Payment', payments: [], notes: '',
+    }];
+    s.progressMeasurements = [{ id: 'p', date: '2026-02-10', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 500, notes: '' }];
+    s.pettyCashExpenses = [{ id: 'e', custodyId: 'c', date: '2026-04-05', category: 'وقود', description: '', receiptRef: '', notes: '', amountExclVat: 100, vatMode: 'incl', amountInclVat: 115 }];
+    return s;
+  };
+
+  it('output on certificates and the advance, input on purchases, subcontractors and receipts', () => {
+    const v = computeProjectVatSummary(taxed(), '2026-06-30');
+    expect(v.outputOnCertificates).toBe(7500);
+    expect(v.outputOnAdvance).toBe(1500);
+    expect(v.outputAdvanceRecovered).toBe(750);
+    expect(v.outputVat).toBe(8250);
+    expect(v.inputOnSupplies).toBe(4500);
+    expect(v.inputOnSubcontractors).toBe(1500);
+    expect(v.inputOnExpenses).toBe(15);
+    expect(v.netVat).toBe(2235);
+    expect(v.periods).toEqual([
+      { period: '2026-Q1', outputVat: 8250, inputVat: 6000, netVat: 2250 },
+      { period: '2026-Q2', outputVat: 0, inputVat: 15, netVat: -15 },
+    ]);
+  });
+
+  it('an individual subcontractor carries no input VAT', () => {
+    const s = taxed();
+    s.partners = [{ id: 'x', role: 'subcontractor', entityType: 'individual', name: 'A' }];
+    expect(computeProjectVatSummary(s, '2026-06-30').inputOnSubcontractors).toBe(0);
   });
 });

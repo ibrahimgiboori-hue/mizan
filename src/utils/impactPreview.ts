@@ -594,8 +594,41 @@ function itemEconomicsPreview(
   const money = (n: number) => formatNumber(n);
   const marginText = (m?: ReturnType<typeof computeBoqItemMetrics>) =>
     m ? `${money(m.expectedProfitExclVat)} · ${marginPct(m).toFixed(0)}%` : '—';
-  const projBefore = computeBudgetControlSummary(before).projectedProfitExclVat;
-  const projAfter = computeBudgetControlSummary(after).projectedProfitExclVat;
+  const budgetBefore = computeBudgetControlSummary(before);
+  const budgetAfter = computeBudgetControlSummary(after);
+  const projBefore = budgetBefore.projectedProfitExclVat;
+  const projAfter = budgetAfter.projectedProfitExclVat;
+  // Against the approved budget: does this price fit the materials / labor budget?
+  const budgetLines: ImpactPreviewResult['metrics'] = [];
+  const budgetWarnings: string[] = [];
+  if (budgetAfter.policy.approvedAt) {
+    for (const key of ['materials', 'labor'] as const) {
+      const b0 = budgetBefore.buckets.find((b) => b.key === key);
+      const b1 = budgetAfter.buckets.find((b) => b.key === key);
+      if (!b0 || !b1) continue;
+      const planned = (b: typeof b1) => b.actualAmountExclVat + b.reservedRemainingExclVat;
+      if (Math.abs(planned(b1) - planned(b0)) < 0.005 && planned(b1) <= b1.capAmountExclVat + 0.01) continue;
+      const over = planned(b1) - b1.capAmountExclVat;
+      const name = key === 'materials' ? (ar ? 'المواد' : 'Materials') : ar ? 'المصنعية' : 'Labor';
+      budgetLines.push({
+        label: ar ? `${name} مقابل ميزانيتها (${money(b1.capAmountExclVat)})` : `${name} vs budget (${money(b1.capAmountExclVat)})`,
+        before: money(planned(b0)),
+        after: money(planned(b1)),
+        tone: b1.isExceeded ? 'red' : over > 0.01 ? 'amber' : 'emerald',
+      });
+      if (over > 0.01 && planned(b1) > planned(b0) + 0.005) {
+        budgetWarnings.push(
+          b1.isExceeded
+            ? ar
+              ? `${name} تتجاوز ميزانيتها بـ ${money(over)}، ولا يغطيها وفر في البند الآخر؛ ينخفض الربح.`
+              : `${name} exceed their budget by ${money(over)} with no offset; profit drops.`
+            : ar
+            ? `${name} أعلى من ميزانيتها بـ ${money(over)}، ويغطيها وفر في ${key === 'materials' ? 'المصنعية' : 'المواد'}.`
+            : `${name} are ${money(over)} above budget, offset by savings in ${key === 'materials' ? 'labor' : 'materials'}.`
+        );
+      }
+    }
+  }
 
   const afterPct = marginPct(ma);
   const isLoss = !!ma && ma.expectedProfitExclVat < -0.005;
@@ -614,10 +647,11 @@ function itemEconomicsPreview(
         : `Item margin ${afterPct.toFixed(0)}% is below the ${round2(target)}% target.`
     );
   }
+  warnings.push(...budgetWarnings);
   return {
     title,
     subtitle,
-    status: isLoss ? 'critical' : belowTarget ? 'warning' : 'safe',
+    status: isLoss ? 'critical' : belowTarget || budgetWarnings.length > 0 ? 'warning' : 'safe',
     warningMessage: warnings.length ? warnings.join(' ') : undefined,
     metrics: [
       {
@@ -636,8 +670,9 @@ function itemEconomicsPreview(
         after: marginText(ma),
         tone: isLoss ? 'red' : belowTarget ? 'amber' : 'emerald',
       },
+      ...budgetLines,
       {
-        label: ar ? 'الربح المتوقع للمشروع' : 'Project expected profit',
+        label: ar ? 'صافي الربح التقديري للمشروع' : 'Estimated project net profit',
         before: money(projBefore),
         after: money(projAfter),
         tone: projAfter < 0 ? 'red' : 'default',
@@ -656,6 +691,8 @@ export function computeBoqItemImpactPreview(
     contractQty: number;
     sellRateExclVat: number;
     laborUnitRate: number;
+    /** 'auto' keeps following the ceiling; a typed price is 'agreed' */
+    laborRateMode?: 'auto' | 'agreed';
     pettyCashUnitAllowance?: number;
   }
 ): ImpactPreviewResult {
@@ -678,6 +715,7 @@ export function computeBoqItemImpactPreview(
     contractQty: Math.max(0, Number(input.contractQty) || 0),
     sellRateExclVat: Math.max(0, Number(input.sellRateExclVat) || 0),
     laborUnitRate: Math.max(0, Number(input.laborUnitRate) || 0),
+    laborRateMode: input.laborRateMode ?? 'agreed',
     // the form's rate already blends any split
     laborSplits: undefined,
   };
@@ -777,7 +815,7 @@ export function computeBulkAssignImpactPreview(
     status: afterProfit < 0 ? 'critical' : 'safe',
     metrics: [
       {
-        label: ar ? 'الربح المتوقع للمشروع' : 'Project expected profit',
+        label: ar ? 'صافي الربح التقديري للمشروع' : 'Estimated project net profit',
         before: formatNumber(before),
         after: formatNumber(afterProfit),
         tone: afterProfit < before - 0.005 ? 'amber' : 'default',

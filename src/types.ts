@@ -92,8 +92,14 @@ export interface BudgetPolicy {
   equipmentCapPct: number;
   /** Operational petty cash custody ceiling percentage of contract value (e.g., 5) */
   pettyCashCapPct: number;
-  /** Other / contingency expenses percentage of contract value (e.g., 5) */
+  /** Legacy: folded into petty cash (no separate "other expenses" budget) */
   otherCapPct: number;
+  /**
+   * Date the owner approved this distribution of the cost ceiling. Until then the budget is a
+   * default: materials and labor follow what is priced, and contractors/materials cannot be added
+   * to a new project.
+   */
+  approvedAt?: string;
 }
 
 export interface ContractTerms {
@@ -101,6 +107,8 @@ export interface ContractTerms {
   clientRetentionPct: number;
   /** Advance payment actually received from the client (Incl. VAT) */
   advanceReceivedInclVat: number;
+  /** When the advance was received (cash flow); missing = project start date */
+  advanceReceivedDate?: string;
   /** % of each certificate deducted to recover the advance */
   advanceRecoveryPct: number;
   /** % we withhold from subcontractor dues until their work is accepted */
@@ -456,6 +464,8 @@ export interface BudgetBucketStatus {
   utilizationPct: number;
   isExceeded: boolean;
   isWarning: boolean;
+  /** Priced above its planned budget but offset within the direct-cost budget (materials + labor) */
+  isAbovePlan?: boolean;
 }
 
 export interface ProjectBudgetControlSummary {
@@ -517,7 +527,8 @@ export type AlertActionIntent =
   | 'add_boq'
   | 'add_material'
   | 'manage_supervisors'
-  | 'issue_custody';
+  | 'issue_custody'
+  | 'open_budget';
 
 export interface AlertActionTarget {
   tab: ActiveTab;

@@ -6,6 +6,7 @@ const empty = (): ProjectState => ({
   projectInfo: {
     quotationRef: 'Q', projectNameAr: '', projectNameEn: '', clientName: '', location: '',
     projectMode: 'Supply & Install', currency: 'SAR', vatRate: 0.15, siteSupervisor: '', startDate: '2026-01-01',
+    budgetPolicy: { minProfitPct: 25, maxTotalCostPct: 75, materialsCapPct: 35, laborCapPct: 30, equipmentCapPct: 5, pettyCashCapPct: 5, otherCapPct: 0, approvedAt: '2026-01-01' },
   },
   boqItems: [], materialRecipes: [], supplyDeliveries: [], progressMeasurements: [],
   pettyCashCustodies: [], pettyCashExpenses: [], subcontractorPayments: [], clientReceipts: [], partners: [],
@@ -146,5 +147,40 @@ describe('closing a project', () => {
 
   it('closes when everything is settled', () => {
     expect(checkWorkflow(finished(), 'close_project').missing).toBeUndefined();
+  });
+});
+
+describe('budget first', () => {
+  const fresh = (): ProjectState => {
+    const s = empty();
+    s.projectInfo.budgetPolicy = { ...s.projectInfo.budgetPolicy!, approvedAt: undefined };
+    s.boqItems = [item()];
+    return s;
+  };
+
+  it('a new project asks for the budget before contractors, materials or supplies', () => {
+    const s = fresh();
+    for (const action of ['assign_partners', 'add_material'] as const) {
+      expect(checkWorkflow(s, action).missing?.id).toBe('budget');
+    }
+    // Later actions point to their nearest step, which in turn points back to the budget
+    expect(checkWorkflow(s, 'log_progress').missing?.id).toBe('subcontractor');
+    expect(checkStep(s, 'subcontractor').missing?.id).toBe('budget');
+    expect(checkStep(s, 'materials').missing?.id).toBe('budget');
+    expect(checkWorkflow(s, 'assign_partners').missing?.fix?.intent).toBe('open_budget');
+    expect(nextSetupStep(s)?.id).toBe('budget');
+  });
+
+  it('approving the budget opens the next steps', () => {
+    const s = fresh();
+    s.projectInfo.budgetPolicy!.approvedAt = '2026-01-02';
+    expect(checkWorkflow(s, 'assign_partners').missing).toBeUndefined();
+    expect(checkWorkflow(s, 'add_material').missing).toBeUndefined();
+  });
+
+  it('a project priced before this rule keeps working', () => {
+    const s = fresh();
+    s.boqItems = [item('Supply & Install', 'A')];
+    expect(checkWorkflow(s, 'assign_partners').missing).toBeUndefined();
   });
 });
