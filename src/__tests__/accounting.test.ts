@@ -10,6 +10,9 @@ import {
   getCustodyPosition,
   getEffectiveLaborUnitRate,
   getLaborCeilingRate,
+  getLaborCeilingBreakdown,
+  getIndirectAllowancePct,
+  isLaborRateAwaitingMaterials,
   syncAutoLaborRates,
 } from '../utils/calculations';
 import {
@@ -17,6 +20,7 @@ import {
   computeContractorSettlementSummary,
   computeProjectCashPosition,
 } from '../utils/settlementLedger';
+import { normalizeWorkspace } from '../utils/storage';
 
 const project = (): ProjectState => ({
   projectInfo: {
@@ -236,7 +240,8 @@ describe('budget limits follow what was priced', () => {
 });
 
 describe('auto contractor rate (labor ceiling)', () => {
-  // Owner pays 100; target profit 25% → the contractor may get at most 75 minus materials
+  // Owner pays 100; target profit 25% + allowances 15% (equipment 5, petty 5, other 5)
+  // → the contractor may get at most 60 minus materials
   const pricing = (): ProjectState => {
     const s = project();
     s.boqItems = [{ ...s.boqItems[0], laborSubcontractorName: '', laborUnitRate: 0, laborRateMode: 'auto' }];
@@ -245,27 +250,65 @@ describe('auto contractor rate (labor ceiling)', () => {
     return s;
   };
 
-  it('follows owner rate × (1 − target) − materials', () => {
+  it('follows owner rate × (1 − target − allowances) − materials', () => {
     const s = syncAutoLaborRates(pricing());
-    expect(s.boqItems[0].laborUnitRate).toBe(75);
+    expect(s.boqItems[0].laborUnitRate).toBe(60);
     s.materialRecipes = [{ id: 'm', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 2, approvedUnitPriceExclVat: 10 }];
-    expect(syncAutoLaborRates(s).boqItems[0].laborUnitRate).toBe(55);
+    expect(syncAutoLaborRates(s).boqItems[0].laborUnitRate).toBe(40);
     s.projectInfo.budgetPolicy!.minProfitPct = 30;
-    expect(getLaborCeilingRate(s, s.boqItems[0])).toBe(50);
+    expect(getLaborCeilingRate(s, s.boqItems[0])).toBe(35);
   });
 
-  it('keeps the item at the target margin automatically', () => {
+  it('follows the allowances set in the project budget', () => {
+    const s = pricing();
+    s.projectInfo.budgetPolicy!.equipmentCapPct = 0;
+    expect(getIndirectAllowancePct(s)).toBe(10);
+    expect(syncAutoLaborRates(s).boqItems[0].laborUnitRate).toBe(65);
+    s.projectInfo.budgetPolicy!.pettyCashCapPct = 90; // never more than what is left after profit
+    expect(getIndirectAllowancePct(s)).toBe(75);
+    expect(getLaborCeilingRate(s, s.boqItems[0])).toBe(0);
+  });
+
+  it('leaves the target profit after the allowances are spent', () => {
     const s = syncAutoLaborRates(pricing());
     const m = computeBoqItemMetrics(s.boqItems[0], s);
-    expect(m.expectedProfitExclVat).toBe(25000); // 1000 × 100 × 25%
+    expect(m.expectedProfitExclVat).toBe(40000); // 1000 × 100 × (25% + 15%)
+    // Spend the whole 15% allowance: 25% remains
+    s.pettyCashExpenses = [
+      { id: 'e', custodyId: 'c', date: '2026-01-01', category: 'نقل', description: '', receiptRef: '', notes: '', amountExclVat: 15000 },
+    ];
+    expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(25);
+  });
+
+  it('marks a Supply & Install rate provisional until its materials are entered', () => {
+    const s = syncAutoLaborRates(pricing());
+    expect(getLaborCeilingBreakdown(s, s.boqItems[0]).awaitingMaterials).toBe(true);
+    expect(isLaborRateAwaitingMaterials(s, s.boqItems[0])).toBe(true);
+    s.materialRecipes = [{ id: 'm', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 2, approvedUnitPriceExclVat: 10 }];
+    expect(isLaborRateAwaitingMaterials(s, s.boqItems[0])).toBe(false);
+    const labor = pricing();
+    labor.boqItems[0].scopeType = 'Labor Only';
+    expect(isLaborRateAwaitingMaterials(labor, labor.boqItems[0])).toBe(false);
   });
 
   it('keeps following after a contractor is picked (materials come later)', () => {
     const assigned = syncAutoLaborRates({ ...pricing() });
     assigned.boqItems[0].laborSubcontractorName = 'A';
-    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(75);
+    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(60);
     assigned.materialRecipes = [{ id: 'm', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 2, approvedUnitPriceExclVat: 10 }];
-    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(55);
+    expect(syncAutoLaborRates(assigned).boqItems[0].laborUnitRate).toBe(40);
+  });
+
+  it('re-prices saved auto items when the workspace loads', () => {
+    const s = pricing();
+    s.boqItems[0].laborUnitRate = 75; // priced by the old rule
+    const ws = normalizeWorkspace({
+      version: 2,
+      projects: [{ id: 'p', state: s, snapshots: [], auditLogs: [], updatedAt: '' }],
+      activeId: 'p',
+      partners: [],
+    });
+    expect(ws.projects[0].state.boqItems[0].laborUnitRate).toBe(60);
   });
 
   it('stops following once a price is agreed or work logged', () => {

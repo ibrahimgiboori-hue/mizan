@@ -21,6 +21,7 @@ import {
   formatNumber,
   getMeasurementPayable,
   getPartnerVatRate,
+  isLaborRateAwaitingMaterials,
   round2,
 } from '../utils/calculations';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
@@ -365,13 +366,23 @@ export function ProgressModule({
     } else if (split && exceeds) {
       progressWarnings.push(L('الكمية أكبر من المتبقي من حصة المقاول.', "Quantity exceeds the contractor's remaining share."));
     }
+    // Materials come first: logging work fixes the contractor rate, which is still provisional without them
+    const rateAwaitingMaterials = !isEdit && !!item && isLaborRateAwaitingMaterials(baseState, item);
+    if (rateAwaitingMaterials && item) {
+      progressWarnings.push(
+        L(
+          `البند بدون مواد، وسعر المقاول مؤقت (${formatNumber(item.laborUnitRate)} للوحدة). تسجيل الإنجاز يثبّت هذا السعر؛ أدخل المواد أولاً.`,
+          `This item has no materials and the contractor rate is provisional (${formatNumber(item.laborUnitRate)} per unit). Logging work fixes it; enter the materials first.`
+        )
+      );
+    }
 
     const close = () => {
       setEntry(null);
       setSavedNotice(null);
     };
 
-    const submit = (e: React.FormEvent) => {
+    const submit = async (e: React.FormEvent) => {
       e.preventDefault();
       setFormError(null);
       if (!boqItemId) return setFormError(L('اختر البند.', 'Choose an item.'));
@@ -379,6 +390,18 @@ export function ProgressModule({
       if (dErr) return setFormError(dErr);
       if (!subcontractorName.trim()) return setFormError(L('اختر المقاول.', 'Choose the subcontractor.'));
       if (qtyNum <= 0) return setFormError(L('أدخل الكمية المنفذة.', 'Enter the executed quantity.'));
+      if (rateAwaitingMaterials && item) {
+        const ok = await confirm({
+          title: L('البند بدون مواد', 'Item has no materials'),
+          message: L(
+            `سعر المقاول لهذا البند مؤقت (${formatNumber(item.laborUnitRate)} للوحدة) لأنه لم تُخصم منه قيمة المواد بعد. تسجيل الإنجاز يثبّت هذا السعر.`,
+            `The contractor rate on this item is provisional (${formatNumber(item.laborUnitRate)} per unit) because the materials are not deducted yet. Logging work fixes it.`
+          ),
+          confirmLabel: L('سجّل الإنجاز بهذا السعر', 'Log at this rate'),
+          cancelLabel: L('رجوع لإدخال المواد', 'Back to enter materials'),
+        });
+        if (!ok) return;
+      }
       const record: ProgressMeasurement = {
         id: editing?.id ?? `prog-${Date.now()}`,
         date,

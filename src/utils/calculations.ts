@@ -197,16 +197,62 @@ export function getMaterialUnitCost(state: ProjectState, item: Pick<BoqItem, 'sc
 }
 
 /**
- * Highest contractor rate that still leaves the project's target profit on this item:
- * owner rate × (1 − target profit) − material cost per unit.
+ * Share of every owner riyal set aside for costs that are not priced in the BOQ
+ * (equipment rental, petty cash, other) — the project's own budget limits.
+ * Capped so that profit + allowances never exceed 100%.
  */
+export function getIndirectAllowancePct(state: ProjectState): number {
+  const p = getEffectiveBudgetPolicy(state);
+  const sum = p.equipmentCapPct + p.pettyCashCapPct + p.otherCapPct;
+  return round2(Math.max(0, Math.min(100 - p.minProfitPct, sum)));
+}
+
+export interface LaborCeilingBreakdown {
+  sellRate: number;
+  profitPct: number;
+  allowancePct: number;
+  materialUnitCost: number;
+  ceiling: number;
+  /** Supply & Install item whose materials are not entered yet: the ceiling does not deduct them. */
+  awaitingMaterials: boolean;
+}
+
+/**
+ * Highest contractor rate that still leaves the project's target profit on this item after the
+ * allowances for equipment, petty cash and other expenses:
+ * owner rate × (1 − target profit − allowances) − material cost per unit.
+ */
+export function getLaborCeilingBreakdown(
+  state: ProjectState,
+  item: Pick<BoqItem, 'scopeType' | 'sellRateExclVat'> & { id?: string }
+): LaborCeilingBreakdown {
+  const profitPct = getEffectiveBudgetPolicy(state).minProfitPct;
+  const allowancePct = getIndirectAllowancePct(state);
+  const materialUnitCost = getMaterialUnitCost(state, item);
+  const needsMaterials = state.projectInfo.projectMode !== 'Labor Only' && item.scopeType !== 'Labor Only';
+  const awaitingMaterials =
+    needsMaterials && (!item.id || !state.materialRecipes.some((m) => m.boqItemId === item.id));
+  const raw = item.sellRateExclVat * (1 - (profitPct + allowancePct) / 100) - materialUnitCost;
+  return {
+    sellRate: item.sellRateExclVat,
+    profitPct,
+    allowancePct,
+    materialUnitCost: round2(materialUnitCost),
+    ceiling: round2(Math.max(0, raw)),
+    awaitingMaterials,
+  };
+}
+
 export function getLaborCeilingRate(
   state: ProjectState,
   item: Pick<BoqItem, 'scopeType' | 'sellRateExclVat'> & { id?: string }
 ): number {
-  const target = getEffectiveBudgetPolicy(state).minProfitPct;
-  const ceiling = item.sellRateExclVat * (1 - target / 100) - getMaterialUnitCost(state, item);
-  return round2(Math.max(0, ceiling));
+  return getLaborCeilingBreakdown(state, item).ceiling;
+}
+
+/** Auto-priced Supply & Install item whose materials are still missing — its contractor rate is provisional. */
+export function isLaborRateAwaitingMaterials(state: ProjectState, item: BoqItem): boolean {
+  return isLaborRateAuto(state, item) && getLaborCeilingBreakdown(state, item).awaitingMaterials;
 }
 
 /**

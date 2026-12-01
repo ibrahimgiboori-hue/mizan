@@ -7,6 +7,7 @@
  * a mirror failure (quota) is reported but never crashes the app.
  */
 import { CompanyProfile, PartnerProfile, WorkspaceData, WorkspaceProject } from '../types';
+import { syncAutoLaborRates } from './calculations';
 
 export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   tradeNameAr: 'مؤسسة اركان المكان',
@@ -147,7 +148,15 @@ export function normalizeWorkspace(ws: WorkspaceData): WorkspaceData {
   for (const p of ws.projects) partners = mergePartnerDirectories(partners, p.state.partners);
   const activeId = ws.projects.some((p) => p.id === ws.activeId) ? ws.activeId : ws.projects[0].id;
   const companyProfile = mergeWithDefaultCompanyProfile(ws.companyProfile);
-  return { ...ws, version: 2, partners, activeId, companyProfile };
+  // Auto contractor rates are re-priced on load, so a change in the pricing rule reaches saved projects
+  const projects = ws.projects.map((p) => {
+    const s = p.state;
+    const complete =
+      Array.isArray(s?.boqItems) && Array.isArray(s?.materialRecipes) && Array.isArray(s?.progressMeasurements);
+    const state = complete ? syncAutoLaborRates(s) : s;
+    return state === p.state ? p : { ...p, state };
+  });
+  return { ...ws, version: 2, projects, partners, activeId, companyProfile };
 }
 
 function loadLegacyFromLocalStorage(): WorkspaceData | null {

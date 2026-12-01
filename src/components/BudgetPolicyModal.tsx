@@ -108,6 +108,12 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
   const plannedTotal = round2(materials + labor);
   const expectedProfit = round2(contract - plannedTotal);
   const overCeiling = contract > 0 && plannedTotal > costCeiling + 0.01;
+  // Allowances outside the BOQ are reserved by the automatic contractor rate
+  const allowancePct = Math.min(100 - minProfitPct, equipmentPct + pettyPct + otherPct);
+  const allowances = amount(allowancePct);
+  const profitAfterAllowances = round2(contract - plannedTotal - allowances);
+  const belowTargetAfterAllowances =
+    contract > 0 && !overCeiling && profitAfterAllowances < amount(minProfitPct) - 0.01;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,12 +165,38 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
           <div className="pt-3 pb-1 text-xs font-semibold text-slate-500">
-            {L('حدود تنبيه للمصروفات خارج جدول الكميات (تُحسب تكلفةً عند صرفها فقط)', 'Alert limits for costs outside the BOQ (counted only when spent)')}
+            {L('مخصصات خارج جدول الكميات', 'Allowances outside the BOQ')}
+            <div className="mt-0.5 font-normal text-[11px] text-slate-500">
+              {L(
+                'يحجزها سعر المقاول التلقائي من سعر المالك، وتُحسب تكلفةً عند صرفها فقط.',
+                "The automatic contractor rate keeps them out of the owner's rate; they count as cost only when spent."
+              )}
+            </div>
           </div>
           <Row label={L('تأجير المعدات', 'Equipment rental')} value={amount(equipmentPct)} percent={equipmentPct} onChange={setEquipmentPct} />
           <Row label={L('العهد والمصروفات', 'Petty cash')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} />
           <Row label={L('أخرى', 'Other')} value={amount(otherPct)} percent={otherPct} onChange={setOtherPct} />
+          <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
+            <span className="text-sm text-slate-900">{L('الربح لو صُرفت المخصصات كاملة', 'Profit if allowances are fully spent')}</span>
+            <span
+              className={`font-mono-num text-sm ${
+                profitAfterAllowances < 0 || overCeiling ? 'text-red-700' : belowTargetAfterAllowances ? 'text-amber-700' : 'text-emerald-700'
+              }`}
+            >
+              {formatNumber(profitAfterAllowances)} · {pct(profitAfterAllowances).toFixed(1)}%
+            </span>
+          </div>
         </div>
+
+        {belowTargetAfterAllowances && (
+          <div className="flex items-start gap-2 p-3 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            {L(
+              'تكلفة جدول الكميات مع المخصصات أعلى من سقف التكاليف؛ لو صُرفت المخصصات كاملة ينزل الربح تحت المستهدف.',
+              'BOQ cost plus allowances exceeds the cost ceiling; if allowances are fully spent, profit drops below target.'
+            )}
+          </div>
+        )}
 
         {overCeiling && (
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg">

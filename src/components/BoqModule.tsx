@@ -33,9 +33,10 @@ import {
   computeAllBoqMetrics,
   formatCurrency,
   formatNumber,
-  getEffectiveBudgetPolicy,
   getEffectiveLaborUnitRate,
-  getLaborCeilingRate,
+  getLaborCeilingBreakdown,
+  isLaborRateAuto,
+  isLaborRateAwaitingMaterials,
   round2,
 } from '../utils/calculations';
 import {
@@ -255,7 +256,8 @@ export function BoqModule({
       setAssignSubMode(
         single?.laborSubcontractorName && knownContractors.length > 0 ? 'existing' : 'new'
       );
-      setAssignLaborRate(single ? String(single.laborUnitRate) : '');
+      // An automatic rate is left blank so assigning a contractor does not fix it
+      setAssignLaborRate(single && !isLaborRateAuto(state, single) ? String(single.laborUnitRate) : '');
       const existingSplits = single?.laborSplits ?? [];
       setAssignUseSplits(existingSplits.length > 0);
       setAssignSplits(
@@ -462,12 +464,20 @@ export function BoqModule({
   // Contractor rate follows the ceiling while the item is still being priced
   const formHasProgress = !!editingBoq && state.progressMeasurements.some((p) => p.boqItemId === editingBoq.id);
   const formAutoRate = boqForm.laborRateMode === 'auto' && !(boqForm.laborSplits && boqForm.laborSplits.length > 0) && !formHasProgress;
-  const formCeiling = getLaborCeilingRate(state, {
+  const formCeilingInfo = getLaborCeilingBreakdown(state, {
     id: editingBoq?.id,
     scopeType: boqForm.scopeType,
     sellRateExclVat: boqForm.sellRateExclVat,
   });
+  const formCeiling = formCeilingInfo.ceiling;
   const formLaborRate = formAutoRate ? formCeiling : boqForm.laborUnitRate;
+  const formAwaitingMaterials = formAutoRate && formCeilingInfo.awaitingMaterials;
+  const formOverCeiling =
+    !formAutoRate &&
+    !formCeilingInfo.awaitingMaterials &&
+    !(boqForm.laborSplits && boqForm.laborSplits.length > 0) &&
+    boqForm.sellRateExclVat > 0 &&
+    formLaborRate > formCeiling + 0.005;
 
   const submitBoqForm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -776,7 +786,11 @@ export function BoqModule({
             <div>
               <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 mb-1">
                 <span>{t(lang, 'laborUnitRate')}</span>
-                {formAutoRate ? (
+                {formAwaitingMaterials ? (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded">
+                    {lang === 'ar' ? 'مؤقت — بانتظار المواد' : 'Provisional — needs materials'}
+                  </span>
+                ) : formAutoRate ? (
                   <span className="px-1.5 py-0.5 text-[10px] font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded">
                     {lang === 'ar' ? 'تلقائي' : 'Auto'}
                   </span>
@@ -802,12 +816,43 @@ export function BoqModule({
                 onChange={(e) =>
                   setBoqForm({ ...boqForm, laborUnitRate: Number(e.target.value) || 0, laborRateMode: 'agreed' })
                 }
-                className={`w-full px-3 py-2 text-sm border rounded-lg font-mono-num ${formAutoRate ? 'border-teal-300 bg-teal-50/40' : 'border-slate-300'}`}
+                className={`w-full px-3 py-2 text-sm border rounded-lg font-mono-num ${
+                  formAwaitingMaterials
+                    ? 'border-amber-300 bg-amber-50/40'
+                    : formAutoRate
+                    ? 'border-teal-300 bg-teal-50/40'
+                    : formOverCeiling
+                    ? 'border-amber-400'
+                    : 'border-slate-300'
+                }`}
               />
-              <div className="mt-1 text-[11px] text-slate-500 font-mono-num">
-                {lang === 'ar'
-                  ? `السقف لهامش ${getEffectiveBudgetPolicy(state).minProfitPct}%: ${formatNumber(formCeiling)}`
-                  : `Ceiling for ${getEffectiveBudgetPolicy(state).minProfitPct}% margin: ${formatNumber(formCeiling)}`}
+              <div className="mt-1 space-y-0.5 text-[11px] text-slate-500">
+                <div className="font-mono-num">
+                  {lang === 'ar' ? `السقف: ${formatNumber(formCeiling)}` : `Ceiling: ${formatNumber(formCeiling)}`}
+                </div>
+                <div>
+                  {lang === 'ar'
+                    ? `يحجز ربح ${formCeilingInfo.profitPct}% ومخصصات ${formCeilingInfo.allowancePct}% للمعدات والعهد والمصروفات الأخرى`
+                    : `Keeps ${formCeilingInfo.profitPct}% profit and ${formCeilingInfo.allowancePct}% for equipment, petty cash and other costs`}
+                  {formCeilingInfo.materialUnitCost > 0 &&
+                    (lang === 'ar'
+                      ? `، ويخصم المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`
+                      : `, after materials of ${formatNumber(formCeilingInfo.materialUnitCost)} per unit.`)}
+                </div>
+                {formAwaitingMaterials && (
+                  <div className="font-medium text-amber-700">
+                    {lang === 'ar'
+                      ? 'البند بدون مواد. أدخل المواد أولاً، وبعدها ينزل السعر تلقائياً بقيمتها.'
+                      : 'No materials yet. Enter them first; the rate then drops by their cost automatically.'}
+                  </div>
+                )}
+                {formOverCeiling && (
+                  <div className="font-medium text-amber-700">
+                    {lang === 'ar'
+                      ? `أعلى من السقف بـ ${formatNumber(formLaborRate - formCeiling)} للوحدة؛ الفرق يُخصم من ربحك.`
+                      : `${formatNumber(formLaborRate - formCeiling)} per unit above the ceiling; the difference comes out of your profit.`}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1493,6 +1538,24 @@ export function BoqModule({
                     placeholder={t(lang, 'keepUnchanged')}
                     className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
                   />
+                  {(() => {
+                    const autoItems = assignTargetIds
+                      .map((id) => state.boqItems.find((b) => b.id === id))
+                      .filter((b): b is BoqItem => !!b && isLaborRateAuto(state, b));
+                    if (autoItems.length === 0 || assignLaborRate.trim() !== '') return null;
+                    const waiting = autoItems.some((b) => isLaborRateAwaitingMaterials(state, b));
+                    return (
+                      <div className={`mt-1 text-[11px] ${waiting ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
+                        {lang === 'ar'
+                          ? waiting
+                            ? 'اتركه فارغاً: السعر يبقى تلقائياً، وينزل بقيمة المواد بعد إدخالها.'
+                            : 'اتركه فارغاً ليبقى السعر تلقائياً حسب السقف.'
+                          : waiting
+                          ? 'Leave blank: the rate stays automatic and drops by the materials once entered.'
+                          : 'Leave blank to keep the automatic ceiling rate.'}
+                      </div>
+                    );
+                  })()}
                 </div>
               </>
             ) : (
@@ -2241,6 +2304,18 @@ export function BoqModule({
                                 <span className="ms-1.5 text-[11px] font-medium">
                                   ({m.costRatioPct.toFixed(0)}%)
                                 </span>
+                                {isLaborRateAwaitingMaterials(state, item) && (
+                                  <div
+                                    className="text-[10px] font-semibold text-amber-700"
+                                    title={
+                                      lang === 'ar'
+                                        ? 'سعر المقاول مؤقت حتى تُدخل مواد البند'
+                                        : 'Contractor rate is provisional until the materials are entered'
+                                    }
+                                  >
+                                    {lang === 'ar' ? 'مؤقت — بانتظار المواد' : 'Provisional — needs materials'}
+                                  </div>
+                                )}
                               </td>
                               <td
                                 className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${valueTone}`}
