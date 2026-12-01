@@ -104,16 +104,17 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
 
   const pct = (amount: number) => (contract > 0 ? (amount / contract) * 100 : 0);
   const amount = (p: number) => round2((contract * p) / 100);
+  // Every cost sits inside the cost ceiling: materials and labor as priced in the BOQ, plus the
+  // allowances for equipment, petty cash and other expenses. The target profit is what is left.
+  const targetProfit = amount(minProfitPct);
   const costCeiling = amount(100 - minProfitPct);
-  const plannedTotal = round2(materials + labor);
-  const expectedProfit = round2(contract - plannedTotal);
-  const overCeiling = contract > 0 && plannedTotal > costCeiling + 0.01;
-  // Allowances outside the BOQ are reserved by the automatic contractor rate
-  const allowancePct = Math.min(100 - minProfitPct, equipmentPct + pettyPct + otherPct);
-  const allowances = amount(allowancePct);
-  const profitAfterAllowances = round2(contract - plannedTotal - allowances);
-  const belowTargetAfterAllowances =
-    contract > 0 && !overCeiling && profitAfterAllowances < amount(minProfitPct) - 0.01;
+  const allowances = round2(amount(equipmentPct) + amount(pettyPct) + amount(otherPct));
+  const totalCost = round2(materials + labor + allowances);
+  const overBy = round2(totalCost - costCeiling);
+  const overCeiling = contract > 0 && overBy > 0.01;
+  const netProfit = round2(contract - totalCost);
+  // What labor may cost so that materials + labor + allowances stay inside the ceiling
+  const laborRoom = round2(costCeiling - materials - allowances);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,64 +148,61 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
-          <Row label={L('المواد', 'Materials')} note={L('حسب جدول الكميات', 'As priced in the BOQ')} value={materials} percent={pct(materials)} />
-          <Row label={L('المصنعية والمقاولون', 'Labor')} note={L('حسب جدول الكميات', 'As priced in the BOQ')} value={labor} percent={pct(labor)} />
-          <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
-            <span className="text-sm text-slate-900">{L('تكلفة جدول الكميات', 'BOQ cost')}</span>
-            <span className={`font-mono-num text-sm ${overCeiling ? 'text-red-700' : 'text-slate-900'}`}>
-              {formatNumber(plannedTotal)} · {pct(plannedTotal).toFixed(1)}%
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
-            <span className="text-sm text-slate-900">{L('مجمل الربح حسب جدول الكميات', 'Gross profit as priced')}</span>
-            <span className={`font-mono-num text-sm ${expectedProfit < 0 || overCeiling ? 'text-red-700' : 'text-emerald-700'}`}>
-              {formatNumber(expectedProfit)} · {pct(expectedProfit).toFixed(1)}%
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
           <div className="pt-3 pb-1 text-xs font-semibold text-slate-500">
-            {L('مخصصات المصروفات غير المباشرة', 'Indirect-cost allowances')}
-            <div className="mt-0.5 font-normal text-[11px] text-slate-500">
-              {L(
-                'تُحجز من بداية المشروع: يستبعدها سقف سعر المقاول، ويخصمها صافي الربح التقديري. الصرف ضمنها لا يؤثر على الربح، والتجاوز وحده يخفّضه، ويُحرَّر غير المصروف منها إلى الربح عند إغلاق المشروع.',
-                'Reserved from the start: excluded from the contractor rate ceiling and deducted from estimated net profit. Spending within them does not affect profit; only an overrun reduces it, and the unspent balance is released to profit at project close.'
-              )}
-            </div>
+            {L('التكاليف التقديرية (كلها ضمن سقف التكاليف)', 'Estimated costs (all within the cost ceiling)')}
           </div>
-          <Row label={L('تأجير المعدات', 'Equipment rental')} value={amount(equipmentPct)} percent={equipmentPct} onChange={setEquipmentPct} />
-          <Row label={L('العهد والمصروفات', 'Petty cash')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} />
-          <Row label={L('أخرى', 'Other')} value={amount(otherPct)} percent={otherPct} onChange={setOtherPct} />
+          <Row label={L('المواد', 'Materials')} note={L('حسب جدول الكميات', 'As priced in the BOQ')} value={materials} percent={pct(materials)} />
+          <Row label={L('المصنعية ومقاولو الباطن', 'Labor and subcontractors')} note={L('حسب جدول الكميات', 'As priced in the BOQ')} value={labor} percent={pct(labor)} />
+          <Row label={L('تأجير المعدات', 'Equipment rental')} note={L('مخصص', 'Allowance')} value={amount(equipmentPct)} percent={equipmentPct} onChange={setEquipmentPct} />
+          <Row label={L('العُهد والمصروفات', 'Petty cash')} note={L('مخصص', 'Allowance')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} />
+          <Row label={L('مصروفات أخرى', 'Other expenses')} note={L('مخصص', 'Allowance')} value={amount(otherPct)} percent={otherPct} onChange={setOtherPct} />
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
-            <span className="text-sm text-slate-900">{L('صافي الربح التقديري بعد المخصصات', 'Estimated net profit after allowances')}</span>
-            <span
-              className={`font-mono-num text-sm ${
-                profitAfterAllowances < 0 || overCeiling ? 'text-red-700' : belowTargetAfterAllowances ? 'text-amber-700' : 'text-emerald-700'
-              }`}
-            >
-              {formatNumber(profitAfterAllowances)} · {pct(profitAfterAllowances).toFixed(1)}%
+            <span className="text-sm text-slate-900">{L('إجمالي التكاليف التقديرية', 'Total estimated cost')}</span>
+            <span className={`font-mono-num text-sm ${overCeiling ? 'text-red-700' : 'text-slate-900'}`}>
+              {formatNumber(totalCost)} · {pct(totalCost).toFixed(1)}%
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
+            <span className={`text-sm ${overCeiling ? 'text-red-700' : 'text-slate-900'}`}>
+              {overCeiling ? L('التجاوز على سقف التكاليف', 'Over the cost ceiling') : L('المتبقي من سقف التكاليف', 'Left within the cost ceiling')}
+            </span>
+            <span className={`font-mono-num text-sm ${overCeiling ? 'text-red-700' : 'text-emerald-700'}`}>
+              {formatNumber(Math.abs(overBy))}
             </span>
           </div>
         </div>
 
-        {belowTargetAfterAllowances && (
-          <div className="flex items-start gap-2 p-3 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            {L(
-              'تكلفة جدول الكميات مضافاً إليها المخصصات تتجاوز سقف التكاليف، وصافي الربح التقديري أقل من المستهدف؛ غالباً بسبب سعر مقاول يتجاوز السقف التلقائي.',
-              'BOQ cost plus allowances exceeds the cost ceiling, so estimated net profit is below target — usually a contractor rate above the automatic ceiling.'
-            )}
+        <div className="bg-white border border-slate-200 rounded-xl px-4">
+          <div className="flex items-center justify-between gap-3 py-3 font-semibold">
+            <div>
+              <div className="text-sm text-slate-900">{L('صافي الربح التقديري', 'Estimated net profit')}</div>
+              <div className="text-[11px] font-normal text-slate-500">{L('قيمة العقد ناقص إجمالي التكاليف التقديرية', 'Contract value less total estimated cost')}</div>
+            </div>
+            <span className={`font-mono-num text-sm ${overCeiling || netProfit < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+              {formatNumber(netProfit)} · {pct(netProfit).toFixed(1)}%
+            </span>
           </div>
-        )}
+        </div>
 
         {overCeiling && (
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            {L(
-              `تكلفة جدول الكميات تتجاوز سقف التكاليف بـ ${formatNumber(plannedTotal - costCeiling)}؛ الربح أقل من المستهدف.`,
-              `BOQ cost exceeds the ceiling by ${formatNumber(plannedTotal - costCeiling)}; profit is below target.`
-            )}
+            <div className="space-y-1">
+              <div>
+                {L(
+                  `إجمالي التكاليف التقديرية يتجاوز سقف التكاليف بمبلغ ${formatNumber(overBy)}، فينخفض صافي الربح عن المستهدف (${formatNumber(targetProfit)}).`,
+                  `Total estimated cost exceeds the cost ceiling by ${formatNumber(overBy)}, so net profit falls below the target (${formatNumber(targetProfit)}).`
+                )}
+              </div>
+              {laborRoom >= 0 && labor > laborRoom + 0.01 && (
+                <div>
+                  {L(
+                    `لتحقيق الربح المستهدف يجب ألا تتجاوز المصنعية ومقاولو الباطن ${formatNumber(laborRoom)}، وهي حالياً ${formatNumber(labor)}.`,
+                    `To reach the target, labor and subcontractors must not exceed ${formatNumber(laborRoom)}; they are ${formatNumber(labor)} now.`
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

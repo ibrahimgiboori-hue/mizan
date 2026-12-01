@@ -832,8 +832,8 @@ export function BoqModule({
                 </div>
                 <div>
                   {lang === 'ar'
-                    ? `بعد خصم هامش الربح ${formCeilingInfo.profitPct}% ومخصصات المصروفات غير المباشرة ${formCeilingInfo.allowancePct}% (المعدات والعُهد والمصروفات الأخرى)`
-                    : `After the ${formCeilingInfo.profitPct}% profit margin and ${formCeilingInfo.allowancePct}% indirect-cost allowances (equipment, petty cash, other)`}
+                    ? `من حصة التكاليف (${round2(100 - formCeilingInfo.profitPct)}% من سعر المالك) بعد مخصصات المعدات والعُهد والمصروفات الأخرى (${formCeilingInfo.allowancePct}%)`
+                    : `From the cost share (${round2(100 - formCeilingInfo.profitPct)}% of the owner's rate) after the equipment, petty cash and other allowances (${formCeilingInfo.allowancePct}%)`}
                   {formCeilingInfo.materialUnitCost > 0 &&
                     (lang === 'ar'
                       ? `، وتكلفة المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`

@@ -1580,7 +1580,7 @@ export function computeProjectAlerts(
         refCode: 'BUDGET',
         titleAr: `تجاوز سقف التكاليف المستهدف (الهامش التقديري ${budget.projectedProfitPct}%)`,
         titleEn: `Target Cost Ceiling Exceeded (Estimated Margin ${budget.projectedProfitPct}%)`,
-        detailAr: `إجمالي التكاليف المتوقعة ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) مقابل السقف ${round2(budget.policy.maxTotalCostPct)}% — الهامش المستهدف ${round2(budget.policy.minProfitPct)}%.`,
+        detailAr: `إجمالي التكاليف التقديرية ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) مقابل السقف ${round2(budget.policy.maxTotalCostPct)}% — الهامش المستهدف ${round2(budget.policy.minProfitPct)}%.`,
         detailEn: `Forecast total cost is ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) vs. ceiling ${round2(budget.policy.maxTotalCostPct)}% — target margin is ${round2(budget.policy.minProfitPct)}%.`,
         metricBadgeAr: `${budget.forecastCostPct}% / ${round2(budget.policy.maxTotalCostPct)}%`,
         metricBadgeEn: `${budget.forecastCostPct}% / ${round2(budget.policy.maxTotalCostPct)}%`,
