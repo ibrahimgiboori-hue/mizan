@@ -136,3 +136,9 @@ export function localizeSupervisorStatus(status: SupervisorStatus, lang: Languag
   }
   return lang === 'ar' ? 'تم إخلاء الطرف نهائياً' : 'Final Clearance';
 }
+
+/** Expenses in this category are charged to the "other expenses" budget line, all others to petty cash. */
+export function isOtherExpenseCategory(cat: string): boolean {
+  const c = (cat || '').trim().toLowerCase();
+  return c === 'أخرى' || c === 'اخرى' || c === 'other' || c === 'misc';
+}

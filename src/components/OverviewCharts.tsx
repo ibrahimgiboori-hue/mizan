@@ -102,7 +102,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
               </div>
               <span className={`text-xs font-mono-num text-end inline-flex items-center justify-end gap-1 ${r.exceeded ? 'text-red-700 font-semibold' : 'text-slate-600'}`}>
                 {r.exceeded && <AlertTriangle className="w-3.5 h-3.5" />}
-                {r.cap > 0 ? `${pctOfCap.toFixed(0)}%` : '—'}
+                {r.cap > 0 ? `${(r.exceeded && Math.round(pctOfCap) <= 100 ? pctOfCap.toFixed(1) : pctOfCap.toFixed(0))}%` : '—'}
                 {r.exceeded && <span>{ar ? 'تجاوز' : 'over'}</span>}
               </span>
             </div>

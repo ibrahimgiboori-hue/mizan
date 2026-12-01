@@ -1,5 +1,6 @@
 import { todayLocal } from './date';
 import { findPartnerProfile } from './partners';
+import { isOtherExpenseCategory } from './categories';
 import {
   BoqItem,
   BudgetBucketStatus,
@@ -186,6 +187,26 @@ export function getRiskLevel(costRatioPct: number, targetProfitPct = DEFAULT_BUD
   if (margin >= targetProfitPct / 2) return 'medium';
   if (margin >= 0) return 'high';
   return 'loss';
+}
+
+/**
+ * Next free item code: one above the highest number already used, two digits at least
+ * (ARK-09 → ARK-10), never repeating a code still in the table.
+ */
+export function nextBoqItemCode(items: Pick<BoqItem, 'itemCode'>[], prefix = 'ARK'): string {
+  let max = 0;
+  for (const b of items) {
+    const m = /(\d+)\s*$/.exec(b.itemCode || '');
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  }
+  const used = new Set(items.map((b) => (b.itemCode || '').trim()));
+  let n = max + 1;
+  let code = `${prefix}-${String(n).padStart(2, '0')}`;
+  while (used.has(code)) {
+    n += 1;
+    code = `${prefix}-${String(n).padStart(2, '0')}`;
+  }
+  return code;
 }
 
 /** Material cost of one unit of the item (0 for labor-only scope). */
@@ -581,10 +602,7 @@ export function computeBudgetControlSummary(
 
   const equipmentActual = round2(rentalMetrics.reduce((s, rm) => s + rm.totalExclVat, 0));
 
-  const isOtherCategory = (cat: string) => {
-    const c = (cat || '').trim().toLowerCase();
-    return c === 'أخرى' || c === 'اخرى' || c === 'other' || c === 'misc';
-  };
+  const isOtherCategory = isOtherExpenseCategory;
   const otherExpenseExcl = round2(
     state.pettyCashExpenses.filter((e) => isOtherCategory(e.category)).reduce((s, e) => s + e.amountExclVat, 0)
   );
@@ -1076,35 +1094,43 @@ export function computeProjectAlerts(
   }
 
   // 2. Material Approved Price Overruns
+  // One alert per material and supplier, however many deliveries came in above the approved price
+  const priceGroups = new Map<string, { sm: ComputedSupplyMetrics; count: number; maxPrice: number; extraExcl: number }>();
   for (const sm of supplyMetrics) {
     const mat = sm.material;
     if (!mat || mat.approvedUnitPriceExclVat <= 0) continue;
-    if (sm.delivery.actualUnitPriceExclVat > mat.approvedUnitPriceExclVat + 0.01) {
-      const diffPct = round2(
-        ((sm.delivery.actualUnitPriceExclVat - mat.approvedUnitPriceExclVat) /
-          mat.approvedUnitPriceExclVat) *
-          100
-      );
-      alerts.push({
-        id: `price-${sm.delivery.id}`,
-        category: 'boq_risk',
-        severity: diffPct >= 10 ? 'critical' : 'warning',
-        refCode: sm.boqItem?.itemCode || sm.delivery.date,
-        titleAr: `تجاوز سعر الشراء المعتمد: ${mat.materialName}`,
-        titleEn: `Approved Price Overrun: ${mat.materialName}`,
-        detailAr: `المورد ${sm.delivery.supplierName} بسعر ${formatCurrency(sm.delivery.actualUnitPriceExclVat, currency)} مقابل المعتمد ${formatCurrency(mat.approvedUnitPriceExclVat, currency)}`,
-        detailEn: `${sm.delivery.supplierName} billed ${formatCurrency(sm.delivery.actualUnitPriceExclVat, currency)} vs. approved ${formatCurrency(mat.approvedUnitPriceExclVat, currency)}`,
-        metricBadgeAr: `+${diffPct}% سعر`,
-        metricBadgeEn: `+${diffPct}% Price`,
-        actionTarget: {
-          tab: 'boq',
-          intent: 'inspect_boq',
-          boqItemId: sm.delivery.boqItemId,
-          actionLabelAr: 'مراجعة السعر المعتمد',
-          actionLabelEn: 'Review Recipe Price',
-        },
-      });
-    }
+    if (sm.delivery.actualUnitPriceExclVat <= mat.approvedUnitPriceExclVat + 0.01) continue;
+    const key = `${mat.id}|${sm.delivery.supplierName}`;
+    const g = priceGroups.get(key) ?? { sm, count: 0, maxPrice: 0, extraExcl: 0 };
+    g.count += 1;
+    g.maxPrice = Math.max(g.maxPrice, sm.delivery.actualUnitPriceExclVat);
+    g.extraExcl += sm.delivery.deliveredQty * (sm.delivery.actualUnitPriceExclVat - mat.approvedUnitPriceExclVat);
+    priceGroups.set(key, g);
+  }
+  for (const [key, g] of priceGroups) {
+    const { sm } = g;
+    const mat = sm.material!;
+    const diffPct = round2(((g.maxPrice - mat.approvedUnitPriceExclVat) / mat.approvedUnitPriceExclVat) * 100);
+    const times = g.count > 1;
+    alerts.push({
+      id: `price-${key}`,
+      category: 'boq_risk',
+      severity: diffPct >= 10 ? 'critical' : 'warning',
+      refCode: sm.boqItem?.itemCode || sm.delivery.date,
+      titleAr: `تجاوز سعر الشراء المعتمد: ${mat.materialName}${times ? ` (${g.count} توريدات)` : ''}`,
+      titleEn: `Approved Price Overrun: ${mat.materialName}${times ? ` (${g.count} deliveries)` : ''}`,
+      detailAr: `المورد ${sm.delivery.supplierName} بسعر ${times ? 'يصل إلى ' : ''}${formatCurrency(g.maxPrice, currency)} مقابل المعتمد ${formatCurrency(mat.approvedUnitPriceExclVat, currency)} — تكلفة إضافية ${formatCurrency(round2(g.extraExcl), currency)} قبل الضريبة`,
+      detailEn: `${sm.delivery.supplierName} billed ${times ? 'up to ' : ''}${formatCurrency(g.maxPrice, currency)} vs. approved ${formatCurrency(mat.approvedUnitPriceExclVat, currency)} — ${formatCurrency(round2(g.extraExcl), currency)} extra before VAT`,
+      metricBadgeAr: `+${diffPct}% سعر`,
+      metricBadgeEn: `+${diffPct}% Price`,
+      actionTarget: {
+        tab: 'boq',
+        intent: 'inspect_boq',
+        boqItemId: sm.delivery.boqItemId,
+        actionLabelAr: 'مراجعة السعر المعتمد',
+        actionLabelEn: 'Review Recipe Price',
+      },
+    });
   }
 
   // 3. BOQ Cost Risk, Loss, Unassigned Partners & Split Mismatches

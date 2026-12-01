@@ -13,6 +13,7 @@ import {
   getLaborCeilingBreakdown,
   getIndirectAllowancePct,
   isLaborRateAwaitingMaterials,
+  nextBoqItemCode,
   syncAutoLaborRates,
 } from '../utils/calculations';
 import {
@@ -409,6 +410,26 @@ describe("owner's money: costs, profit or own pocket", () => {
     expect(c.duesUncoveredExclVat).toBe(0);
   });
 
+  it('an advance payment is not profit until certificates recover it', () => {
+    const s = cashProject();
+    s.projectInfo.contractTerms = { clientRetentionPct: 0, advanceReceivedInclVat: 11500, advanceRecoveryPct: 10, subcontractorRetentionPct: 0, retentionReleased: false };
+    const c = computeProjectCashAllocation(s);
+    expect(c.receivedExclVat).toBe(10000);
+    expect(c.advanceOutstandingExclVat).toBe(10000);
+    expect(c.profitAvailableExclVat).toBe(0);
+    expect(c.keepForCostsExclVat).toBe(10000);
+  });
+
+  it('shows retentions and certified work not yet collected', () => {
+    const s = cashProject();
+    s.projectInfo.contractTerms = { clientRetentionPct: 5, advanceReceivedInclVat: 0, advanceRecoveryPct: 0, subcontractorRetentionPct: 5, retentionReleased: false };
+    s.progressMeasurements = [{ id: 'm', date: '2026-01-06', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 100, notes: '' }];
+    const c = computeProjectCashAllocation(s);
+    expect(c.retentionReceivableExclVat).toBe(500); // 5% of 10,000
+    expect(c.receivableExclVat).toBe(9500);
+    expect(c.retentionPayableExclVat).toBe(200); // 5% of 4,000
+  });
+
   it('at the end the whole expected profit is available', () => {
     const s = cashProject();
     s.clientReceipts = [{ id: 'r', date: '2026-02-01', amountInclVat: 115000, note: '' }];
@@ -424,5 +445,19 @@ describe("owner's money: costs, profit or own pocket", () => {
     expect(c.profitAvailableExclVat).toBe(30000);
     expect(c.costRecordedExclVat).toBe(70000);
     expect(c.costBudgetExclVat).toBe(70000);
+  });
+});
+
+describe('item codes', () => {
+  const items = (...codes: string[]) => codes.map((itemCode) => ({ itemCode }));
+  it('counts past nine without an extra zero', () => {
+    const nine = items('ARK-01', 'ARK-02', 'ARK-03', 'ARK-04', 'ARK-05', 'ARK-06', 'ARK-07', 'ARK-08', 'ARK-09');
+    expect(nextBoqItemCode(nine)).toBe('ARK-10');
+  });
+  it('never repeats a code after an item is deleted', () => {
+    expect(nextBoqItemCode(items('ARK-01', 'ARK-03'))).toBe('ARK-04');
+  });
+  it('uses the company code', () => {
+    expect(nextBoqItemCode([], 'MKN')).toBe('MKN-01');
   });
 });

@@ -122,3 +122,29 @@ describe('completed projects', () => {
     expect(nextSetupStep(s)).toBeUndefined();
   });
 });
+
+describe('closing a project', () => {
+  const finished = (): ProjectState => {
+    const s = empty();
+    s.boqItems = [item('Labor Only', 'A')];
+    s.progressMeasurements = [{ id: 'p', date: '2026-01-05', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 100, notes: '' }];
+    s.subcontractorPayments = [{ id: 'sp', date: '2026-01-06', subcontractorName: 'A', amountInclVat: 2300, note: '' }];
+    return s;
+  };
+
+  it('stops at an unpaid equipment rental', () => {
+    const s = finished();
+    s.equipmentRentals = [{ id: 'r', equipmentName: 'رافعة', lessorName: 'L', startDate: '2026-01-01', returnDate: '2026-01-10', rateType: 'daily', rateExclVat: 100, payments: [], notes: '' }];
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('مؤجّر');
+  });
+
+  it('stops at subcontractor dues that are still unpaid', () => {
+    const s = finished();
+    s.subcontractorPayments = [];
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('مقاول باطن');
+  });
+
+  it('closes when everything is settled', () => {
+    expect(checkWorkflow(finished(), 'close_project').missing).toBeUndefined();
+  });
+});

@@ -114,6 +114,8 @@ interface SubcontractorAccountSummary {
   earnedInclVat: number;
   paidInclVat: number;
   unallocatedPaidInclVat: number;
+  /** Withheld until handover (0 once released) */
+  retentionInclVat: number;
   netBalanceDueInclVat: number;
   measurementsCount: number;
   paymentsCount: number;
@@ -209,8 +211,11 @@ export function AccountsModule({
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
 
-  const subcontractorPayments = state.subcontractorPayments ?? [];
-  const clientReceipts = state.clientReceipts ?? [];
+  // Ledgers read newest first by date, whatever order the entries were typed in
+  const byDateDesc = <T extends { date: string; serialNo?: string }>(list: T[]) =>
+    [...list].sort((a, b) => b.date.localeCompare(a.date) || (b.serialNo ?? '').localeCompare(a.serialNo ?? ''));
+  const subcontractorPayments = useMemo(() => byDateDesc(state.subcontractorPayments ?? []), [state.subcontractorPayments]);
+  const clientReceipts = useMemo(() => byDateDesc(state.clientReceipts ?? []), [state.clientReceipts]);
   const clientSummary = useMemo(() => computeClientCollectionsSummary(state), [state]);
   const supplyMetrics = useMemo(() => computeSupplyMetrics(state), [state]);
   const rentalMetrics = useMemo(() => computeEquipmentRentalMetrics(state), [state]);
@@ -328,6 +333,7 @@ export function AccountsModule({
         earnedInclVat,
         paidInclVat,
         unallocatedPaidInclVat,
+        retentionInclVat,
         netBalanceDueInclVat,
         measurementsCount,
         paymentsCount: payments.length,
@@ -414,6 +420,7 @@ export function AccountsModule({
     () => ({
       earnedIncl: round2(subcontractorAccounts.reduce((s, a) => s + a.earnedInclVat, 0)),
       paidIncl: round2(subcontractorAccounts.reduce((s, a) => s + a.paidInclVat, 0)),
+      retentionIncl: round2(subcontractorAccounts.reduce((s, a) => s + a.retentionInclVat, 0)),
       balanceIncl: round2(
         subcontractorAccounts.reduce((s, a) => s + a.netBalanceDueInclVat, 0)
       ),
@@ -1956,6 +1963,15 @@ export function AccountsModule({
                   ? round2((subTotals.paidIncl / subTotals.earnedIncl) * 100)
                   : 0,
             },
+            ...(subTotals.retentionIncl > 0.005
+              ? [
+                  {
+                    label: L('محتجزات ضمان', 'Retention held'),
+                    value: formatCurrency(subTotals.retentionIncl, currency),
+                    subValue: L('تُصرف بعد الاستلام النهائي', 'Payable after final handover'),
+                  },
+                ]
+              : []),
             {
               label: t(lang, 'netBalanceDue'),
               value: formatCurrency(subTotals.balanceIncl, currency),
@@ -2007,9 +2023,30 @@ export function AccountsModule({
                   : 0,
             },
             {
+              label: L('محتجزات واستردادات', 'Retention & recoveries'),
+              value: formatCurrency(
+                round2(
+                  (state.projectInfo.contractTerms?.retentionReleased ? 0 : clientSummary.totalRetentionInclVat) +
+                    clientSummary.totalAdvanceRecoveredInclVat
+                ),
+                currency
+              ),
+              subValue: L(
+                `ضمان ${formatNumber(state.projectInfo.contractTerms?.retentionReleased ? 0 : clientSummary.totalRetentionInclVat)} · دفعة مقدمة مستردة ${formatNumber(clientSummary.totalAdvanceRecoveredInclVat)}`,
+                `Retention ${formatNumber(state.projectInfo.contractTerms?.retentionReleased ? 0 : clientSummary.totalRetentionInclVat)} · advance recovered ${formatNumber(clientSummary.totalAdvanceRecoveredInclVat)}`
+              ),
+            },
+            {
               label: L('المتبقي للتحصيل', 'Remaining Receivable'),
               value: formatCurrency(clientSummary.totalRemainingInclVat, currency),
               tone: clientSummary.totalRemainingInclVat > 0.01 ? 'amber' : 'emerald',
+              subValue:
+                clientSummary.advanceOutstandingInclVat > 0.005
+                  ? L(
+                      `دفعة مقدمة لم تُسترد بعد ${formatNumber(clientSummary.advanceOutstandingInclVat)}`,
+                      `Advance not yet recovered ${formatNumber(clientSummary.advanceOutstandingInclVat)}`
+                    )
+                  : undefined,
             },
           ]}
         />
@@ -2059,6 +2096,7 @@ export function AccountsModule({
                   <th className="py-3 px-4 text-start">{t(lang, 'subcontractor')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'earnedValueIncl')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'paidToContractor')}</th>
+                  {subTotals.retentionIncl > 0.005 && <th className="py-3 px-4 text-end">{L('محتجز ضمان', 'Retention')}</th>}
                   <th className="py-3 px-4 text-end">{t(lang, 'netBalanceDue')}</th>
                   <th className="py-3 px-4 text-end">{t(lang, 'actions')}</th>
                 </tr>
@@ -2066,7 +2104,7 @@ export function AccountsModule({
               <tbody className="divide-y divide-slate-100">
                 {filteredSubcontractors.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
+                    <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
                       {t(lang, 'noData')}
                     </td>
                   </tr>
@@ -2086,6 +2124,11 @@ export function AccountsModule({
                       <td className="py-3.5 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
                         {formatCurrency(acc.paidInclVat, currency)}
                       </td>
+                      {subTotals.retentionIncl > 0.005 && (
+                        <td className="py-3.5 px-4 text-end font-mono-num text-slate-600 whitespace-nowrap">
+                          {formatCurrency(acc.retentionInclVat, currency)}
+                        </td>
+                      )}
                       <td
                         className={`py-3.5 px-4 text-end font-mono-num font-bold whitespace-nowrap ${
                           acc.netBalanceDueInclVat < -0.01
@@ -2277,6 +2320,9 @@ export function AccountsModule({
                       <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                         <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
                         <th className="py-3 px-4 text-end">{L('المستحق', 'Earned')}</th>
+                        {cSettlement.totalRetentionInclVat > 0.005 && (
+                          <th className="py-3 px-4 text-end">{L('محتجز ضمان', 'Retention')}</th>
+                        )}
                         <th className="py-3 px-4 text-end">{L('المدفوع', 'Paid')}</th>
                         <th className="py-3 px-4 text-end">{L('المتبقي', 'Remaining')}</th>
                         <th className="py-3 px-4 text-center">{L('الحالة', 'Status')}</th>
@@ -2297,6 +2343,11 @@ export function AccountsModule({
                           <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
                             {formatCurrency(ph.earnedInclVat, currency)}
                           </td>
+                          {cSettlement.totalRetentionInclVat > 0.005 && (
+                            <td className="py-3 px-4 text-end font-mono-num text-slate-600 whitespace-nowrap">
+                              {formatCurrency(ph.retentionInclVat, currency)}
+                            </td>
+                          )}
                           <td className="py-3 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
                             {formatCurrency(ph.paidInclVat, currency)}
                           </td>
@@ -3033,6 +3084,13 @@ export function AccountsModule({
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                     <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
                     <th className="py-3 px-4 text-end">{L('قيمة المرحلة (شامل)', 'Phase Value (Incl.)')}</th>
+                    {clientSummary.totalRetentionInclVat > 0.005 && (
+                      <th className="py-3 px-4 text-end">{L('محتجز ضمان', 'Retention')}</th>
+                    )}
+                    {clientSummary.totalAdvanceRecoveredInclVat > 0.005 && (
+                      <th className="py-3 px-4 text-end">{L('استرداد الدفعة المقدمة', 'Advance Recovery')}</th>
+                    )}
+                    <th className="py-3 px-4 text-end">{L('الصافي المستحق', 'Net Due')}</th>
                     <th className="py-3 px-4 text-end">{L('المحصّل', 'Collected')}</th>
                     <th className="py-3 px-4 text-end">{L('المتبقي', 'Remaining')}</th>
                     <th className="py-3 px-4 text-center">{L('الحالة', 'Status')}</th>
@@ -3042,7 +3100,7 @@ export function AccountsModule({
                 <tbody className="divide-y divide-slate-100">
                   {clientSummary.phases.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                      <td colSpan={9} className="py-8 text-center text-xs text-slate-500">
                         {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
                       </td>
                     </tr>
@@ -3059,6 +3117,19 @@ export function AccountsModule({
                         </td>
                         <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
                           {formatCurrency(ph.grossInclVat, currency)}
+                        </td>
+                        {clientSummary.totalRetentionInclVat > 0.005 && (
+                          <td className="py-3 px-4 text-end font-mono-num text-slate-600 whitespace-nowrap">
+                            {formatCurrency(ph.retentionInclVat, currency)}
+                          </td>
+                        )}
+                        {clientSummary.totalAdvanceRecoveredInclVat > 0.005 && (
+                          <td className="py-3 px-4 text-end font-mono-num text-slate-600 whitespace-nowrap">
+                            {formatCurrency(ph.advanceRecoveryInclVat, currency)}
+                          </td>
+                        )}
+                        <td className="py-3 px-4 text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap">
+                          {formatCurrency(ph.netInclVat, currency)}
                         </td>
                         <td className="py-3 px-4 text-end font-mono-num text-emerald-700 whitespace-nowrap">
                           {formatCurrency(ph.collectedInclVat, currency)}

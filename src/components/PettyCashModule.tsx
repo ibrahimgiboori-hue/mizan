@@ -23,7 +23,7 @@ import {
   getExpenseAmounts,
   round2,
 } from '../utils/calculations';
-import { getExpenseCategoryOptions, localizeCategory } from '../utils/categories';
+import { getExpenseCategoryOptions, isOtherExpenseCategory, localizeCategory } from '../utils/categories';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
 import { computeCustodyImpactPreview, computeExpenseImpactPreview } from '../utils/impactPreview';
@@ -64,7 +64,7 @@ interface PettyCashModuleProps {
   onSubViewChange: (v: SubView) => void;
   onIssueCustody: (custody: PettyCashCustody) => void;
   onUpdateCustody: (custody: PettyCashCustody) => void;
-  onSettleCustody: (custodyId: string, mode: 'Settled' | 'Carried Forward') => void;
+  onSettleCustody: (custodyId: string, mode: 'Settled' | 'Carried Forward', date: string) => void;
   onAddExpense: (expense: PettyCashExpense) => void;
   onUpdateExpense: (expense: PettyCashExpense) => void;
   onDeleteExpense: (id: string) => void;
@@ -213,7 +213,8 @@ export function PettyCashModule({
     );
     setExpDate(todayLocal());
     setExpDesc('');
-    setExpCat(recallChoice('petty_cat'));
+    // Each receipt is classified on its own: the category decides the budget line it is charged to
+    setExpCat('');
     setExpReceipt('');
     setExpAmount('');
     setExpVatMode((recallChoice('petty_vat') as ExpenseVatMode) || 'incl');
@@ -243,24 +244,57 @@ export function PettyCashModule({
     const spent = custodySpent(c.id);
     const remaining = round2(Math.max(0, c.issuedAmountInclVat - spent));
     const owed = round2(Math.max(0, spent - c.issuedAmountInclVat));
+    // The settlement is dated (entries are often recorded after the fact): not before the last receipt
+    const lastExpense = state.pettyCashExpenses
+      .filter((e) => e.custodyId === c.id)
+      .reduce((m, e) => (e.date > m ? e.date : m), c.date);
+    let chosenDate = todayLocal();
+    const summary =
+      mode === 'Settled'
+        ? L(
+            `المصروف ${formatCurrency(spent, currency)} من ${formatCurrency(c.issuedAmountInclVat, currency)}. ${remaining > 0 ? `يُعاد للخزينة ${formatCurrency(remaining, currency)}.` : owed > 0 ? `يُدفع للمشرف ${formatCurrency(owed, currency)}.` : ''}`,
+            `Spent ${formatCurrency(spent, currency)} of ${formatCurrency(c.issuedAmountInclVat, currency)}. ${remaining > 0 ? `${formatCurrency(remaining, currency)} returns to treasury.` : owed > 0 ? `${formatCurrency(owed, currency)} reimbursed to supervisor.` : ''}`
+          )
+        : L(
+            `سيُرحّل المتبقي ${formatCurrency(remaining, currency)} على ذمة المشرف.`,
+            `${formatCurrency(remaining, currency)} will be carried forward on the supervisor.`
+          );
     const ok = await confirm({
       title:
         mode === 'Settled'
           ? L(`إغلاق العهدة ${c.custodyRef}؟`, `Settle custody ${c.custodyRef}?`)
           : L(`ترحيل رصيد العهدة ${c.custodyRef}؟`, `Carry forward ${c.custodyRef}?`),
-      message:
-        mode === 'Settled'
-          ? L(
-              `المصروف ${formatCurrency(spent, currency)} من ${formatCurrency(c.issuedAmountInclVat, currency)}. ${remaining > 0 ? `يُعاد للخزينة ${formatCurrency(remaining, currency)}.` : owed > 0 ? `يُدفع للمشرف ${formatCurrency(owed, currency)}.` : ''}`,
-              `Spent ${formatCurrency(spent, currency)} of ${formatCurrency(c.issuedAmountInclVat, currency)}. ${remaining > 0 ? `${formatCurrency(remaining, currency)} returns to treasury.` : owed > 0 ? `${formatCurrency(owed, currency)} reimbursed to supervisor.` : ''}`
-            )
-          : L(
-              `سيُرحّل المتبقي ${formatCurrency(remaining, currency)} على ذمة المشرف.`,
-              `${formatCurrency(remaining, currency)} will be carried forward on the supervisor.`
-            ),
+      message: (
+        <div className="space-y-3">
+          <p>{summary}</p>
+          <label className="block">
+            <span className={LABEL_CLS}>{mode === 'Settled' ? L('تاريخ التصفية', 'Settlement date') : L('تاريخ الترحيل', 'Carry-forward date')}</span>
+            <input
+              type="date"
+              defaultValue={chosenDate}
+              min={lastExpense}
+              max={todayLocal()}
+              onChange={(e) => {
+                chosenDate = e.target.value;
+              }}
+              className={`${INPUT_CLS} font-mono-num`}
+            />
+          </label>
+        </div>
+      ),
       confirmLabel: mode === 'Settled' ? t(lang, 'settleCustody') : t(lang, 'carryForwardCustody'),
     });
-    if (ok) onSettleCustody(c.id, mode);
+    if (!ok) return;
+    const err = dateProblem(state, chosenDate, lang, {
+      date: lastExpense,
+      labelAr: 'تاريخ آخر مصروف على العهدة',
+      labelEn: 'the last expense on this custody',
+    });
+    if (err) {
+      toast(err, { type: 'error' });
+      return;
+    }
+    onSettleCustody(c.id, mode, chosenDate);
   };
 
   useEffect(() => {
@@ -498,12 +532,17 @@ export function PettyCashModule({
       if (dErr) return setFormError(dErr);
       if (!expDesc.trim()) return setFormError(L('اكتب بيان المصروف.', 'Enter a description.'));
       if (amounts.incl <= 0) return setFormError(L('أدخل المبلغ.', 'Enter the amount.'));
+      if (!expCat.trim()) {
+        return setFormError(
+          L('اختر تصنيف المصروف؛ فهو يحدد بند الموازنة الذي يُحمَّل عليه.', 'Choose a category; it decides which budget line the expense is charged to.')
+        );
+      }
       const record: PettyCashExpense = {
         id: editing?.id ?? `exp-${Date.now()}`,
         custodyId: expCustodyId,
         date: expDate,
         description: expDesc.trim(),
-        category: expCat.trim() || (lang === 'ar' ? 'أخرى' : 'Other'),
+        category: expCat.trim(),
         receiptRef: expReceipt.trim(),
         notes: expNotes.trim(),
         ...fields,
@@ -516,7 +555,6 @@ export function PettyCashModule({
       }
       onAddExpense(record);
       rememberChoice('petty_custody', expCustodyId);
-      rememberChoice('petty_cat', record.category);
       rememberChoice('petty_vat', expVatMode);
       setSavedNotice(
         L(`تم تسجيل "${record.description}" بمبلغ ${formatCurrency(amounts.incl, currency)}.`, `Recorded "${record.description}" (${formatCurrency(amounts.incl, currency)}).`)
@@ -676,6 +714,13 @@ export function PettyCashModule({
               <div>
                 <label className={LABEL_CLS}>{t(lang, 'expenseCategory')}</label>
                 <input type="text" list="mizan-exp-cats" value={expCat} onChange={(e) => setExpCat(e.target.value)} placeholder={L('اختر أو اكتب', 'Pick or type')} className={INPUT_CLS} />
+                {expCat.trim() && (
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    {isOtherExpenseCategory(expCat)
+                      ? L('يُحمَّل على: المصروفات الأخرى', 'Charged to: other expenses')
+                      : L('يُحمَّل على: العُهد والمصروفات التشغيلية', 'Charged to: petty cash and site expenses')}
+                  </div>
+                )}
                 <datalist id="mizan-exp-cats">
                   {usedCategories.map((c) => (
                     <option key={c} value={c} />

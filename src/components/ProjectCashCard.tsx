@@ -144,11 +144,16 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
                 <Line
                   color={C_KEEP}
                   label={L('رصيد محجوز للالتزامات والتكاليف', 'Reserved for obligations and costs')}
-                  note={
-                    cash.duesExclVat > 0.005
-                      ? L(`منه ${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} التزامات مستحقة السداد`, `${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} of it is due for payment`)
-                      : L('لتغطية التكاليف المتبقية', 'For the remaining costs')
-                  }
+                  note={(() => {
+                    const parts: string[] = [];
+                    if (cash.duesExclVat > 0.005)
+                      parts.push(L(`${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} التزامات مستحقة السداد`, `${formatNumber(Math.min(cash.duesExclVat, cash.keepForCostsExclVat))} due for payment`));
+                    if (cash.advanceOutstandingExclVat > 0.005)
+                      parts.push(L(`${formatNumber(cash.advanceOutstandingExclVat)} دفعة مقدمة لم تُسترد`, `${formatNumber(cash.advanceOutstandingExclVat)} advance not yet recovered`));
+                    return parts.length > 0
+                      ? L(`منه: ${parts.join('، ')}`, `Of which: ${parts.join(', ')}`)
+                      : L('لتغطية التكاليف المتبقية', 'For the remaining costs');
+                  })()}
                   value={cash.keepForCostsExclVat}
                 />
                 <Line
@@ -161,6 +166,30 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               </>
             )}
           </div>
+          {(cash.receivableExclVat > 0.005 || cash.retentionReceivableExclVat > 0.005 || cash.retentionPayableExclVat > 0.005) && (
+            <div className="pt-2">
+              <div className="text-[11px] font-semibold text-slate-600">{L('أرصدة لم تتحول إلى نقد بعد', 'Balances not yet in cash')}</div>
+              <div className="divide-y divide-slate-100">
+                {cash.receivableExclVat > 0.005 && (
+                  <Line label={L('مستخلصات معتمدة لم تُحصَّل', 'Certified, not yet collected')} value={cash.receivableExclVat} />
+                )}
+                {cash.retentionReceivableExclVat > 0.005 && (
+                  <Line
+                    label={L('محتجزات ضمان لدى المالك', 'Retention held by the owner')}
+                    note={L('تُحصَّل بعد الاستلام النهائي', 'Collected after final handover')}
+                    value={cash.retentionReceivableExclVat}
+                  />
+                )}
+                {cash.retentionPayableExclVat > 0.005 && (
+                  <Line
+                    label={L('محتجزات ضمان لمقاولي الباطن', 'Retention held for subcontractors')}
+                    note={L('التزام يُسدَّد بعد الاستلام النهائي', 'Payable after final handover')}
+                    value={-cash.retentionPayableExclVat}
+                  />
+                )}
+              </div>
+            </div>
+          )}
           {cash.duesUncoveredExclVat > 0.005 && (
             <div className="flex items-start gap-2 p-2.5 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -186,8 +215,8 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
             )}
             <div>
               {L(
-                `أساس التوزيع: يُخصَّص من كل دفعة ${marginPct}% ربحاً وفق هامش الربح التقديري، ولا يصبح قابلاً للتوزيع إلا بعد استرداد التمويل الذاتي وتغطية الالتزامات المستحقة.`,
-                `Allocation basis: ${marginPct}% of every owner payment is profit at the estimated margin; it becomes distributable only after self-financing is recovered and due obligations are covered.`
+                `أساس التوزيع: يُخصَّص من كل دفعة عن أعمال منجزة ${marginPct}% ربحاً وفق هامش الربح التقديري، ولا يصبح قابلاً للتوزيع إلا بعد استرداد التمويل الذاتي وتغطية الالتزامات المستحقة والدفعة المقدمة غير المستردة.`,
+                `Allocation basis: ${marginPct}% of every payment for executed work is profit at the estimated margin; it becomes distributable only after self-financing is recovered and due obligations and the unrecovered advance are covered.`
               )}
             </div>
           </div>

@@ -190,10 +190,13 @@ export function EquipmentRentalsPanel({
   const handleConfirmReturn = (e: React.FormEvent) => {
     e.preventDefault();
     if (!returningMetric) return;
-    if (returnDateInput < returningMetric.rental.startDate) {
-      toast(L('تاريخ الإرجاع يجب أن يكون بعد تاريخ الاستلام.', 'Return date must be on or after start date.'), {
-        type: 'error',
-      });
+    const retErr = dateProblem(state, returnDateInput, lang, {
+      date: returningMetric.rental.startDate,
+      labelAr: 'تاريخ استلام المعدة',
+      labelEn: 'the equipment start date',
+    });
+    if (retErr) {
+      toast(retErr, { type: 'error' });
       return;
     }
     onUpdateRental({
@@ -215,6 +218,12 @@ export function EquipmentRentalsPanel({
     if (!payingMetric) return;
     const amt = round2(Number(payAmount) || 0);
     if (amt <= 0) return setPayError(L('أدخل مبلغ الدفعة.', 'Enter the payment amount.'));
+    const payErr = dateProblem(state, payDate, lang, {
+      date: payingMetric.rental.startDate,
+      labelAr: 'تاريخ استلام المعدة',
+      labelEn: 'the equipment start date',
+    });
+    if (payErr) return setPayError(payErr);
     if (amt > payingMetric.remainingBalanceInclVat + 0.01) {
       return setPayError(
         L(

@@ -1577,7 +1577,7 @@ function MainApp({
     );
   };
 
-  const handleSettleCustody = (custodyId: string, mode: 'Settled' | 'Carried Forward') => {
+  const handleSettleCustody = (custodyId: string, mode: 'Settled' | 'Carried Forward', date = todayLocal()) => {
     const cust = projectState.pettyCashCustodies.find((c) => c.id === custodyId);
     if (!cust) return;
     const spent = round2(
@@ -1600,7 +1600,7 @@ function MainApp({
               carriedForwardAmountInclVat: mode === 'Carried Forward' ? remaining : 0,
               returnedAmountInclVat: mode === 'Settled' ? remaining : undefined,
               reimbursedAmountInclVat: mode === 'Settled' && reimbursed > 0 ? reimbursed : undefined,
-              settlementDate: todayLocal(),
+              settlementDate: date,
             }
           : c
       ),

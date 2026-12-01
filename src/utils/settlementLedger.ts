@@ -629,6 +629,14 @@ export interface ProjectCashAllocation {
   duesUncoveredExclVat: number;
   /** Output VAT on receipts − input VAT on payments (negative = refundable) */
   vatDueInclVat: number;
+  /** Owner's advance not yet recovered from certificates: owed back in work, not profit */
+  advanceOutstandingExclVat: number;
+  /** Certified work not yet collected (excl. retention) */
+  receivableExclVat: number;
+  /** Retention held by the owner until final handover */
+  retentionReceivableExclVat: number;
+  /** Retention we hold for subcontractors */
+  retentionPayableExclVat: number;
 }
 
 export function computeProjectCashAllocation(
@@ -693,10 +701,15 @@ export function computeProjectCashAllocation(
   const contract = budget.contractValueExclVat;
   const marginRate = contract > 0 ? Math.max(0, Math.min(1, budget.projectedProfitExclVat / contract)) : 0;
 
+  // An advance is owed back in work until certificates recover it: it carries no profit
+  const advanceOutstandingExclVat = round2(client.advanceOutstandingInclVat / (1 + vatRate));
+  const earnedReceiptsExclVat = Math.max(0, receivedExclVat - advanceOutstandingExclVat);
   const netCashExclVat = round2(receivedExclVat - paidExclVat);
   const selfFundedExclVat = round2(Math.max(0, -netCashExclVat));
-  const profitShareExclVat = round2(receivedExclVat * marginRate);
-  const profitAvailableExclVat = round2(Math.max(0, Math.min(netCashExclVat - duesExclVat, profitShareExclVat)));
+  const profitShareExclVat = round2(earnedReceiptsExclVat * marginRate);
+  const profitAvailableExclVat = round2(
+    Math.max(0, Math.min(netCashExclVat - duesExclVat - advanceOutstandingExclVat, profitShareExclVat))
+  );
   const keepForCostsExclVat = round2(Math.max(0, netCashExclVat - profitAvailableExclVat));
   const duesUncoveredExclVat = round2(Math.max(0, duesExclVat - Math.max(0, netCashExclVat)));
 
@@ -717,6 +730,16 @@ export function computeProjectCashAllocation(
     keepForCostsExclVat,
     duesUncoveredExclVat,
     vatDueInclVat: round2(receivedInclVat - receivedExclVat - (paidInclVat - paidExclVat)),
+    advanceOutstandingExclVat,
+    receivableExclVat: round2(client.totalRemainingExclVat),
+    retentionReceivableExclVat: terms.retentionReleased ? 0 : round2(client.totalRetentionInclVat / (1 + vatRate)),
+    retentionPayableExclVat: round2(
+      [...contractorNames].reduce(
+        (s, n) =>
+          s + computeContractorSettlementSummary(state, n).totalRetentionInclVat / (1 + getPartnerVatRate(state, 'subcontractor', n)),
+        0
+      )
+    ),
   };
 }
 

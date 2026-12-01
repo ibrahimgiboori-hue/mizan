@@ -37,6 +37,7 @@ import {
   getLaborCeilingBreakdown,
   isLaborRateAuto,
   isLaborRateAwaitingMaterials,
+  nextBoqItemCode,
   round2,
 } from '../utils/calculations';
 import {
@@ -412,7 +413,7 @@ export function BoqModule({
     setEditingBoq(null);
     setBoqForm({
       ...EMPTY_BOQ_ITEM,
-      itemCode: `ARK-0${state.boqItems.length + 1}`,
+      itemCode: nextBoqItemCode(state.boqItems, state.companyProfile?.companyCode?.trim() || 'ARK'),
       scopeType: state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : 'Supply & Install',
       laborSplits: undefined,
     });

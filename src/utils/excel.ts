@@ -2,6 +2,8 @@ import * as XLSX from 'xlsx';
 import {
   AuditLogEntry,
   BoqItem,
+  ClientReceipt,
+  EquipmentRental,
   LaborSplit,
   Language,
   MaterialRecipeItem,
@@ -142,6 +144,7 @@ export function exportFullProjectWorkbook(
     sellRateExclVat: m.boqItem.sellRateExclVat,
     laborSubcontractorName: m.boqItem.laborSubcontractorName,
     laborUnitRate: getEffectiveLaborUnitRate(m.boqItem),
+    laborRateMode: m.boqItem.laborRateMode ?? 'agreed',
     laborSplitsJson:
       m.boqItem.laborSplits && m.boqItem.laborSplits.length > 0
         ? JSON.stringify(m.boqItem.laborSplits)
@@ -379,10 +382,12 @@ export function exportFullProjectWorkbook(
     const boq = sp.boqItemId ? state.boqItems.find((b) => b.id === sp.boqItemId) : undefined;
     return {
       id: sp.id,
+      serialNo: sp.serialNo ?? '',
       date: sp.date,
       subcontractorName: sp.subcontractorName,
       boqItemId: sp.boqItemId ?? '',
       itemCode: boq?.itemCode ?? '',
+      phaseName: sp.phaseName ?? '',
       amountInclVat: sp.amountInclVat,
       note: sp.note,
     };
@@ -432,6 +437,51 @@ export function exportFullProjectWorkbook(
     '10_Partners_Directory'
   );
 
+  // Sheet 11: owner collections
+  const sheet11Rows = (state.clientReceipts ?? []).map((r) => ({
+    id: r.id,
+    serialNo: r.serialNo ?? '',
+    date: r.date,
+    phaseName: r.phaseName ?? '',
+    amountInclVat: r.amountInclVat,
+    note: r.note,
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet11Rows.length > 0
+        ? sheet11Rows
+        : [{ id: '', serialNo: '', date: '', phaseName: '', amountInclVat: 0, note: '' }]
+    ),
+    '11_Client_Receipts'
+  );
+
+  // Sheet 12: equipment rentals (payments kept as JSON so the sheet round-trips)
+  const sheet12Rows = (state.equipmentRentals ?? []).map((r) => ({
+    id: r.id,
+    serialNo: r.serialNo ?? '',
+    equipmentName: r.equipmentName,
+    lessorName: r.lessorName,
+    boqItemId: r.boqItemId ?? '',
+    itemCode: r.boqItemId ? state.boqItems.find((b) => b.id === r.boqItemId)?.itemCode ?? '' : '',
+    startDate: r.startDate,
+    returnDate: r.returnDate ?? '',
+    rateType: r.rateType,
+    rateExclVat: r.rateExclVat,
+    paidInclVat: round2((r.payments ?? []).reduce((s, p) => s + p.amountInclVat, 0)),
+    paymentsJson: (r.payments ?? []).length > 0 ? JSON.stringify(r.payments) : '',
+    notes: r.notes ?? '',
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet12Rows.length > 0
+        ? sheet12Rows
+        : [{ id: '', serialNo: '', equipmentName: '', lessorName: '', startDate: '', returnDate: '', rateType: '', rateExclVat: 0, paymentsJson: '', notes: '' }]
+    ),
+    '12_Equipment_Rentals'
+  );
+
   const safeRef = state.projectInfo.quotationRef.replace(/[^a-zA-Z0-9_-]/g, '_') || 'Project';
   XLSX.writeFile(wb, `${safeRef}_Full_Database.xlsx`);
 }
@@ -471,6 +521,8 @@ export async function importFullProjectWorkbook(
   const s8 = wb.Sheets['8_Activity_Log'];
   const s9 = wb.Sheets['9_Subcontractor_Payments'];
   const s10 = wb.Sheets['10_Partners_Directory'];
+  const s11 = wb.Sheets['11_Client_Receipts'];
+  const s12 = wb.Sheets['12_Equipment_Rentals'];
 
   if (!s1 || !s2) {
     throw new Error('Missing required sheets 1_Project_Info or 2_BOQ_Master');
@@ -539,6 +591,7 @@ export async function importFullProjectWorkbook(
         sellRateExclVat: num(r.sellRateExclVat),
         laborSubcontractorName: str(r.laborSubcontractorName),
         laborUnitRate: num(r.laborUnitRate),
+        laborRateMode: str(r.laborRateMode) === 'auto' ? 'auto' : 'agreed',
         laborSplits,
         primarySupplierName: str(r.primarySupplierName),
         pettyCashUnitAllowance: num(r.pettyCashUnitAllowance),
@@ -693,12 +746,48 @@ export async function importFullProjectWorkbook(
     .filter((r) => str(r.subcontractorName) !== '' && num(r.amountInclVat) > 0)
     .map((r, idx) => ({
       id: str(r.id, `subpay-imp-${idx + 1}`),
+      serialNo: str(r.serialNo) || undefined,
       date: str(r.date, todayLocal()),
       subcontractorName: str(r.subcontractorName),
       boqItemId: str(r.boqItemId) || undefined,
+      phaseName: str(r.phaseName) || undefined,
       amountInclVat: num(r.amountInclVat),
       note: str(r.note),
     }));
+
+  const receiptRows = s11 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s11) : [];
+  const clientReceipts: ClientReceipt[] = receiptRows
+    .filter((r) => num(r.amountInclVat) > 0)
+    .map((r, idx) => ({
+      id: str(r.id, `cr-imp-${idx + 1}`),
+      serialNo: str(r.serialNo) || undefined,
+      date: str(r.date, todayLocal()),
+      phaseName: str(r.phaseName) || undefined,
+      amountInclVat: num(r.amountInclVat),
+      note: str(r.note),
+    }));
+
+  const rentalRows = s12 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s12) : [];
+  const equipmentRentals: EquipmentRental[] = rentalRows
+    .filter((r) => str(r.equipmentName) !== '')
+    .map((r, idx) => {
+      let boqItemId = str(r.boqItemId);
+      if (!boqItemId && str(r.itemCode)) boqItemId = boqItems.find((b) => b.itemCode === str(r.itemCode))?.id ?? '';
+      const payments = parseJsonField<PaymentInstallment[]>(r.paymentsJson) ?? [];
+      return {
+        id: str(r.id, `eq-imp-${idx + 1}`),
+        serialNo: str(r.serialNo) || undefined,
+        equipmentName: str(r.equipmentName),
+        lessorName: str(r.lessorName),
+        boqItemId: boqItemId || undefined,
+        startDate: str(r.startDate, todayLocal()),
+        returnDate: str(r.returnDate) || undefined,
+        rateType: str(r.rateType) === 'monthly' ? 'monthly' : 'daily',
+        rateExclVat: num(r.rateExclVat),
+        payments: Array.isArray(payments) ? payments : [],
+        notes: str(r.notes),
+      };
+    });
 
   const partnerRows = s10 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s10) : [];
   const partners: PartnerProfile[] = partnerRows
@@ -734,6 +823,8 @@ export async function importFullProjectWorkbook(
       pettyCashCustodies,
       pettyCashExpenses,
       subcontractorPayments,
+      clientReceipts,
+      equipmentRentals,
       partners,
     },
     importedAuditLogs,

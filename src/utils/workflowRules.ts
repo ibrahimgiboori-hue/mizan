@@ -1,6 +1,7 @@
 import { AlertActionTarget, ProjectState } from '../types';
 import { todayLocal } from './date';
 import { computeAllBoqMetrics, computeEquipmentRentalMetrics, computeSupplyMetrics } from './calculations';
+import { computeContractorSettlementSummary } from './settlementLedger';
 
 /**
  * Natural order of work. Each action (and each step) knows only what must exist right before it.
@@ -215,7 +216,11 @@ function nextCloseCheck(state: ProjectState): WorkflowStepStatus | undefined {
   const unfinished = computeAllBoqMetrics(state).filter((m) => m.remainingQty > 0.001).length;
   const activeRentals = computeEquipmentRentalMetrics(state).filter((r) => r.isActive).length;
   const openCustodies = state.pettyCashCustodies.filter((c) => c.status !== 'Settled').length;
-  const unpaid = computeSupplyMetrics(state).filter((s) => s.remainingBalanceInclVat > 0.01).length;
+  const unpaid =
+    computeSupplyMetrics(state).filter((s) => s.remainingBalanceInclVat > 0.01).length +
+    computeEquipmentRentalMetrics(state).filter((r) => r.remainingBalanceInclVat > 0.01).length;
+  const contractorNames = [...new Set(state.progressMeasurements.map((p) => p.subcontractorName.trim()).filter(Boolean))];
+  const contractorsDue = contractorNames.filter((n) => computeContractorSettlementSummary(state, n).netBalanceInclVat > 0.01).length;
   const checks: WorkflowStepStatus[] = [
     {
       id: 'check',
@@ -241,9 +246,16 @@ function nextCloseCheck(state: ProjectState): WorkflowStepStatus | undefined {
     {
       id: 'check',
       done: unpaid === 0,
-      missingAr: `يوجد ${unpaid} فاتورة مورد غير مسددة.`,
-      missingEn: `${unpaid} supplier invoice(s) are unpaid.`,
+      missingAr: `يوجد ${unpaid} فاتورة مورد أو مؤجّر غير مسددة.`,
+      missingEn: `${unpaid} supplier or lessor invoice(s) are unpaid.`,
       fix: { tab: 'accounts', intent: 'pay_supplier', partnerType: 'suppliers', actionLabelAr: 'الحسابات', actionLabelEn: 'Accounts' },
+    },
+    {
+      id: 'check',
+      done: contractorsDue === 0,
+      missingAr: `يوجد ${contractorsDue} مقاول باطن له مستحقات غير مسددة (بخلاف محتجزات الضمان).`,
+      missingEn: `${contractorsDue} subcontractor(s) have unpaid dues (excluding retention).`,
+      fix: { tab: 'accounts', intent: 'pay_contractor', partnerType: 'subcontractors', actionLabelAr: 'الحسابات', actionLabelEn: 'Accounts' },
     },
   ];
   return checks.find((c) => !c.done);
