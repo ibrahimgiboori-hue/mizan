@@ -371,8 +371,8 @@ export function ProgressModule({
     if (rateAwaitingMaterials && item) {
       progressWarnings.push(
         L(
-          `مواد البند غير مسعّرة، وسعر المقاول مبدئي (${formatNumber(item.laborUnitRate)} للوحدة). تسجيل الإنجاز يعتمد هذا السعر نهائياً؛ يُفضَّل تسعير المواد أولاً.`,
-          `The item's materials are not priced and the contractor rate is provisional (${formatNumber(item.laborUnitRate)} per unit). Logging work makes it final; price the materials first.`
+          `سعر المقاول مبدئي (${formatNumber(item.laborUnitRate)} للوحدة) لأن مواد البند غير مسعّرة.`,
+          `Contractor rate is provisional (${formatNumber(item.laborUnitRate)} per unit): materials are not priced.`
         )
       );
     }
@@ -394,8 +394,8 @@ export function ProgressModule({
         const ok = await confirm({
           title: L('مواد البند غير مسعّرة', 'Item materials not priced'),
           message: L(
-            `سعر المقاول لهذا البند مبدئي (${formatNumber(item.laborUnitRate)} للوحدة) لأن تكلفة المواد لم تُخصم منه بعد. تسجيل الإنجاز يعتمد هذا السعر نهائياً.`,
-            `The contractor rate on this item is provisional (${formatNumber(item.laborUnitRate)} per unit) because the material cost is not deducted yet. Logging work makes it final.`
+            `سعر المقاول لهذا البند مبدئي (${formatNumber(item.laborUnitRate)} للوحدة). تسجيل الإنجاز يعتمده.`,
+            `The contractor rate on this item is provisional (${formatNumber(item.laborUnitRate)} per unit). Logging work fixes it.`
           ),
           confirmLabel: L('اعتماد السعر وتسجيل الإنجاز', 'Approve rate and log work'),
           cancelLabel: L('العودة لتسعير المواد', 'Back to price materials'),

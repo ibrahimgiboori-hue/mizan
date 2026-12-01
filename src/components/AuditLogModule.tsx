@@ -5,7 +5,6 @@ import {
   Download,
   FlaskConical,
   GitCompare,
-  HardDrive,
   History,
   Landmark,
   RotateCcw,
@@ -16,7 +15,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatLocalDateTime, toLocalDateString } from '../utils/date';
-import { estimateStorage, parseBackupFile } from '../utils/storage';
+import { parseBackupFile } from '../utils/storage';
 import { useFeedback } from './ui/Feedback';
 import { t } from '../i18n';
 import {
@@ -34,7 +33,7 @@ import {
   formatCurrency,
   round2,
 } from '../utils/calculations';
-import { formatSerialDateStamp, sanitizeCompanyCode } from '../utils/serials';
+import { sanitizeCompanyCode } from '../utils/serials';
 import { INPUT_CLS, LABEL_CLS, SectionHeader } from './ui/ArchitecturalKit';
 
 interface AuditLogModuleProps {
@@ -85,12 +84,6 @@ export function AuditLogModule({
   const { confirm, toast } = useFeedback();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const backupInputRef = useRef<HTMLInputElement>(null);
-  const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(null);
-  const [persisted, setPersisted] = useState<boolean | null>(null);
-  useEffect(() => {
-    estimateStorage().then(setUsage);
-    navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null));
-  }, [workspace]);
   const currency = state.projectInfo.currency || 'SAR';
   const [compareSnapshotId, setCompareSnapshotId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -154,8 +147,6 @@ export function AuditLogModule({
     window.setTimeout(() => setCpSavedFlash(false), 2200);
   };
 
-  const todayStamp = formatSerialDateStamp();
-  const previewCode = sanitizeCompanyCode(cpCode);
 
   // Compute live summary for snapshot comparison
   const liveSummary = useMemo(() => {
@@ -420,24 +411,6 @@ export function AuditLogModule({
             </div>
           </div>
 
-          {/* Serial Numbering Convention Preview */}
-          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-500">
-            <span className="font-semibold text-slate-700">
-              {L('نمط الترقيم الموحد:', 'Serial Format:')}
-            </span>
-            <span>
-              {L('المشاريع', 'Projects')}:{' '}
-              <strong className="font-mono-num text-teal-800">{previewCode}-PRJ-{todayStamp}-0001</strong>
-            </span>
-            <span>
-              {L('المطالبات / التوريد / الدفعات', 'Claims / Supply / Pay')}:{' '}
-              <strong className="font-mono-num text-slate-700">CLM-{todayStamp}-0001</strong>
-            </span>
-            <span>
-              {L('العمليات الداخلية', 'Internal Ops')}:{' '}
-              <strong className="font-mono-num text-slate-700">TXN-{todayStamp}-0001</strong>
-            </span>
-          </div>
         </div>
       </form>
 
@@ -451,8 +424,8 @@ export function AuditLogModule({
           <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <p className="text-sm text-slate-700 leading-relaxed max-w-3xl">
               {L(
-                'مبنى إداري لشركة الأفق القابضة بقيمة 10 ملايين ريال، من 1 يناير إلى 1 ديسمبر 2026: عشرة بنود، دفعة مقدمة ومحتجزات ضمان، موردون ومقاولو باطن، معدات وعُهد، أمر تغيير، ارتفاع أسعار، وتأخر في دفعات المالك. يُضاف بجانب مشاريعك ولا يغيّر بياناتك، ويمكن إعادته لحالته الأصلية في أي وقت لمتابعة أثر التحديثات عليه.',
-                'A 10M SAR office building, 1 Jan – 1 Dec 2026: ten items, advance and retention, suppliers and subcontractors, equipment and petty cash, a variation order, price rises and a late owner payment. Added beside your projects without touching them; reset it any time to see how updates affect it.'
+                'مبنى إداري بقيمة 10 ملايين ريال (يناير – ديسمبر 2026) بكامل عملياته. يُضاف بجانب مشاريعك ولا يغيّر بياناتها.',
+                'A 10M SAR office building (Jan – Dec 2026) with all its operations. Added beside your projects without changing them.'
               )}
             </p>
             <div className="flex items-center gap-2 shrink-0">
@@ -488,8 +461,8 @@ export function AuditLogModule({
           <div className="space-y-2 text-sm text-slate-700">
             <p className="leading-relaxed">
               {L(
-                'البيانات محفوظة تلقائياً في هذا المتصفح على هذا الجهاز. مسح بيانات المتصفح أو تغيير الجهاز يفقدها، لذلك نزّل نسخة احتياطية بشكل دوري واحفظها في Google Drive أو بريدك.',
-                'Data is saved automatically in this browser on this device. Clearing browser data or switching devices loses it — download a backup regularly and keep it in Drive or email.'
+                'نزّل نسخة احتياطية بشكل دوري واحفظها في مكان آمن.',
+                'Download a backup regularly and keep it somewhere safe.'
               )}
             </p>
             <ul className="text-xs text-slate-600 space-y-1">
@@ -504,20 +477,6 @@ export function AuditLogModule({
                 {L('المشاريع في النسخة', 'Projects in backup')}: <strong>{workspace.projects.length}</strong> ·{' '}
                 {L('دليل الشركاء', 'Partners')}: <strong>{workspace.partners.length}</strong>
               </li>
-              {usage && (
-                <li className="flex items-center gap-1.5">
-                  <HardDrive className="w-3.5 h-3.5" />
-                  {L('المساحة المستخدمة', 'Storage used')}: <span className="font-mono-num">{usage.usedMb} MB</span>
-                  {usage.quotaMb > 0 && <span className="font-mono-num"> / {usage.quotaMb} MB</span>}
-                </li>
-              )}
-              {persisted !== null && (
-                <li>
-                  {persisted
-                    ? L('✓ المتصفح لن يحذف البيانات تلقائياً عند امتلاء الجهاز.', '✓ Browser will not evict this data automatically.')
-                    : L('المتصفح قد يحذف البيانات عند امتلاء الجهاز — النسخ الاحتياطي مهم.', 'Browser may evict data under storage pressure — keep backups.')}
-                </li>
-              )}
             </ul>
           </div>
           <div className="flex flex-col gap-2.5 lg:items-end">
@@ -635,7 +594,7 @@ export function AuditLogModule({
                               const ok = await confirm({
                                 title: L(`استعادة اللقطة "${snap.name}"؟`, `Restore "${snap.name}"?`),
                                 message: L(
-                                  'ستُستبدل بيانات المشروع الحالية بهذه اللقطة. سنحفظ نسخة تلقائية من الوضع الحالي أولاً لتقدر ترجع لها.',
+                                  'ستُستبدل بيانات المشروع الحالية بهذه اللقطة، مع حفظ نسخة من الوضع الحالي قبل الاستبدال.',
                                   'Current project data will be replaced. An automatic snapshot of the current state is saved first.'
                                 ),
                                 confirmLabel: t(lang, 'restoreSnapshot'),

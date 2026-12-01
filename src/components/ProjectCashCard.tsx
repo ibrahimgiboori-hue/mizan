@@ -102,12 +102,12 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
           <div className="text-[11px] text-slate-500 leading-relaxed">
             {overBudget
               ? L(
-                  `تجاوزت التكاليف الفعلية الموازنة بمبلغ ${formatNumber(used - budget)}، ويُخصم التجاوز من صافي الربح التقديري.`,
-                  `Actual costs exceed the budget by ${formatNumber(used - budget)}; the overrun reduces estimated net profit.`
+                  `تجاوز الموازنة: ${formatNumber(used - budget)}`,
+                  `Over budget: ${formatNumber(used - budget)}`
                 )
               : L(
-                  `صافي الربح التقديري ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)، ولا يتأثر ما دامت التكاليف الفعلية ضمن الموازنة.`,
-                  `Estimated net profit ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%) is unaffected while actual costs stay within budget.`
+                  `صافي الربح التقديري ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)`,
+                  `Estimated net profit ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)`
                 )}
           </div>
         </div>
@@ -127,14 +127,12 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
             <Line
               color={C_PAID}
               label={L('المدفوعات على المشروع', 'Project disbursements')}
-              note={L('الموردون ومقاولو الباطن وإيجار المعدات والعُهد', 'Suppliers, subcontractors, equipment rental, petty cash')}
               value={cash.paidExclVat}
             />
             {cash.selfFundedExclVat > 0 ? (
               <Line
                 color={C_POCKET}
                 label={L('تمويل ذاتي من الشركة', 'Company self-financing')}
-                note={L('يُسترد من دفعات المالك القادمة', "Recovered from the owner's next payments")}
                 value={cash.selfFundedExclVat}
                 tone="red"
                 strong
@@ -176,14 +174,12 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
                 {cash.retentionReceivableExclVat > 0.005 && (
                   <Line
                     label={L('محتجزات ضمان لدى المالك', 'Retention held by the owner')}
-                    note={L('تُحصَّل بعد الاستلام النهائي', 'Collected after final handover')}
                     value={cash.retentionReceivableExclVat}
                   />
                 )}
                 {cash.retentionPayableExclVat > 0.005 && (
                   <Line
                     label={L('محتجزات ضمان لمقاولي الباطن', 'Retention held for subcontractors')}
-                    note={L('التزام يُسدَّد بعد الاستلام النهائي', 'Payable after final handover')}
                     value={-cash.retentionPayableExclVat}
                   />
                 )}
@@ -204,21 +200,15 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               <div>
                 {cash.vatDueInclVat > 0
                   ? L(
-                      `في الرصيد النقدي ضريبة قيمة مضافة ${formatNumber(cash.vatDueInclVat)} (المحصّلة ناقص المدفوعة): التزام للهيئة وليست ربحاً. المستحق للإقرار في الملخص الضريبي.`,
-                      `The cash balance holds ${formatNumber(cash.vatDueInclVat)} of VAT (collected less paid): owed to the authority, not profit. The return figure is in the VAT summary.`
+                      `ضريبة قيمة مضافة ضمن الرصيد النقدي: ${formatNumber(cash.vatDueInclVat)} (التزام للهيئة)`,
+                      `VAT held in the cash balance: ${formatNumber(cash.vatDueInclVat)} (owed to the authority)`
                     )
                   : L(
-                      `دفعت ضريبة على المشتريات أكثر مما حصّلت بـ ${formatNumber(-cash.vatDueInclVat)}. المستحق للإقرار في الملخص الضريبي.`,
-                      `${formatNumber(-cash.vatDueInclVat)} more VAT paid on purchases than collected. The return figure is in the VAT summary.`
+                      `ضريبة مدخلات مدفوعة تزيد على المحصّلة: ${formatNumber(-cash.vatDueInclVat)}`,
+                      `Input VAT paid above VAT collected: ${formatNumber(-cash.vatDueInclVat)}`
                     )}
               </div>
             )}
-            <div>
-              {L(
-                `أساس التوزيع: يُخصَّص من كل دفعة عن أعمال منجزة ${marginPct}% ربحاً وفق هامش الربح التقديري، ولا يصبح قابلاً للتوزيع إلا بعد استرداد التمويل الذاتي وتغطية الالتزامات المستحقة والدفعة المقدمة غير المستردة.`,
-                `Allocation basis: ${marginPct}% of every payment for executed work is profit at the estimated margin; it becomes distributable only after self-financing is recovered and due obligations and the unrecovered advance are covered.`
-              )}
-            </div>
           </div>
         </div>
       </div>

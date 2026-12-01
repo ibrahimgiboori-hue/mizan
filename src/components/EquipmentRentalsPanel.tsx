@@ -317,7 +317,7 @@ export function EquipmentRentalsPanel({
                       : 'text-slate-600'
                   }`}
                 >
-                  {L('شهري (÷ 30 يومياً)', 'Monthly (÷ 30 daily)')}
+                  {L('شهري', 'Monthly')}
                 </button>
               </div>
             </div>
@@ -581,12 +581,6 @@ export function EquipmentRentalsPanel({
       >
         {returningMetric && (
           <form onSubmit={handleConfirmReturn} className="p-6 space-y-4">
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {L(
-                'عند تحديد تاريخ الإرجاع يتوقف احتساب الإيجار اليومي التلقائي وتُثبّت القيمة النهائية المستحقة للمؤجّر.',
-                'Setting the return date stops daily rent accrual and locks the final payable amount.'
-              )}
-            </p>
             <div>
               <label className={LABEL_CLS}>{L('تاريخ إرجاع المعدة', 'Return Date')}</label>
               <input

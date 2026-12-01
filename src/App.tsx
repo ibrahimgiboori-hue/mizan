@@ -462,7 +462,7 @@ function MainApp({
     setCloudAuthBusy(true);
     try {
       await signOutGoogle();
-      toast(L('تم تسجيل الخروج. بياناتك لا تزال محفوظة على هذا الجهاز.', 'Signed out. Data remains saved locally.'));
+      toast(L('تم تسجيل الخروج.', 'Signed out.'));
     } catch {
       toast(L('تعذر تسجيل الخروج.', 'Sign out failed.'), { type: 'error' });
     } finally {
@@ -766,7 +766,7 @@ function MainApp({
     );
     toast(
       L(
-        'تم حفظ بيانات الشركة والبنك وستظهر تلقائياً في خطابات المطالبات المالية.',
+        'تم حفظ بيانات الشركة.',
         'Company & bank details saved and will appear automatically on financial claims.'
       )
     );
@@ -2006,7 +2006,7 @@ function MainApp({
       `Restored project from snapshot "${snapshot.name}" (previous state auto-saved)`,
       snapshot.summary.quotationRef
     );
-    toast(L('تمت الاستعادة. الوضع السابق محفوظ كنسخة تلقائية في قائمة اللقطات.', 'Restored. The previous state was saved as an automatic snapshot.'));
+    toast(L('تمت الاستعادة، والوضع السابق محفوظ في اللقطات.', 'Restored; the previous state is kept in snapshots.'));
   };
 
   const handleDeleteSnapshot = (id: string) => {
@@ -2144,8 +2144,8 @@ function MainApp({
     const backup = await choose({
       title: L('هل تريد عمل نسخة احتياطية قبل الحذف؟', 'Make a backup before deleting?'),
       message: L(
-        'النسخة الاحتياطية ملف يُحفظ على جهازك، ويمكن استرجاع جميع البيانات منه لاحقاً من صفحة الإعدادات.',
-        'The backup is a file saved to your device; you can restore everything from it later in Settings.'
+        'يمكن استعادة جميع البيانات منها لاحقاً من صفحة الإعدادات.',
+        'Everything can be restored from it later in Settings.'
       ),
       confirmLabel: L('نعم، نزّل نسخة ثم احذف', 'Yes, back up then delete'),
       secondaryLabel: L('لا، احذف بدون نسخة', 'No, delete without backup'),
@@ -2194,7 +2194,7 @@ function MainApp({
     const stamped: WorkspaceData = { ...ws, lastBackupAt: new Date().toISOString() };
     downloadBlob(buildBackupBlob(stamped), `mizan-backup-${toLocalDateString(new Date())}.json`);
     setWs((prev) => ({ ...prev, lastBackupAt: stamped.lastBackupAt }));
-    toast(L('تم تنزيل النسخة الاحتياطية. احفظها في مكان آمن (Google Drive أو بريدك).', 'Backup downloaded. Keep it somewhere safe.'));
+    toast(L('تم تنزيل النسخة الاحتياطية.', 'Backup downloaded.'));
   };
 
   const handleRestoreBackup = async (incoming: WorkspaceData) => {
@@ -2498,7 +2498,9 @@ function MainApp({
               {ws.projects.map((proj) => (
                 <option key={proj.id} value={proj.id}>
                   {lang === 'ar' ? proj.state.projectInfo.projectNameAr : proj.state.projectInfo.projectNameEn}
-                  {isDemoProject(proj) ? (lang === 'ar' ? ' (تجريبي)' : ' (demo)') : ''}
+                  {isDemoProject(proj) && !/تجريبي|demo/i.test(lang === 'ar' ? proj.state.projectInfo.projectNameAr : proj.state.projectInfo.projectNameEn)
+                    ? (lang === 'ar' ? ' (تجريبي)' : ' (demo)')
+                    : ''}
                 </option>
               ))}
             </select>
@@ -2565,7 +2567,7 @@ function MainApp({
               ) : (
                 <Cloud className="w-3.5 h-3.5" />
               )}
-              <span>{L('تفعيل الحفظ السحابي (Google)', 'Enable Cloud Sync (Google)')}</span>
+              <span>{L('تفعيل الحفظ السحابي', 'Enable cloud sync')}</span>
             </button>
           )}
           <div className="px-1 text-[11px] text-slate-500 flex items-center justify-between">
@@ -2573,7 +2575,7 @@ function MainApp({
             <span>
               {cloudUser
                 ? L('مزامنة متعددة الأجهزة', 'Multi-device sync')
-                : L('محفوظ على هذا الجهاز', 'Saved locally')}
+                : L('محفوظ', 'Saved')}
             </span>
           </div>
         </div>
@@ -2634,7 +2636,7 @@ function MainApp({
                 <span className="flex items-center gap-2">
                   <CloudOff className="w-4 h-4 shrink-0" />
                   {L(
-                    'تعذّر حفظ آخر التعديلات على هذا الجهاز. لا تغلق الصفحة ونزّل نسخة احتياطية الآن.',
+                    'تعذّر حفظ آخر التعديلات. نزّل نسخة احتياطية الآن قبل إغلاق الصفحة.',
                     'Could not save the latest changes on this device. Keep the page open and download a backup now.'
                   )}
                 </span>
@@ -2653,7 +2655,7 @@ function MainApp({
                 <span className="flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   {daysSinceBackup === null
-                    ? L('لم تنزّل أي نسخة احتياطية بعد. البيانات محفوظة في هذا المتصفح فقط، ومسح بيانات المتصفح يحذفها.', 'No backup downloaded yet. Data lives only in this browser.')
+                    ? L('لم تُنزَّل أي نسخة احتياطية بعد.', 'No backup downloaded yet. Data lives only in this browser.')
                     : L(`آخر نسخة احتياطية قبل ${daysSinceBackup} يوم.`, `Last backup was ${daysSinceBackup} days ago.`)}
                 </span>
                 <div className="flex gap-2">
@@ -2943,7 +2945,6 @@ function MainApp({
         open={newProjectModalOpen}
         onClose={() => setNewProjectModalOpen(false)}
         title={t(lang, 'createNewProjectTitle')}
-        subtitle={L('دليل المقاولين والموردين مشترك بين كل المشاريع تلقائياً', 'The partner directory is shared across all projects')}
         size="lg"
       >
         <form onSubmit={handleCreateProject} className="p-6 space-y-5">

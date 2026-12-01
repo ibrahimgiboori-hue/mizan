@@ -37,7 +37,7 @@ export function VatSummaryCard({ lang, vat }: { lang: Language; vat: ProjectVatS
         <div>
           <h2 className="text-sm font-bold text-slate-900">{L('الملخص الضريبي — ضريبة القيمة المضافة', 'VAT summary')}</h2>
           <div className="text-[11px] text-slate-500">
-            {L('حسب تاريخ المستخلص والفاتورة، وهو أساس الإقرار الضريبي', 'By certificate and invoice date, the basis of the VAT return')}
+            {L('على أساس الاستحقاق', 'Accrual basis')}
           </div>
         </div>
         {vat.periods.length > 0 && (
@@ -115,12 +115,6 @@ export function VatSummaryCard({ lang, vat }: { lang: Language; vat: ProjectVatS
         </div>
       )}
 
-      <div className="text-[11px] text-slate-500 leading-relaxed">
-        {L(
-          'هذا ما يخص المشروع وحده؛ إقرار الشركة يجمع كل مشاريعها ومصروفاتها العامة. مقاولو الباطن الأفراد وغير المسجلين في الضريبة لا تُحتسب عليهم ضريبة مدخلات.',
-          'This covers this project only; the company return adds all projects and overheads. Individual and non-registered subcontractors carry no input VAT.'
-        )}
-      </div>
     </div>
   );
 }

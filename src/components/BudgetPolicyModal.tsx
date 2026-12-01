@@ -195,8 +195,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             {L(
-              'أدخل بنود المشروع بكمياتها وأسعار المالك أولاً؛ الميزانية تُوزَّع من قيمة العقد.',
-              'Enter the BOQ items with the owner quantities and rates first; the budget is split from the contract value.'
+              'أدخل بنود المشروع وأسعار المالك أولاً.',
+              'Enter the BOQ items and owner rates first.'
             )}
           </div>
         ) : (
@@ -207,11 +207,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           >
             {approved ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
             {approved
-              ? L(`الميزانية معتمدة بتاريخ ${current.approvedAt}. يمكن تعديلها في أي وقت ضمن سقف التكاليف.`, `Budget approved on ${current.approvedAt}. It can be adjusted any time within the cost ceiling.`)
-              : L(
-                  'لم تُعتمد الميزانية بعد. اعتمادها يسبق إسناد المقاولين وإضافة المواد والتوريد، حتى تقارن كل سعر مقاول أو عرض مورد بها.',
-                  'Not approved yet. Approve it before assigning contractors, adding materials or recording supplies, so every price can be judged against it.'
-                )}
+              ? L(`معتمدة بتاريخ ${current.approvedAt}`, `Approved on ${current.approvedAt}`)
+              : L('غير معتمدة', 'Not approved')}
           </div>
         )}
 
@@ -248,7 +245,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
                 {overAllocated ? L('التوزيع يتجاوز سقف التكاليف', 'Allocation exceeds the cost ceiling') : L('غير موزّع', 'Unallocated')}
               </div>
               {!overAllocated && unallocatedPct > 0.005 && (
-                <div className="text-[11px] font-normal text-slate-500">{L('احتياطي محمي؛ يبقى ربحاً إن لم يُوزَّع', 'Protected reserve; stays profit unless allocated')}</div>
+                <div className="text-[11px] font-normal text-slate-500">{L('احتياطي', 'Reserve')}</div>
               )}
             </div>
             <span className={`font-mono-num text-sm ${overAllocated ? 'text-red-700' : 'text-slate-700'}`}>
@@ -262,9 +259,6 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
             <div className="flex items-center justify-between gap-3 py-3 font-semibold">
               <div>
                 <div className="text-sm text-slate-900">{L('صافي الربح التقديري', 'Estimated net profit')}</div>
-                <div className="text-[11px] font-normal text-slate-500">
-                  {L('بهذا التوزيع، مع ما سُعِّر وصُرف حتى الآن', 'With this split and everything priced and spent so far')}
-                </div>
               </div>
               <span className={`font-mono-num text-sm ${preview.isProfitBelowTarget ? 'text-red-700' : 'text-emerald-700'}`}>
                 {formatNumber(preview.projectedProfitExclVat)} · {preview.projectedProfitPct.toFixed(1)}%
@@ -277,8 +271,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             {L(
-              `مجموع الميزانيات يتجاوز سقف التكاليف بـ ${formatNumber(amount(-unallocatedPct))}. خفّض أحد البنود أو الربح المستهدف حتى تتمكن من الاعتماد.`,
-              `The budgets exceed the cost ceiling by ${formatNumber(amount(-unallocatedPct))}. Lower one of them or the target profit to approve.`
+              `مجموع الميزانيات يتجاوز سقف التكاليف بـ ${formatNumber(amount(-unallocatedPct))}.`,
+              `The budgets exceed the cost ceiling by ${formatNumber(amount(-unallocatedPct))}.`
             )}
           </div>
         )}

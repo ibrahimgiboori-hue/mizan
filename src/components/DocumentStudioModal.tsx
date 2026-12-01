@@ -1136,7 +1136,7 @@ export function DocumentStudioModal({
                       rows={3}
                       value={customIntro}
                       onChange={(e) => setCustomIntro(e.target.value)}
-                      placeholder={L('يُترك فارغاً لاستخدام الصيغة الرسمية التلقائية...', 'Leave blank for formal default text...')}
+                      placeholder={L('اتركه فارغاً لاستخدام الصيغة الرسمية', 'Leave blank for the standard wording')}
                       className={`${INPUT_CLS} text-xs`}
                     />
                   </div>

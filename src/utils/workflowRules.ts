@@ -114,8 +114,8 @@ export function evaluateStep(
       return {
         id,
         done: isBudgetReady(state),
-        missingAr: 'لم تُعتمد ميزانية المشروع بعد. وزّع سقف التكاليف على المواد والمصنعية والمعدات والعُهد ثم اعتمدها.',
-        missingEn: 'The project budget is not approved yet. Split the cost ceiling across materials, labor, equipment and petty cash, then approve it.',
+        missingAr: 'لم تُعتمد ميزانية المشروع بعد.',
+        missingEn: 'The project budget is not approved yet.',
         fix: { tab: 'overview', intent: 'open_budget', actionLabelAr: 'ضبط ميزانية المشروع', actionLabelEn: 'Set the budget' },
       };
 

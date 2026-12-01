@@ -1690,12 +1690,6 @@ export function AccountsModule({
             />
             <span>
               <span className="font-semibold">{L('مسجّل في ضريبة القيمة المضافة', 'VAT registered')}</span>
-              <span className="block text-slate-500 mt-0.5">
-                {L(
-                  'إذا لم يكن مسجلاً (مثل أغلب الأفراد) تُحسب مستحقاته بدون إضافة 15%.',
-                  'If not registered (most individuals), dues are calculated without the 15%.'
-                )}
-              </span>
             </span>
           </label>
 

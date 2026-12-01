@@ -837,27 +837,11 @@ export function BoqModule({
                 <div className="font-mono-num">
                   {lang === 'ar' ? `سقف سعر المقاول: ${formatNumber(formCeiling)}` : `Contractor rate ceiling: ${formatNumber(formCeiling)}`}
                 </div>
-                <div>
-                  {lang === 'ar'
-                    ? `حصة المواد والمصنعية من سعر المالك ${formCeilingInfo.directPct}% (بعد الربح المستهدف ${formCeilingInfo.profitPct}% وميزانيتي المعدات والعُهد)`
-                    : `Materials + labor share of the owner's rate: ${formCeilingInfo.directPct}% (after the ${formCeilingInfo.profitPct}% target profit and the equipment and petty-cash budgets)`}
-                  {formCeilingInfo.materialUnitCost > 0 &&
-                    (lang === 'ar'
-                      ? `، ناقص تكلفة المواد ${formatNumber(formCeilingInfo.materialUnitCost)} للوحدة.`
-                      : `, less material cost of ${formatNumber(formCeilingInfo.materialUnitCost)} per unit.`)}
-                </div>
-                {formAwaitingMaterials && (
-                  <div className="font-medium text-amber-700">
-                    {lang === 'ar'
-                      ? 'مواد البند غير مسعّرة؛ السعر مبدئي، ويُخفَّض تلقائياً بتكلفة المواد عند تسعيرها.'
-                      : 'Materials are not priced yet; the rate is provisional and is reduced by their cost once priced.'}
-                  </div>
-                )}
                 {formOverCeiling && (
                   <div className="font-medium text-amber-700">
                     {lang === 'ar'
-                      ? `يتجاوز السقف بمبلغ ${formatNumber(formLaborRate - formCeiling)} للوحدة، ويُخصم الفرق من هامش الربح.`
-                      : `${formatNumber(formLaborRate - formCeiling)} per unit above the ceiling; the difference reduces the profit margin.`}
+                      ? `أعلى من السقف بـ ${formatNumber(formLaborRate - formCeiling)} للوحدة`
+                      : `${formatNumber(formLaborRate - formCeiling)} per unit above the ceiling`}
                   </div>
                 )}
               </div>
@@ -1034,8 +1018,8 @@ export function BoqModule({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs bg-slate-50 border border-slate-200 rounded-lg">
               <span className="text-slate-700 leading-relaxed">
                 {lang === 'ar'
-                  ? 'إسناد المقاول والمورد يأتي بعد اعتماد ميزانية المشروع، حتى تقارن سعر كل مقاول وعرض كل مورد بالميزانية. احفظ البنود بكمياتها وأسعار المالك أولاً.'
-                  : 'Contractors and suppliers are assigned after the project budget is approved, so each price can be judged against it. Save the items with owner quantities and rates first.'}
+                  ? 'يُسند المقاول والمورد بعد اعتماد ميزانية المشروع.'
+                  : 'Contractors and suppliers are assigned after the project budget is approved.'}
               </span>
               {onOpenBudgetPolicy && (
                 <button
@@ -1574,11 +1558,11 @@ export function BoqModule({
                       <div className={`mt-1 text-[11px] ${waiting ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
                         {lang === 'ar'
                           ? waiting
-                            ? 'اترك الحقل فارغاً للإبقاء على التسعير التلقائي؛ يُخفَّض السعر بتكلفة المواد عند تسعيرها.'
-                            : 'اترك الحقل فارغاً للإبقاء على التسعير التلقائي وفق السقف.'
+                            ? 'اتركه فارغاً للتسعير التلقائي.'
+                            : 'اتركه فارغاً للتسعير التلقائي.'
                           : waiting
-                          ? 'Leave blank to keep automatic pricing; the rate is reduced by the material cost once priced.'
-                          : 'Leave blank to keep automatic pricing at the ceiling.'}
+                          ? 'Leave blank for automatic pricing.'
+                          : 'Leave blank for automatic pricing.'}
                       </div>
                     );
                   })()}
