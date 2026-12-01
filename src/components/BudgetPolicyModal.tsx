@@ -168,8 +168,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
             {L('مخصصات خارج جدول الكميات', 'Allowances outside the BOQ')}
             <div className="mt-0.5 font-normal text-[11px] text-slate-500">
               {L(
-                'يحجزها سعر المقاول التلقائي من سعر المالك، وتُحسب تكلفةً عند صرفها فقط.',
-                "The automatic contractor rate keeps them out of the owner's rate; they count as cost only when spent."
+                'محجوزة من البداية: سعر المقاول التلقائي يتركها، والربح المتوقع يخصمها. الصرف منها لا ينقص الربح، والتجاوز فقط ينقصه، وما يتبقى يرجع ربحاً عند إغلاق المشروع.',
+                'Reserved from the start: the automatic contractor rate leaves them out and expected profit deducts them. Spending within them does not lower profit, only an overrun does; what is left returns to profit when the project closes.'
               )}
             </div>
           </div>
@@ -177,7 +177,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <Row label={L('العهد والمصروفات', 'Petty cash')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} />
           <Row label={L('أخرى', 'Other')} value={amount(otherPct)} percent={otherPct} onChange={setOtherPct} />
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
-            <span className="text-sm text-slate-900">{L('الربح لو صُرفت المخصصات كاملة', 'Profit if allowances are fully spent')}</span>
+            <span className="text-sm text-slate-900">{L('الربح المتوقع بعد المخصصات', 'Expected profit after allowances')}</span>
             <span
               className={`font-mono-num text-sm ${
                 profitAfterAllowances < 0 || overCeiling ? 'text-red-700' : belowTargetAfterAllowances ? 'text-amber-700' : 'text-emerald-700'
@@ -192,8 +192,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             {L(
-              'تكلفة جدول الكميات مع المخصصات أعلى من سقف التكاليف؛ لو صُرفت المخصصات كاملة ينزل الربح تحت المستهدف.',
-              'BOQ cost plus allowances exceeds the cost ceiling; if allowances are fully spent, profit drops below target.'
+              'تكلفة جدول الكميات مع المخصصات أعلى من سقف التكاليف، فالربح المتوقع أقل من المستهدف. السبب غالباً سعر مقاول أعلى من السقف التلقائي.',
+              'BOQ cost plus allowances exceeds the cost ceiling, so expected profit is below target — usually a contractor rate above the automatic ceiling.'
             )}
           </div>
         )}

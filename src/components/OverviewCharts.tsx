@@ -40,10 +40,11 @@ const Box = ({ color }: { color: string }) => (
  */
 export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: ProjectBudgetControlSummary }) {
   const ar = lang === 'ar';
-  const rows: Array<{ key: string; cap: number; actual: number; forecast: number; exceeded: boolean }> = budget.buckets
+  const rows: Array<{ key: string; cap: number; actual: number; forecast: number; exceeded: boolean; allowance?: boolean }> = budget.buckets
     .map((b) => {
       const forecast = b.actualAmountExclVat + b.reservedRemainingExclVat;
-      return { key: b.key, cap: b.capAmountExclVat, actual: b.actualAmountExclVat, forecast, exceeded: b.isExceeded };
+      const allowance = b.key === 'equipment' || b.key === 'pettyCash' || b.key === 'other';
+      return { key: b.key, cap: b.capAmountExclVat, actual: b.actualAmountExclVat, forecast, exceeded: b.isExceeded, allowance };
     })
     .filter((r) => r.cap > 0 || r.forecast > 0);
   rows.push({
@@ -69,9 +70,14 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
       <div className="space-y-3">
         {rows.map((r) => {
           const scale = Math.max(r.cap, r.forecast, r.actual, 1);
-          const pctOfCap = r.cap > 0 ? (r.forecast / r.cap) * 100 : 0;
+          // Allowances are reserved in full, so their percentage shows how much of it is spent
+          const pctOfCap = r.cap > 0 ? ((r.allowance ? r.actual : r.forecast) / r.cap) * 100 : 0;
           const label = r.key === 'total' ? (ar ? 'إجمالي التكاليف' : 'Total cost') : ar ? BUCKET_LABEL[r.key][0] : BUCKET_LABEL[r.key][1];
-          const tip = ar
+          const tip = r.allowance
+            ? ar
+              ? `${label}: مصروف ${formatNumber(r.actual, 0)} من المخصص ${formatNumber(r.cap, 0)}`
+              : `${label}: spent ${formatNumber(r.actual, 0)} of the ${formatNumber(r.cap, 0)} allowance`
+            : ar
             ? `${label}: مصروف ${formatNumber(r.actual, 0)} · متوقع ${formatNumber(r.forecast, 0)} · الحد ${formatNumber(r.cap, 0)}`
             : `${label}: spent ${formatNumber(r.actual, 0)} · expected ${formatNumber(r.forecast, 0)} · limit ${formatNumber(r.cap, 0)}`;
           return (

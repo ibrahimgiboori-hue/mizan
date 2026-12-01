@@ -607,7 +607,9 @@ export function computeBudgetControlSummary(
     capPct: number,
     actualAmountExclVat: number,
     estimateExclVat: number,
-    capAmountOverride?: number
+    capAmountOverride?: number,
+    /** Allowance buckets: usage is what was spent, not the reserve */
+    spendBased = false
   ): BudgetBucketStatus & { forecastExclVat: number } => {
     const capAmountExclVat = round2(capAmountOverride ?? contractValueExclVat * (capPct / 100));
     const forecastExclVat = isProjectClosed
@@ -619,14 +621,15 @@ export function computeBudgetControlSummary(
       contractValueExclVat > 0
         ? round2((actualAmountExclVat / contractValueExclVat) * 100)
         : 0;
+    const usedExclVat = spendBased ? actualAmountExclVat : forecastExclVat;
     const utilizationPct =
       capAmountExclVat > 0
-        ? round2((forecastExclVat / capAmountExclVat) * 100)
-        : forecastExclVat > 0
+        ? round2((usedExclVat / capAmountExclVat) * 100)
+        : usedExclVat > 0
         ? 999
         : 0;
     const isExceeded = contractValueExclVat > 0 && forecastExclVat > capAmountExclVat + 0.01;
-    const isWarning = !isExceeded && utilizationPct >= 85 && forecastExclVat > 0;
+    const isWarning = !isExceeded && utilizationPct >= 85 && usedExclVat > 0;
     return {
       key,
       capPct,
@@ -644,14 +647,17 @@ export function computeBudgetControlSummary(
 
   const pctOfContract = (amount: number) =>
     contractValueExclVat > 0 ? round2((amount / contractValueExclVat) * 100) : 0;
+  const pctOfContractAmount = (pct: number) => round2(contractValueExclVat * (pct / 100));
   const rawBuckets = [
     // Materials and labor: the limit is what was priced in the BOQ, not a fixed percentage
     makeBucket('materials', pctOfContract(plannedMaterials), materialsActual, plannedMaterials, plannedMaterials),
     makeBucket('labor', pctOfContract(plannedLabor), laborActual, plannedLabor, plannedLabor),
-    // Costs outside the BOQ count only when actually incurred; their policy % is an alert limit
-    makeBucket('equipment', policy.equipmentCapPct, equipmentActual, equipmentActual),
-    makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual, pettyCashActual),
-    makeBucket('other', policy.otherCapPct, otherExpenseExcl, otherExpenseExcl),
+    // Costs outside the BOQ: their allowance is reserved from the start (the automatic contractor
+    // rate leaves room for it), so spending within it does not move the forecast — only an overrun
+    // does. Whatever is left unspent is released into profit when the project closes.
+    makeBucket('equipment', policy.equipmentCapPct, equipmentActual, pctOfContractAmount(policy.equipmentCapPct), undefined, true),
+    makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual, pctOfContractAmount(policy.pettyCashCapPct), undefined, true),
+    makeBucket('other', policy.otherCapPct, otherExpenseExcl, pctOfContractAmount(policy.otherCapPct), undefined, true),
   ];
   const buckets: BudgetBucketStatus[] = rawBuckets.map(({ forecastExclVat: _f, ...b }) => b);
 

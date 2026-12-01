@@ -42,11 +42,34 @@ describe('budget & profit', () => {
     expect(computeBudgetControlSummary(project()).actualTotalCostExclVat).toBe(0);
   });
 
-  it('projected profit follows the BOQ estimate, not the policy target', () => {
+  it('projected profit = contract − BOQ cost − allowances', () => {
     const s = project();
     s.materialRecipes[0].approvedUnitPriceExclVat = 10;
-    // contract 100,000; materials 10,000; labor 20,000; limits outside the BOQ are not costs until spent
-    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(70000);
+    // contract 100,000; materials 10,000; labor 20,000; allowances 15% (equipment, petty, other) = 15,000
+    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(55000);
+  });
+
+  it('an equipment rental within its allowance does not lower projected profit', () => {
+    const s = project();
+    s.materialRecipes[0].approvedUnitPriceExclVat = 10;
+    // 600 rent against a 5,000 allowance: already reserved
+    s.equipmentRentals = [{ id: 'r', equipmentName: 'رافعة', lessorName: 'L', startDate: '2026-01-01', returnDate: '2026-01-03', rateType: 'daily', rateExclVat: 200, payments: [], notes: '' }];
+    const b = computeBudgetControlSummary(s, '2026-01-10');
+    expect(b.actualTotalCostExclVat).toBe(600);
+    expect(b.projectedProfitExclVat).toBe(55000);
+    const eq = b.buckets.find((x) => x.key === 'equipment')!;
+    expect(eq.utilizationPct).toBe(12); // 600 of 5,000 spent
+    expect(eq.reservedRemainingExclVat).toBe(4400);
+    // Only the part above the allowance lowers it
+    s.equipmentRentals[0].rateExclVat = 2000; // 6,000 → 1,000 over
+    expect(computeBudgetControlSummary(s, '2026-01-10').projectedProfitExclVat).toBe(54000);
+  });
+
+  it('closing releases the unspent allowances into profit', () => {
+    const s = project();
+    s.materialRecipes[0].approvedUnitPriceExclVat = 10;
+    s.projectInfo.projectStatus = 'completed';
+    expect(computeBudgetControlSummary(s).projectedProfitExclVat).toBe(100000);
   });
 
   it('actual overspend above estimate lowers projected profit', () => {
@@ -58,7 +81,7 @@ describe('budget & profit', () => {
     }];
     const sum = computeBudgetControlSummary(s);
     expect(sum.actualTotalCostExclVat).toBe(40000);
-    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000);
+    expect(sum.forecastTotalCostExclVat).toBe(40000 + 20000 + 15000);
   });
 
   it('closed project profit = contract - actual cost', () => {
@@ -211,6 +234,7 @@ describe('budget limits follow what was priced', () => {
 
   it('a profitable labor item is not flagged as over its labor budget', () => {
     const s = laborItem();
+    s.projectInfo.budgetPolicy = { minProfitPct: 25, maxTotalCostPct: 75, materialsCapPct: 0, laborCapPct: 0, equipmentCapPct: 0, pettyCashCapPct: 0, otherCapPct: 0 };
     const b = computeBudgetControlSummary(s);
     const labor = b.buckets.find((x) => x.key === 'labor')!;
     expect(labor.capAmountExclVat).toBe(210000);
@@ -219,6 +243,14 @@ describe('budget limits follow what was priced', () => {
     expect(b.isProfitBelowTarget).toBe(false);
     expect(computeBoqItemMetrics(s.boqItems[0], s).riskLevel).toBe('safe');
     expect(computeProjectAlerts(s, '2026-01-02').some((a) => a.category === 'budget' || a.category === 'boq_risk' && a.severity === 'critical')).toBe(false);
+  });
+
+  it('a 30% item does not cover a 25% target once 15% allowances are reserved', () => {
+    const s = laborItem();
+    const b = computeBudgetControlSummary(s);
+    expect(b.buckets.find((x) => x.key === 'labor')!.isExceeded).toBe(false);
+    expect(b.projectedProfitExclVat).toBe(45000); // 300,000 − 210,000 − 45,000
+    expect(b.isProfitBelowTarget).toBe(true);
   });
 
   it('labor is over budget only when paying more than priced', () => {
@@ -269,15 +301,18 @@ describe('auto contractor rate (labor ceiling)', () => {
     expect(getLaborCeilingRate(s, s.boqItems[0])).toBe(0);
   });
 
-  it('leaves the target profit after the allowances are spent', () => {
+  it('keeps the target profit while spending stays within the allowances', () => {
     const s = syncAutoLaborRates(pricing());
     const m = computeBoqItemMetrics(s.boqItems[0], s);
     expect(m.expectedProfitExclVat).toBe(40000); // 1000 × 100 × (25% + 15%)
-    // Spend the whole 15% allowance: 25% remains
-    s.pettyCashExpenses = [
-      { id: 'e', custodyId: 'c', date: '2026-01-01', category: 'نقل', description: '', receiptRef: '', notes: '', amountExclVat: 15000 },
-    ];
     expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(25);
+    const expense = (amountExclVat: number) => ({
+      id: 'e', custodyId: 'c', date: '2026-01-01', category: 'نقل', description: '', receiptRef: '', notes: '', amountExclVat,
+    });
+    s.pettyCashExpenses = [expense(5000)]; // the whole petty-cash allowance
+    expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(25);
+    s.pettyCashExpenses = [expense(15000)]; // 10,000 above it
+    expect(computeBudgetControlSummary(s).projectedProfitPct).toBe(15);
   });
 
   it('marks a Supply & Install rate provisional until its materials are entered', () => {
