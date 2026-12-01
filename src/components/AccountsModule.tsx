@@ -61,6 +61,7 @@ import {
   computeClientCollectionsSummary,
   computeContractorSettlementSummary,
   formatInstallmentLabel,
+  splitOwnerReceipt,
 } from '../utils/settlementLedger';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
@@ -936,6 +937,44 @@ export function AccountsModule({
                 )}
               </span>
             </div>
+            {!isEdit && clientReceiptAmount > 0 && (() => {
+              // Where this payment goes: VAT, back to your pocket, costs and dues, profit
+              const sp = splitOwnerReceipt(state, clientReceiptAmount);
+              const rows: Array<{ label: string; value: number; cls: string; note?: string }> = [
+                { label: L('ضريبة القيمة المضافة (للهيئة)', 'VAT (for the authority)'), value: sp.vat, cls: 'text-slate-600' },
+                ...(sp.repaysPocket > 0.005
+                  ? [{ label: L('يرجّع لك ما دفعته من جيبك', 'Pays back what you paid yourself'), value: sp.repaysPocket, cls: 'text-red-700' }]
+                  : []),
+                {
+                  label: L('للتكاليف والمستحقات', 'For costs and dues'),
+                  value: sp.costs,
+                  cls: 'text-slate-900',
+                },
+                { label: L('ربح تقدر تسحبه', 'Profit you can take'), value: sp.profit, cls: 'text-emerald-700' },
+              ];
+              return (
+                <div className="pt-3 mt-1 border-t-2 border-slate-200 space-y-2">
+                  <div className="font-bold text-slate-900">{L('وين تروح هذه الدفعة؟', 'Where this payment goes')}</div>
+                  {rows.map((r) => (
+                    <div key={r.label} className="flex items-center justify-between">
+                      <span className={r.cls === 'text-slate-600' ? 'text-slate-600' : `font-semibold ${r.cls}`}>{r.label}</span>
+                      <span className={`font-mono-num font-semibold ${r.cls}`}>{formatCurrency(r.value, currency)}</span>
+                    </div>
+                  ))}
+                  <div className="text-[11px] text-slate-500 leading-relaxed">
+                    {sp.after.selfFundedExclVat > 0.005
+                      ? L(
+                          `بعد هذه الدفعة يبقى لك على المشروع ${formatCurrency(sp.after.selfFundedExclVat, currency)} دفعتها من جيبك.`,
+                          `After this payment the project still owes you ${formatCurrency(sp.after.selfFundedExclVat, currency)} you paid yourself.`
+                        )
+                      : L(
+                          `بعد هذه الدفعة: ربح متاح ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، وللتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}.`,
+                          `After this payment: profit available ${formatCurrency(sp.after.profitAvailableExclVat, currency)}, kept for costs ${formatCurrency(sp.after.keepForCostsExclVat, currency)}.`
+                        )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         }
       >

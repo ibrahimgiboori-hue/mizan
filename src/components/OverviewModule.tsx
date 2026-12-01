@@ -21,8 +21,9 @@ import {
   round2,
 } from '../utils/calculations';
 import { computeReportEligibility } from '../utils/reportEligibility';
-import { computeContractorSettlementSummary } from '../utils/settlementLedger';
+import { computeContractorSettlementSummary, computeProjectCashAllocation } from '../utils/settlementLedger';
 import { BudgetLimitsChart, ProgressSupplyChart } from './OverviewCharts';
+import { ProjectCashCard } from './ProjectCashCard';
 import { ContractTermsDrawer } from './ContractTermsDrawer';
 import { LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
@@ -60,6 +61,7 @@ export function OverviewModule({
   const boqMetrics = computeAllBoqMetrics(state);
   const [termsOpen, setTermsOpen] = useState(false);
   const budgetSummary = useMemo(() => computeBudgetControlSummary(state), [state]);
+  const cashAllocation = useMemo(() => computeProjectCashAllocation(state), [state]);
   const reportEligibility = useMemo(() => computeReportEligibility(state), [state]);
 
   const [alertCategoryFilter, setAlertCategoryFilter] = useState<'all' | ProjectAlertCategory>('all');
@@ -327,6 +329,8 @@ export function OverviewModule({
           },
         ]}
       />
+
+      {budgetSummary.contractValueExclVat > 0 && <ProjectCashCard lang={lang} cash={cashAllocation} />}
 
       {budgetSummary.contractValueExclVat > 0 && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">

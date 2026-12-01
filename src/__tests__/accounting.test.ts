@@ -18,7 +18,9 @@ import {
 import {
   computeClientCollectionsSummary,
   computeContractorSettlementSummary,
+  computeProjectCashAllocation,
   computeProjectCashPosition,
+  splitOwnerReceipt,
 } from '../utils/settlementLedger';
 import { normalizeWorkspace } from '../utils/storage';
 
@@ -361,5 +363,66 @@ describe('auto contractor rate (labor ceiling)', () => {
   it('existing items without a mode keep their price', () => {
     const s = project(); // laborRateMode undefined
     expect(syncAutoLaborRates(s)).toBe(s);
+  });
+});
+
+describe("owner's money: costs, profit or own pocket", () => {
+  // Contract 100,000 · materials 30,000 · labor 40,000 · expected profit 30,000 (30%), no allowances
+  const cashProject = (): ProjectState => {
+    const s = project();
+    s.boqItems[0].laborUnitRate = 40;
+    s.projectInfo.budgetPolicy = { minProfitPct: 30, maxTotalCostPct: 70, materialsCapPct: 0, laborCapPct: 0, equipmentCapPct: 0, pettyCashCapPct: 0, otherCapPct: 0 };
+    return s;
+  };
+
+  it('a payment before any owner money comes from your own pocket', () => {
+    const s = cashProject();
+    s.subcontractorPayments = [{ id: 'p', date: '2026-01-05', subcontractorName: 'A', amountInclVat: 23000, note: '' }];
+    const c = computeProjectCashAllocation(s);
+    expect(c.marginRate).toBe(0.3);
+    expect(c.paidExclVat).toBe(20000);
+    expect(c.selfFundedExclVat).toBe(20000);
+    expect(c.profitAvailableExclVat).toBe(0);
+  });
+
+  it('an owner payment first pays you back, then splits between costs and profit', () => {
+    const s = cashProject();
+    s.subcontractorPayments = [{ id: 'p', date: '2026-01-05', subcontractorName: 'A', amountInclVat: 23000, note: '' }];
+    const sp = splitOwnerReceipt(s, 57500); // 50,000 + VAT
+    expect(sp.vat).toBe(7500);
+    expect(sp.repaysPocket).toBe(20000);
+    expect(sp.profit).toBe(15000); // 30% of 50,000
+    expect(sp.costs).toBe(15000);
+    expect(sp.after.keepForCostsExclVat).toBe(15000);
+    expect(sp.after.vatDueInclVat).toBe(7500 - 3000);
+  });
+
+  it('profit waits until the dues owed now are covered', () => {
+    const s = cashProject();
+    s.clientReceipts = [{ id: 'r', date: '2026-01-10', amountInclVat: 23000, note: '' }]; // 20,000
+    s.progressMeasurements = [{ id: 'm', date: '2026-01-06', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 400, notes: '' }];
+    // Contractor earned 16,000 (+VAT) and nothing is paid: 20,000 in hand, 16,000 owed
+    const c = computeProjectCashAllocation(s);
+    expect(c.duesExclVat).toBe(16000);
+    expect(c.profitAvailableExclVat).toBe(4000); // not the full 6,000 profit share
+    expect(c.keepForCostsExclVat).toBe(16000);
+    expect(c.duesUncoveredExclVat).toBe(0);
+  });
+
+  it('at the end the whole expected profit is available', () => {
+    const s = cashProject();
+    s.clientReceipts = [{ id: 'r', date: '2026-02-01', amountInclVat: 115000, note: '' }];
+    s.subcontractorPayments = [{ id: 'p', date: '2026-01-05', subcontractorName: 'A', amountInclVat: 46000, note: '' }];
+    s.supplyDeliveries = [{
+      id: 'd', date: '2026-01-02', boqItemId: 'b1', materialId: 'm1', deliveredQty: 1000,
+      actualUnitPriceExclVat: 30, supplierName: 'S', isAlternativeSupplier: false,
+      paymentMethod: 'Single Payment', payments: [{ id: 'x', date: '2026-01-03', amountInclVat: 34500, note: '' }], notes: '',
+    }];
+    s.progressMeasurements = [{ id: 'm', date: '2026-01-06', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 1000, notes: '' }];
+    const c = computeProjectCashAllocation(s);
+    expect(c.netCashExclVat).toBe(30000);
+    expect(c.profitAvailableExclVat).toBe(30000);
+    expect(c.costRecordedExclVat).toBe(70000);
+    expect(c.costBudgetExclVat).toBe(70000);
   });
 });

@@ -1,8 +1,11 @@
 import { Language, ProjectState } from '../types';
 import {
+  computeBudgetControlSummary,
   computeEquipmentRentalMetrics,
   computeSupplyMetrics,
   expenseInclVat,
+  getExpenseAmounts,
+  getPartnerVatRate,
   getBillableQtyMap,
   getContractTerms,
   getMeasurementPayable,
@@ -589,4 +592,142 @@ export function computeProjectCashPosition(state: ProjectState): ProjectCashPosi
     retentionHeldByClientInclVat: terms.retentionReleased ? 0 : client.totalRetentionInclVat,
     payableInclVat: round2(supplierDue + contractorDue + owedToSupervisors),
   };
+}
+
+/**
+ * Where the owner's money went — everything before VAT.
+ *
+ * Every riyal from the owner carries the project's expected margin: with a 30% expected profit,
+ * 30% of each receipt is profit and 70% pays for costs. Profit only becomes available once the
+ * costs already paid and the dues owed right now are covered; if more was paid than received,
+ * the difference came out of the owner's (company's) own pocket.
+ */
+export interface ProjectCashAllocation {
+  contractExclVat: number;
+  /** Expected profit share of every receipt (0–1) */
+  marginRate: number;
+  /** Expected total cost of the project and how much of it is recorded so far */
+  costBudgetExclVat: number;
+  costRecordedExclVat: number;
+  receivedInclVat: number;
+  receivedExclVat: number;
+  paidInclVat: number;
+  paidExclVat: number;
+  /** Owed right now to suppliers, lessors, contractors and supervisors */
+  duesExclVat: number;
+  /** received − paid */
+  netCashExclVat: number;
+  /** Paid above what the owner has paid so far */
+  selfFundedExclVat: number;
+  /** Profit share of the receipts */
+  profitShareExclVat: number;
+  /** Profit that can be taken now without leaving costs or dues uncovered */
+  profitAvailableExclVat: number;
+  /** Project money to keep for dues and coming costs */
+  keepForCostsExclVat: number;
+  /** Dues that the project money in hand cannot pay */
+  duesUncoveredExclVat: number;
+  /** Output VAT on receipts − input VAT on payments (negative = refundable) */
+  vatDueInclVat: number;
+}
+
+export function computeProjectCashAllocation(
+  state: ProjectState,
+  extraReceiptInclVat = 0
+): ProjectCashAllocation {
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  const terms = getContractTerms(state);
+  const client = computeClientCollectionsSummary(state);
+  const budget = computeBudgetControlSummary(state);
+  const supplies = computeSupplyMetrics(state);
+  const rentals = computeEquipmentRentalMetrics(state);
+  const exclShare = (m: { totalExclVat: number; totalInclVat: number }) =>
+    m.totalInclVat > 0 ? m.totalExclVat / m.totalInclVat : 1;
+
+  // In: owner receipts + advance
+  const receivedInclVat = round2(client.totalCollectedInclVat + terms.advanceReceivedInclVat + Math.max(0, extraReceiptInclVat));
+  const receivedExclVat = round2(receivedInclVat / (1 + vatRate));
+
+  // Out: suppliers and lessors (VAT share taken from each invoice)
+  let paidIncl = 0;
+  let paidExcl = 0;
+  let duesExcl = 0;
+  for (const m of [...supplies, ...rentals]) {
+    paidIncl += m.paidAmountInclVat;
+    paidExcl += m.paidAmountInclVat * exclShare(m);
+    duesExcl += m.remainingBalanceInclVat * exclShare(m);
+  }
+  // Contractors (individuals and non-registered companies charge no VAT)
+  for (const p of state.subcontractorPayments ?? []) {
+    const v = getPartnerVatRate(state, 'subcontractor', p.subcontractorName);
+    paidIncl += p.amountInclVat;
+    paidExcl += p.amountInclVat / (1 + v);
+  }
+  const contractorNames = new Set(state.progressMeasurements.map((p) => p.subcontractorName.trim()).filter(Boolean));
+  for (const n of contractorNames) {
+    const due = Math.max(0, computeContractorSettlementSummary(state, n).netBalanceInclVat);
+    duesExcl += due / (1 + getPartnerVatRate(state, 'subcontractor', n));
+  }
+  // Petty cash: money handed to supervisors is out; VAT is known only for receipts already spent
+  const pettyOut =
+    state.pettyCashCustodies
+      .filter((c) => !c.isHandover && !c.id.startsWith('cust-xfer-'))
+      .reduce((s, c) => s + c.issuedAmountInclVat, 0) -
+    state.pettyCashCustodies.reduce((s, c) => s + (c.returnedAmountInclVat ?? 0), 0) +
+    state.pettyCashCustodies.reduce((s, c) => s + (c.reimbursedAmountInclVat ?? 0), 0);
+  const pettyVat = state.pettyCashExpenses.reduce((s, e) => s + getExpenseAmounts(e, vatRate).vat, 0);
+  paidIncl += pettyOut;
+  paidExcl += pettyOut - pettyVat;
+  for (const c of state.pettyCashCustodies) {
+    if (c.status === 'Settled') continue;
+    const exps = state.pettyCashExpenses.filter((e) => e.custodyId === c.id);
+    const spentIncl = exps.reduce((s, e) => s + expenseInclVat(e, vatRate), 0);
+    const spentExcl = exps.reduce((s, e) => s + e.amountExclVat, 0);
+    const owed = Math.max(0, spentIncl - c.issuedAmountInclVat);
+    if (owed > 0) duesExcl += spentIncl > 0 ? (owed * spentExcl) / spentIncl : owed;
+  }
+
+  const paidExclVat = round2(paidExcl);
+  const paidInclVat = round2(paidIncl);
+  const duesExclVat = round2(duesExcl);
+  const contract = budget.contractValueExclVat;
+  const marginRate = contract > 0 ? Math.max(0, Math.min(1, budget.projectedProfitExclVat / contract)) : 0;
+
+  const netCashExclVat = round2(receivedExclVat - paidExclVat);
+  const selfFundedExclVat = round2(Math.max(0, -netCashExclVat));
+  const profitShareExclVat = round2(receivedExclVat * marginRate);
+  const profitAvailableExclVat = round2(Math.max(0, Math.min(netCashExclVat - duesExclVat, profitShareExclVat)));
+  const keepForCostsExclVat = round2(Math.max(0, netCashExclVat - profitAvailableExclVat));
+  const duesUncoveredExclVat = round2(Math.max(0, duesExclVat - Math.max(0, netCashExclVat)));
+
+  return {
+    contractExclVat: contract,
+    marginRate,
+    costBudgetExclVat: budget.forecastTotalCostExclVat,
+    costRecordedExclVat: budget.actualTotalCostExclVat,
+    receivedInclVat,
+    receivedExclVat,
+    paidInclVat,
+    paidExclVat,
+    duesExclVat,
+    netCashExclVat,
+    selfFundedExclVat,
+    profitShareExclVat,
+    profitAvailableExclVat,
+    keepForCostsExclVat,
+    duesUncoveredExclVat,
+    vatDueInclVat: round2(receivedInclVat - receivedExclVat - (paidInclVat - paidExclVat)),
+  };
+}
+
+/** How one owner payment splits: VAT, back to the owner's pocket, costs and dues, profit. */
+export function splitOwnerReceipt(state: ProjectState, amountInclVat: number) {
+  const before = computeProjectCashAllocation(state);
+  const after = computeProjectCashAllocation(state, amountInclVat);
+  const excl = round2(after.receivedExclVat - before.receivedExclVat);
+  const vat = round2(Math.max(0, amountInclVat) - excl);
+  const repaysPocket = round2(Math.max(0, before.selfFundedExclVat - after.selfFundedExclVat));
+  const profit = round2(Math.max(0, after.profitAvailableExclVat - before.profitAvailableExclVat));
+  const costs = round2(Math.max(0, excl - repaysPocket - profit));
+  return { vat, repaysPocket, costs, profit, before, after };
 }
