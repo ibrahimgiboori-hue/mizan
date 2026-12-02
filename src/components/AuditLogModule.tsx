@@ -54,9 +54,9 @@ interface AuditLogModuleProps {
   saveStatusText: string;
   onDownloadBackup: () => void;
   onRestoreBackup: (ws: WorkspaceData) => void;
-  demoExists?: boolean;
-  onOpenDemo?: () => void;
-  onResetDemo?: () => void;
+  demos?: Array<{ key: string; title: string; description: string; exists: boolean }>;
+  onOpenDemo?: (key: string) => void;
+  onResetDemo?: (key: string) => void;
 }
 
 export function AuditLogModule({
@@ -77,7 +77,7 @@ export function AuditLogModule({
   saveStatusText,
   onDownloadBackup,
   onRestoreBackup,
-  demoExists = false,
+  demos = [],
   onOpenDemo,
   onResetDemo,
 }: AuditLogModuleProps) {
@@ -400,40 +400,34 @@ export function AuditLogModule({
         </div>
       </form>
 
-      {/* Built-in demo project */}
-      {onOpenDemo && (
+      {/* Built-in demo projects */}
+      {onOpenDemo && demos.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
             <FlaskConical className="w-3.5 h-3.5 text-teal-700" />
-            <h3 className="t-section">{L('المشروع التجريبي', 'Demo project')}</h3>
+            <h3 className="t-section">{L('المشاريع التجريبية', 'Demo projects')}</h3>
           </div>
-          <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <p className="text-sm text-slate-700 leading-relaxed max-w-3xl">
-              {L(
-                'مبنى إداري بقيمة 10 ملايين ريال (يناير – ديسمبر 2026) بكامل عملياته. يُضاف بجانب مشاريعك ولا يغيّر بياناتها.',
-                'A 10M SAR office building (Jan – Dec 2026) with all its operations. Added beside your projects without changing them.'
-              )}
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenDemo}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
-              >
-                {demoExists ? L('فتح المشروع التجريبي', 'Open the demo project') : L('إضافة المشروع التجريبي', 'Add the demo project')}
-              </button>
-              {demoExists && onResetDemo && (
-                <button
-                  type="button"
-                  onClick={onResetDemo}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  {L('إعادته لحالته الأصلية', 'Reset it')}
-                </button>
-              )}
-            </div>
-          </div>
+          <ul className="divide-y divide-slate-200">
+            {demos.map((demo) => (
+              <li key={demo.key} className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-slate-900">{demo.title}</div>
+                  <p className="text-xs text-slate-500 mt-0.5">{demo.description}</p>
+                </div>
+                <div className="flex items-center gap-5 shrink-0">
+                  {demo.exists && onResetDemo && (
+                    <HeaderAction icon={RotateCcw} onClick={() => onResetDemo(demo.key)} label={L('إعادته لحالته الأصلية', 'Reset it')} />
+                  )}
+                  <HeaderAction
+                    icon={FlaskConical}
+                    tone="primary"
+                    onClick={() => onOpenDemo(demo.key)}
+                    label={demo.exists ? L('فتح', 'Open') : L('إضافة', 'Add')}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

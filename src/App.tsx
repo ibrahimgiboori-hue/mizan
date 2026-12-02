@@ -38,7 +38,7 @@ import { SlideDrawer } from './components/ui/ArchitecturalKit';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { FeedbackProvider, useFeedback } from './components/ui/Feedback';
 import { WorkflowGateProvider } from './components/ui/WorkflowGate';
-import { isDemoProject, loadDemoProject } from './utils/demoProject';
+import { DEMO_KEYS, DEMOS, DemoKey, isDemoProject, loadDemoProject } from './utils/demoProject';
 import { LuxuryDocumentSheet } from './components/ui/LuxuryDocumentSheet';
 import { auth } from './firebase';
 import { t } from './i18n';
@@ -2330,8 +2330,9 @@ function MainApp({
   };
 
   // Built-in demo project: added beside the user's projects, never over them
-  const handleOpenDemoProject = async (reset = false) => {
-    const existing = ws.projects.find((p) => isDemoProject(p));
+  const handleOpenDemoProject = async (key: DemoKey, reset = false) => {
+    const demoId = DEMOS[key].id;
+    const existing = ws.projects.find((p) => p.id === demoId);
     if (existing && !reset) {
       setWs((prev) => ({ ...prev, activeId: existing.id }));
       navigate('overview');
@@ -2346,12 +2347,12 @@ function MainApp({
       if (!ok) return;
     }
     try {
-      const { project, partners } = await loadDemoProject();
+      const { project, partners } = await loadDemoProject(key);
       setWs((prev) => ({
         ...prev,
         partners: mergePartnerDirectories(prev.partners, partners),
         projects: existing
-          ? prev.projects.map((p) => (isDemoProject(p) ? project : p))
+          ? prev.projects.map((p) => (p.id === demoId ? project : p))
           : [...prev.projects.filter((p) => !isUntouchedPlaceholder(p)), project],
         activeId: project.id,
       }));
@@ -2694,7 +2695,7 @@ function MainApp({
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               onUpdateProjectInfo={handleUpdateProjectInfo}
               onCreateFirstProject={isUntouchedPlaceholder(activeProject) ? openNewProjectModal : undefined}
-              onOpenDemo={() => void handleOpenDemoProject(false)}
+              onOpenDemo={() => void handleOpenDemoProject('simple', false)}
             />
           )}
           {activeTab === 'boq' && (
@@ -2842,9 +2843,14 @@ function MainApp({
               }
               onDownloadBackup={handleDownloadBackup}
               onRestoreBackup={handleRestoreBackup}
-              demoExists={ws.projects.some((p) => isDemoProject(p))}
-              onOpenDemo={() => void handleOpenDemoProject(false)}
-              onResetDemo={() => void handleOpenDemoProject(true)}
+              demos={DEMO_KEYS.map((key) => ({
+                key,
+                title: lang === 'ar' ? DEMOS[key].titleAr : DEMOS[key].titleEn,
+                description: lang === 'ar' ? DEMOS[key].descriptionAr : DEMOS[key].descriptionEn,
+                exists: ws.projects.some((p) => p.id === DEMOS[key].id),
+              }))}
+              onOpenDemo={(key) => void handleOpenDemoProject(key as DemoKey, false)}
+              onResetDemo={(key) => void handleOpenDemoProject(key as DemoKey, true)}
             />
           )}
         </main>
