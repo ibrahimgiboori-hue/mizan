@@ -89,6 +89,8 @@ interface BoqModuleProps {
   onConsumeAction?: () => void;
 }
 
+type DraftMat = { id: string; materialName: string; unit: string; totalQty: string; priceExcl: number; supplier?: string };
+
 const EMPTY_BOQ_ITEM: Omit<BoqItem, 'id'> = {
   itemCode: '',
   descriptionAr: '',
@@ -172,6 +174,8 @@ export function BoqModule({
     editingMatId: string | null;
   }>({ open: false, boqItemId: '', editingMatId: null });
   const [matQtyMode, setMatQtyMode] = useState<'total' | 'per_unit'>('total');
+  /** Materials typed inside the item form: the item's breakdown into labor and materials */
+  const [draftMats, setDraftMats] = useState<DraftMat[]>([]);
   const [matDrawerForm, setMatDrawerForm] = useState({
     materialName: '',
     unit: '',
@@ -417,6 +421,7 @@ export function BoqModule({
       scopeType: state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : 'Supply & Install',
       laborSplits: undefined,
     });
+    setDraftMats([]);
     setBoqModalOpen(true);
   };
 
@@ -437,6 +442,18 @@ export function BoqModule({
       primarySupplierName: item.primarySupplierName,
       pettyCashUnitAllowance: item.pettyCashUnitAllowance,
     });
+    setDraftMats(
+      state.materialRecipes
+        .filter((m) => m.boqItemId === item.id)
+        .map((m) => ({
+          id: m.id,
+          materialName: m.materialName,
+          unit: m.unit,
+          totalQty: String(round2(item.contractQty * m.qtyPerBoqUnit)),
+          priceExcl: m.approvedUnitPriceExclVat,
+          supplier: m.assignedSupplierName,
+        }))
+    );
     setBoqModalOpen(true);
   };
 
@@ -445,7 +462,10 @@ export function BoqModule({
     if (initialAction.intent === 'add_boq') {
       openAddBoq();
     } else if (initialAction.intent === 'add_material' && initialAction.boqItemId) {
-      openAddMaterialDrawer(initialAction.boqItemId);
+      // The item form holds the whole breakdown: contractor (labor) and materials
+      const target = state.boqItems.find((b) => b.id === initialAction.boqItemId);
+      if (target) openEditBoq(target);
+      else openAddMaterialDrawer(initialAction.boqItemId);
     } else if (initialAction.intent === 'assign_boq' && initialAction.boqItemId) {
       openAssignModal([initialAction.boqItemId]);
     } else if (initialAction.intent === 'edit_boq' && initialAction.boqItemId) {
@@ -465,8 +485,30 @@ export function BoqModule({
   // Contractor rate follows the ceiling while the item is still being priced
   const formHasProgress = !!editingBoq && state.progressMeasurements.some((p) => p.boqItemId === editingBoq.id);
   const formAutoRate = boqForm.laborRateMode === 'auto' && !(boqForm.laborSplits && boqForm.laborSplits.length > 0) && !formHasProgress;
-  const formCeilingInfo = getLaborCeilingBreakdown(state, {
-    id: editingBoq?.id,
+  const formItemId = editingBoq?.id ?? '__new_item__';
+  const formHasMaterials = boqForm.scopeType !== 'Labor Only' && state.projectInfo.projectMode !== 'Labor Only';
+  const draftRecipes: MaterialRecipeItem[] = formHasMaterials
+    ? draftMats
+        .filter((d) => d.materialName.trim() && (Number(d.totalQty) || 0) > 0)
+        .map((d) => ({
+          id: d.id,
+          boqItemId: formItemId,
+          materialName: d.materialName.trim(),
+          unit: d.unit.trim() || (lang === 'ar' ? 'وحدة' : 'Unit'),
+          qtyPerBoqUnit:
+            boqForm.contractQty > 0
+              ? Number(((Number(d.totalQty) || 0) / boqForm.contractQty).toFixed(6))
+              : Number(d.totalQty) || 0,
+          approvedUnitPriceExclVat: d.priceExcl,
+          assignedSupplierName: d.supplier,
+        }))
+    : [];
+  const formState: ProjectState = {
+    ...state,
+    materialRecipes: [...state.materialRecipes.filter((m) => m.boqItemId !== formItemId), ...draftRecipes],
+  };
+  const formCeilingInfo = getLaborCeilingBreakdown(formState, {
+    id: formItemId,
     scopeType: boqForm.scopeType,
     sellRateExclVat: boqForm.sellRateExclVat,
   });
@@ -542,11 +584,40 @@ export function BoqModule({
         )
       );
     }
+    const incompleteMat = formHasMaterials
+      ? draftMats.find((d) => Boolean(d.materialName.trim()) !== (Number(d.totalQty) || 0) > 0)
+      : undefined;
+    if (incompleteMat) {
+      blockers.push(
+        L2(
+          `أكمل بيانات المادة ${incompleteMat.materialName.trim() || ''}: اسم المادة والكمية لكامل البند.`,
+          'Complete the material line: its name and the quantity for the whole item.'
+        )
+      );
+    }
     if (blockers.length > 0) {
       toast(blockers.join(' '), { type: 'error', durationMs: 7000 });
       return;
     }
+    // The item's materials, as typed in the form
+    const savedMats = state.materialRecipes.filter((m) => m.boqItemId === id);
+    const keptIds = new Set(draftRecipes.map((m) => m.id));
+    const removed = formHasMaterials ? savedMats.filter((m) => !keptIds.has(m.id)) : [];
+    for (const m of removed) {
+      if (isDeleteBlocked('material', m.id)) return;
+    }
     onSaveBoqItem(nextItem);
+    for (const m of removed) onDeleteMaterial(m.id);
+    for (const m of draftRecipes) {
+      const before = savedMats.find((x) => x.id === m.id);
+      const changed =
+        !before ||
+        before.materialName !== m.materialName ||
+        before.unit !== m.unit ||
+        Math.abs(before.qtyPerBoqUnit - m.qtyPerBoqUnit) > 1e-9 ||
+        Math.abs(before.approvedUnitPriceExclVat - m.approvedUnitPriceExclVat) > 1e-9;
+      if (changed) onSaveMaterial({ ...m, boqItemId: id });
+    }
     setBoqModalOpen(false);
     setExpandedIds((prev) => ({ ...prev, [id]: true }));
   };
@@ -635,6 +706,7 @@ export function BoqModule({
       laborUnitRate: effectiveLaborRate,
       laborRateMode: formAutoRate ? 'auto' : 'agreed',
       pettyCashUnitAllowance: boqForm.pettyCashUnitAllowance,
+      draftMaterials: formHasMaterials ? draftRecipes : undefined,
     });
 
     return (
@@ -994,13 +1066,137 @@ export function BoqModule({
               />
             </div>
           )}
+
+          {formHasMaterials && (() => {
+            const L3 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+            const unitMaterials = draftRecipes.reduce((sum, m) => sum + m.qtyPerBoqUnit * m.approvedUnitPriceExclVat, 0);
+            const unitLabor = boqForm.laborSplits && boqForm.laborSplits.length > 0 ? effectiveLaborRate : formLaborRate;
+            const unitTotal = unitMaterials + unitLabor;
+            const pct = boqForm.sellRateExclVat > 0 ? (unitTotal / boqForm.sellRateExclVat) * 100 : 0;
+            const knownNames = Array.from(new Set(state.materialRecipes.map((m) => m.materialName.trim()).filter(Boolean)));
+            const patchMat = (i: number, p: Partial<DraftMat>) =>
+              setDraftMats((prev) => prev.map((d, k) => (k === i ? { ...d, ...p } : d)));
+            return (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="t-sub">{L3('مواد البند', 'Item materials')}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftMats((prev) => [
+                        ...prev,
+                        { id: `mat-${Date.now()}-${prev.length + 1}`, materialName: '', unit: '', totalQty: '', priceExcl: 0 },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{L3('إضافة مادة', 'Add material')}</span>
+                  </button>
+                </div>
+                <datalist id="mizan-known-materials">
+                  {knownNames.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+                <datalist id="mizan-form-mat-units">
+                  {getMaterialUnitOptions(lang).map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+                {draftMats.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    {L3(
+                      'البند «توريد وتركيب»: أضف مواده هنا، والمصنعية هي سعر المقاول أعلاه.',
+                      'A Supply & Install item: add its materials here; labor is the contractor rate above.'
+                    )}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {draftMats.map((d, i) => {
+                      const qty = Number(d.totalQty) || 0;
+                      const lineIncl = lineAmounts(qty, d.priceExcl, vatRate).incl;
+                      return (
+                        <div key={d.id} className="grid grid-cols-12 gap-2 items-end bg-white p-2 rounded-md border border-slate-200">
+                          <div className="col-span-12 sm:col-span-4">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('المادة', 'Material')}</label>
+                            <input
+                              type="text"
+                              list="mizan-known-materials"
+                              value={d.materialName}
+                              onChange={(e) => patchMat(i, { materialName: e.target.value })}
+                              placeholder={L3('مثال: أسمنت', 'e.g. Cement')}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الوحدة', 'Unit')}</label>
+                            <input
+                              type="text"
+                              list="mizan-form-mat-units"
+                              value={d.unit}
+                              onChange={(e) => patchMat(i, { unit: e.target.value })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الكمية لكامل البند', 'Qty for the item')}</label>
+                            <NumberInput
+                              value={d.totalQty}
+                              onChange={(e) => patchMat(i, { totalQty: e.target.value })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('سعر الوحدة شامل الضريبة', 'Unit price incl. VAT')}</label>
+                            <PriceInput
+                              vatRate={vatRate}
+                              valueExcl={d.priceExcl}
+                              onChangeExcl={(v) => patchMat(i, { priceExcl: v })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                            />
+                          </div>
+                          <div className="col-span-10 sm:col-span-1 text-[11px] font-mono-num text-slate-700 pb-1.5 whitespace-nowrap">
+                            {lineIncl > 0 ? formatNumber(lineIncl) : ''}
+                          </div>
+                          <div className="col-span-2 sm:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setDraftMats((prev) => prev.filter((_, k) => k !== i))}
+                              className="p-1 text-slate-400 hover:text-red-700"
+                              aria-label={t(lang, 'delete')}
+                              title={t(lang, 'delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {boqForm.sellRateExclVat > 0 && (unitMaterials > 0 || unitLabor > 0) && (
+                  <div className="text-[11px] font-mono-num text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>
+                      {L3('تكلفة الوحدة شامل الضريبة', 'Unit cost incl. VAT')}:{' '}
+                      {L3('مواد', 'materials')} {M(unitMaterials)} + {L3('مصنعية', 'labor')} {M(unitLabor)} ={' '}
+                      <strong className="text-slate-900">{M(unitTotal)}</strong>
+                    </span>
+                    <span>
+                      {L3('من سعر المالك', 'of the owner rate')} {P(boqForm.sellRateExclVat)} ({pct.toFixed(0)}%)
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
             </>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs bg-slate-50 border border-slate-200 rounded-lg">
               <span className="text-slate-700 leading-relaxed">
                 {lang === 'ar'
-                  ? 'يُسند المقاول والمورد بعد اعتماد ميزانية المشروع.'
-                  : 'Contractors and suppliers are assigned after the project budget is approved.'}
+                  ? 'تفصيص البند إلى مصنعية ومواد وإسناد المقاول والمورد يكون بعد اعتماد ميزانية المشروع.'
+                  : 'Breaking the item into labor and materials, and assigning contractors and suppliers, comes after the project budget is approved.'}
               </span>
               {onOpenBudgetPolicy && (
                 <button

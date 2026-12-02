@@ -1,4 +1,4 @@
-import { BoqItem, LaborSplit, Language, ProjectState, RentalRateType } from '../types';
+import { BoqItem, LaborSplit, Language, MaterialRecipeItem, ProjectState, RentalRateType } from '../types';
 import {
   computeAllBoqMetrics,
   computeBoqItemMetrics,
@@ -696,6 +696,8 @@ export function computeBoqItemImpactPreview(
     /** 'auto' keeps following the ceiling; a typed price is 'agreed' */
     laborRateMode?: 'auto' | 'agreed';
     pettyCashUnitAllowance?: number;
+    /** Materials as typed in the item form (they replace the item's saved materials) */
+    draftMaterials?: MaterialRecipeItem[];
   }
 ): ImpactPreviewResult {
   const vatP = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
@@ -725,6 +727,12 @@ export function computeBoqItemImpactPreview(
   const after: ProjectState = {
     ...state,
     boqItems: existing ? state.boqItems.map((b) => (b.id === id ? draft : b)) : [...state.boqItems, draft],
+    materialRecipes: input.draftMaterials
+      ? [
+          ...state.materialRecipes.filter((m) => m.boqItemId !== id),
+          ...input.draftMaterials.map((m) => ({ ...m, boqItemId: id })),
+        ]
+      : state.materialRecipes,
   };
   return itemEconomicsPreview(
     state,
