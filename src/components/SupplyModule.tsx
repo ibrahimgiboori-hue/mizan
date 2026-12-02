@@ -24,7 +24,11 @@ import {
   MaterialPosition,
   formatCurrency,
   formatNumber,
+  formatUnitPrice,
+  exclFromIncl,
   getPartnerVatRate,
+  inclUnitPrice,
+  lineAmounts,
   round2,
 } from '../utils/calculations';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
@@ -144,6 +148,7 @@ export function SupplyModule({
   const gate = useWorkflowGate();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
+  const projectVat = state.projectInfo.vatRate ?? 0.15;
   const procurementPositions = useMemo(() => computeProcurementPositions(state), [state]);
   // Start where the work is: the requests/orders list while any is still open
   const [activeSection, setActiveSection] = useState<SupplySection>(() =>
@@ -224,7 +229,7 @@ export function SupplyModule({
     const mats = state.materialRecipes.filter((m) => m.boqItemId === boqId);
     const mat = mats.find((m) => m.id === materialId) ?? mats[0];
     setSelectedMaterialId(mat?.id ?? '');
-    setActualUnitPrice(mat ? String(mat.approvedUnitPriceExclVat) : '');
+    setActualUnitPrice(mat ? String(inclUnitPrice(mat.approvedUnitPriceExclVat, projectVat)) : '');
   };
 
   /** Pick an order line and load its material, price and supplier into the receipt form. */
@@ -238,7 +243,7 @@ export function SupplyModule({
     setReceiptLineId(line?.line.id ?? '');
     setSelectedBoqId(line?.line.boqItemId ?? '');
     setSelectedMaterialId(line?.line.materialId ?? '');
-    setActualUnitPrice(String(line?.line.unitPriceExclVat ?? ''));
+    setActualUnitPrice(line?.line.unitPriceExclVat ? String(inclUnitPrice(line.line.unitPriceExclVat, projectVat)) : '');
     setDeliveredQty(line && line.remainingQty > 0 ? String(line.remainingQty) : '');
   };
 
@@ -285,7 +290,7 @@ export function SupplyModule({
     setSelectedMaterialId(d.materialId);
     setDeliveryDate(d.date);
     setDeliveredQty(String(d.deliveredQty));
-    setActualUnitPrice(String(d.actualUnitPriceExclVat));
+    setActualUnitPrice(String(inclUnitPrice(d.actualUnitPriceExclVat, projectVat)));
     const mat = state.materialRecipes.find((m) => m.id === d.materialId);
     const boq = state.boqItems.find((b) => b.id === d.boqItemId);
     const primary = mat?.assignedSupplierName || boq?.primarySupplierName || '';
@@ -370,9 +375,11 @@ export function SupplyModule({
     const isEdit = entry.mode === 'edit';
     const editing = isEdit ? state.supplyDeliveries.find((d) => d.id === entry.id) : undefined;
     const qtyNum = Number(deliveredQty) || 0;
-    const priceNum = Number(actualUnitPrice) || 0;
+    // Prices are typed VAT-inclusive; the net price is what is stored
+    const priceIncl = Number(actualUnitPrice) || 0;
+    const priceNum = priceIncl > 0 ? exclFromIncl(priceIncl, projectVat) : 0;
     const supplierVat = getPartnerVatRate(state, 'supplier', resolvedSupplier || defaultSupplier);
-    const lineIncl = round2(qtyNum * priceNum * (1 + supplierVat));
+    const lineIncl = lineAmounts(qtyNum, priceNum, supplierVat).incl;
     const paidNum = Number(initialPaidAmount) || 0;
 
     // "Before" figures must not include the record being edited
@@ -480,8 +487,8 @@ export function SupplyModule({
       if (activeMat.approvedUnitPriceExclVat > 0 && priceNum > activeMat.approvedUnitPriceExclVat + 0.005) {
         supplyWarnings.push(
           L(
-            `سعر الوحدة ${formatNumber(priceNum)} أعلى من المعتمد ${formatNumber(activeMat.approvedUnitPriceExclVat)}.`,
-            `Unit price ${formatNumber(priceNum)} is above the approved ${formatNumber(activeMat.approvedUnitPriceExclVat)}.`
+            `سعر الوحدة ${formatUnitPrice(priceNum, projectVat)} أعلى من المعتمد ${formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)} (شامل الضريبة).`,
+            `Unit price ${formatUnitPrice(priceNum, projectVat)} is above the approved ${formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)} (incl. VAT).`
           )
         );
       }
@@ -716,8 +723,8 @@ export function SupplyModule({
                   {L('المورد', 'Supplier')}: <span className="font-semibold text-slate-900">{order.supplierName}</span>
                 </span>
                 <span>
-                  {L('سعر الوحدة حسب الأمر', 'Order unit price')}:{' '}
-                  <span className="font-mono-num font-semibold text-slate-900">{formatNumber(priceNum)}</span>
+                  {L('سعر الوحدة شامل الضريبة', 'Unit price incl. VAT')}:{' '}
+                  <span className="font-mono-num font-semibold text-slate-900">{formatUnitPrice(priceNum, projectVat)}</span>
                 </span>
                 {orderLinePos && (
                   <span>
@@ -786,7 +793,7 @@ export function SupplyModule({
                 onChange={(e) => {
                   setSelectedMaterialId(e.target.value);
                   const mat = state.materialRecipes.find((m) => m.id === e.target.value);
-                  if (mat) setActualUnitPrice(String(mat.approvedUnitPriceExclVat));
+                  if (mat) setActualUnitPrice(String(inclUnitPrice(mat.approvedUnitPriceExclVat, projectVat)));
                 }}
                 className={INPUT_CLS}
               >
@@ -839,7 +846,7 @@ export function SupplyModule({
               />
               {activeMat && priceNum > activeMat.approvedUnitPriceExclVat + 0.001 && (
                 <p className="mt-1 text-[11px] text-amber-800">
-                  {L('أعلى من السعر المعتمد', 'Above approved price')} ({formatNumber(activeMat.approvedUnitPriceExclVat)})
+                  {L('أعلى من السعر المعتمد', 'Above approved price')} ({formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)})
                 </p>
               )}
             </div>

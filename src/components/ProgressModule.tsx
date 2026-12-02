@@ -23,6 +23,7 @@ import {
   getPartnerVatRate,
   isLaborRateAwaitingMaterials,
   round2,
+  formatUnitPrice,
 } from '../utils/calculations';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
@@ -387,8 +388,8 @@ export function ProgressModule({
     if (rateAwaitingMaterials && item) {
       progressWarnings.push(
         L(
-          `سعر المقاول مبدئي (${formatNumber(item.laborUnitRate)} للوحدة) لأن مواد البند غير مسعّرة.`,
-          `Contractor rate is provisional (${formatNumber(item.laborUnitRate)} per unit): materials are not priced.`
+          `سعر المقاول مبدئي (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} للوحدة شامل الضريبة) لأن مواد البند غير مسعّرة.`,
+          `Contractor rate is provisional (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} per unit): materials are not priced.`
         )
       );
     }
@@ -410,8 +411,8 @@ export function ProgressModule({
         const ok = await confirm({
           title: L('مواد البند غير مسعّرة', 'Item materials not priced'),
           message: L(
-            `سعر المقاول لهذا البند مبدئي (${formatNumber(item.laborUnitRate)} للوحدة). تسجيل الإنجاز يعتمده.`,
-            `The contractor rate on this item is provisional (${formatNumber(item.laborUnitRate)} per unit). Logging work fixes it.`
+            `سعر المقاول لهذا البند مبدئي (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} للوحدة شامل الضريبة). تسجيل الإنجاز يعتمده.`,
+            `The contractor rate on this item is provisional (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} per unit). Logging work fixes it.`
           ),
           confirmLabel: L('اعتماد السعر وتسجيل الإنجاز', 'Approve rate and log work'),
           cancelLabel: L('العودة لتسعير المواد', 'Back to price materials'),
@@ -812,7 +813,7 @@ export function ProgressModule({
                 },
                 { label: L('عدد القياسات', 'Measurements'), now: String(focusItem.measurements) },
                 { label: L('المقاولون', 'Contractors'), now: focusItem.contractors.join('، ') || '—' },
-                { label: L('قيمة المنجز للمالك (قبل الضريبة)', 'Billable to client (excl. VAT)'), now: formatNumber(focusItem.billableExclVat) },
+                { label: L('قيمة المنجز للمالك (شامل الضريبة)', 'Billable to client (incl. VAT)'), now: formatNumber(focusItem.billableInclVat) },
                 { label: L('مستحقات المقاولين (شامل الضريبة)', 'Contractor dues (incl. VAT)'), now: formatNumber(focusItem.earnedInclVat) },
                 {
                   label: focusItem.laborBudgetExclVat > 0
@@ -852,8 +853,8 @@ export function ProgressModule({
         <LedgerStatStrip
           items={[
             { label: L('عدد القياسات', 'Measurements'), value: String(filtered.length) },
-            { label: `${t(lang, 'subcontractorPayable')} (${t(lang, 'exclVat')})`, value: formatCurrency(fExcl, currency) },
             { label: L('المستحق شامل الضريبة', 'Earned incl. VAT'), value: formatCurrency(fIncl, currency), tone: 'teal' },
+            { label: L('قبل الضريبة / الضريبة', 'Before VAT / VAT'), value: formatCurrency(fExcl, currency), subValue: `${L('الضريبة', 'VAT')} ${formatCurrency(round2(fIncl - fExcl), currency)}` },
           ]}
         />
         )}
@@ -1043,8 +1044,11 @@ export function ProgressModule({
           },
           {
             label: L('قيمة المنجز للمالك', 'Billable to client'),
-            value: formatCurrency(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)), currency),
-            subValue: L('قبل الضريبة', 'Excl. VAT'),
+            value: formatCurrency(round2(itemPositions.reduce((s, p) => s + p.billableInclVat, 0)), currency),
+            subValue: L(
+              `شامل الضريبة · قبل الضريبة ${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))}`,
+              `Incl. VAT · ${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))} before VAT`
+            ),
           },
           {
             label: L('مستحقات المقاولين', 'Contractor dues'),
@@ -1134,7 +1138,7 @@ function ItemsProgressTable({
                       <div className="h-full bg-teal-600" style={{ width: `${Math.min(100, p.completionPct)}%` }} />
                     </div>
                   </td>
-                  <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{p.billableExclVat > 0 ? formatNumber(p.billableExclVat) : '—'}</td>
+                  <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{p.billableInclVat > 0 ? formatNumber(p.billableInclVat) : '—'}</td>
                   <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>{p.earnedInclVat > 0 ? formatNumber(p.earnedInclVat) : '—'}</td>
                   <td className={`${TD} text-end font-mono-num whitespace-nowrap font-semibold ${p.laborUsedPct > 100 ? 'text-red-700' : 'text-slate-700'}`}>
                     {p.laborBudgetExclVat > 0 ? `${p.laborUsedPct.toFixed(0)}%` : '—'}

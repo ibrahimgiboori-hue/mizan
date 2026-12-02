@@ -86,6 +86,8 @@ import {
   formatCurrency,
   getEffectiveLaborUnitRate,
   getMeasurementPayable,
+  inclUnitPrice,
+  lineAmounts,
   round2,
 } from './utils/calculations';
 import {
@@ -806,7 +808,7 @@ function MainApp({
         ? `Updated BOQ item ${item.itemCode} (${item.descriptionEn})`
         : `Added new BOQ item ${item.itemCode} (${item.descriptionEn})`,
       item.itemCode,
-      formatCurrency(round2(item.contractQty * item.sellRateExclVat), currency)
+      formatCurrency(lineAmounts(item.contractQty, item.sellRateExclVat, vatRate).incl, currency)
     );
   };
 
@@ -849,7 +851,7 @@ function MainApp({
       `${exists ? 'تعديل' : 'إضافة'} مادة "${mat.materialName}" في البند ${boq?.itemCode ?? ''}`,
       `${exists ? 'Updated' : 'Added'} material "${mat.materialName}" on BOQ ${boq?.itemCode ?? ''}`,
       boq?.itemCode,
-      formatCurrency(round2(mat.qtyPerBoqUnit * mat.approvedUnitPriceExclVat), currency)
+      formatCurrency(round2(mat.qtyPerBoqUnit * inclUnitPrice(mat.approvedUnitPriceExclVat, vatRate)), currency)
     );
   };
 
@@ -1428,14 +1430,14 @@ function MainApp({
     }));
     const rateDesc =
       rental.rateType === 'monthly'
-        ? `${formatCurrency(rental.rateExclVat, currency)}/${L('شهر', 'mo')}`
-        : `${formatCurrency(rental.rateExclVat, currency)}/${L('يوم', 'day')}`;
+        ? `${formatCurrency(inclUnitPrice(rental.rateExclVat, vatRate), currency)}/${L('شهر', 'mo')}`
+        : `${formatCurrency(inclUnitPrice(rental.rateExclVat, vatRate), currency)}/${L('يوم', 'day')}`;
     appendLog(
       'equipment',
       `تسجيل تأجير معدة "${rental.equipmentName}" من "${rental.lessorName}" بدءاً من ${rental.startDate} (${rateDesc})`,
       `Recorded equipment rental "${rental.equipmentName}" from "${rental.lessorName}" starting ${rental.startDate} (${rateDesc})`,
       rental.lessorName,
-      formatCurrency(rental.rateExclVat, currency),
+      formatCurrency(inclUnitPrice(rental.rateExclVat, vatRate), currency),
       eqSerial
     );
   };
@@ -1642,7 +1644,7 @@ function MainApp({
     appendLog(
       'payment',
       `تسجيل تحصيل دفعة من المالك بقيمة ${formatCurrency(receipt.amountInclVat, currency)}${
-        receipt.phaseName ? ` (المرحلة: ${receipt.phaseName})` : ''
+        receipt.phaseName ? ` (${receipt.phaseName})` : ''
       }`,
       `Recorded client collection of ${formatCurrency(receipt.amountInclVat, currency)}${
         receipt.phaseName ? ` (Phase: ${receipt.phaseName})` : ''

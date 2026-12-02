@@ -12,6 +12,7 @@ import {
   getMeasurementPayable,
   getSubcontractorPayableFactor,
   round2,
+  lineAmounts,
 } from './calculations';
 
 const EPS = 0.01;
@@ -99,22 +100,25 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
   const vatRate = state.projectInfo.vatRate ?? 0.15;
   const boqById = new Map(state.boqItems.map((b) => [b.id, b]));
 
-  const phaseAcc = new Map<string, { grossExclVat: number; firstDate: string }>();
+  const phaseAcc = new Map<string, { grossExclVat: number; grossInclVat: number; firstDate: string }>();
   let totalGrossExclVat = 0;
+  let totalGrossInclVatSum = 0;
   const billable = getBillableQtyMap(state);
 
   for (const pm of state.progressMeasurements) {
     const boq = boqById.get(pm.boqItemId);
     if (!boq) continue;
-    const valExcl = round2((billable.get(pm.id) ?? 0) * boq.sellRateExclVat);
-    if (valExcl <= 0) continue;
-    totalGrossExclVat = round2(totalGrossExclVat + valExcl);
+    const val = lineAmounts(billable.get(pm.id) ?? 0, boq.sellRateExclVat, vatRate);
+    if (val.incl <= 0) continue;
+    totalGrossExclVat = round2(totalGrossExclVat + val.excl);
+    totalGrossInclVatSum = round2(totalGrossInclVatSum + val.incl);
     const phase = pm.phaseName.trim() || '—';
     const cur = phaseAcc.get(phase);
     if (!cur) {
-      phaseAcc.set(phase, { grossExclVat: valExcl, firstDate: pm.date });
+      phaseAcc.set(phase, { grossExclVat: val.excl, grossInclVat: val.incl, firstDate: pm.date });
     } else {
-      cur.grossExclVat = round2(cur.grossExclVat + valExcl);
+      cur.grossExclVat = round2(cur.grossExclVat + val.excl);
+      cur.grossInclVat = round2(cur.grossInclVat + val.incl);
       if (pm.date < cur.firstDate) cur.firstDate = pm.date;
     }
   }
@@ -126,7 +130,7 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
       phaseName,
       firstDate: info.firstDate,
       grossExclVat: info.grossExclVat,
-      grossInclVat: round2(info.grossExclVat * (1 + vatRate)),
+      grossInclVat: info.grossInclVat,
       retentionInclVat: 0,
       advanceRecoveryInclVat: 0,
       netInclVat: 0,
@@ -215,7 +219,7 @@ export function computeClientCollectionsSummary(state: ProjectState): ClientColl
     };
   });
 
-  const totalGrossInclVat = round2(totalGrossExclVat * (1 + vatRate));
+  const totalGrossInclVat = totalGrossInclVatSum;
   const totalNetInclVat = round2(
     totalGrossInclVat -
       totalAdvanceRecoveredInclVat -
@@ -931,7 +935,7 @@ export function computeProjectVatSummary(state: ProjectState, today = todayLocal
   for (const pm of state.progressMeasurements) {
     const item = state.boqItems.find((b) => b.id === pm.boqItemId);
     if (!item) continue;
-    const v = (billable.get(pm.id) ?? 0) * item.sellRateExclVat * vatRate;
+    const v = lineAmounts(billable.get(pm.id) ?? 0, item.sellRateExclVat, vatRate).vat;
     outputOnCertificates += v;
     addOut(phaseDate.get(pm.phaseName) ?? pm.date, v);
   }

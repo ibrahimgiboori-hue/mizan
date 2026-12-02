@@ -159,8 +159,6 @@ export function DocumentStudioModal({
     if (kind === 'contractor_recovery_claim') {
       const match = eligibleContractorRecovery.find((p) => p.name === party);
       if (match && match.amount > 0.01) {
-        const vatRate = state.projectInfo.vatRate ?? 0.15;
-        const exclRate = round2(match.amount / (1 + vatRate));
         return [
           {
             description: L(
@@ -169,7 +167,7 @@ export function DocumentStudioModal({
             ),
             unit: L('بند', 'LS'),
             qty: 1,
-            unitPrice: exclRate,
+            unitPrice: round2(match.amount),
           },
         ];
       }
@@ -178,7 +176,6 @@ export function DocumentStudioModal({
     const wasteLines = buildSuggestedSupplierWasteItems(state, party);
     const match = eligibleSupplierRecovery.find((p) => p.name === party);
     if (match && (match.overpaidAmount ?? 0) > 0.01) {
-      const vatRate = state.projectInfo.vatRate ?? 0.15;
       wasteLines.push({
         description: L(
           `رد فرق دفعات زائدة عن قيمة التوريدات — ${party}`,
@@ -186,7 +183,7 @@ export function DocumentStudioModal({
         ),
         unit: L('بند', 'LS'),
         qty: 1,
-        unitPrice: round2((match.overpaidAmount ?? 0) / (1 + vatRate)),
+        unitPrice: round2(match.overpaidAmount ?? 0),
       });
     }
     return wasteLines.length > 0 ? wasteLines : [{ ...EMPTY_LINE }];
@@ -978,7 +975,7 @@ export function DocumentStudioModal({
                               onChange={(e) =>
                                 updateLine(idx, { unitPrice: Number(e.target.value) || 0 })
                               }
-                              placeholder={L('السعر', 'Rate')}
+                              placeholder={L('السعر شامل الضريبة', 'Rate incl. VAT')}
                               className={`${INPUT_CLS} text-xs font-mono-num bg-white`}
                             />
                           </div>
@@ -1034,14 +1031,14 @@ export function DocumentStudioModal({
 
                     {request.kind === 'contractor_statement' && selectedContractorEligiblePhases.length > 0 && (
                       <div>
-                        <label className={LABEL_CLS}>{L('المرحلة المستحقة', 'Pending Phase')}</label>
+                        <label className={LABEL_CLS}>{L('المستخلص', 'Certificate')}</label>
                         <select
                           value={selectedContractorPhase}
                           onChange={(e) => setSelectedContractorPhase(e.target.value)}
                           className={INPUT_CLS}
                         >
                           <option value="">
-                            {L('كل المراحل المستحقة (الرصيد الإجمالي)', 'All Pending Phases (Total Due)')}
+                            {L('كل المستخلصات (الرصيد الإجمالي)', 'All certificates (total due)')}
                           </option>
                           {selectedContractorEligiblePhases.map((ph) => {
                             const instTag = ph.isPartialFollowUp

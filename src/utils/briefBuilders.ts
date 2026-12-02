@@ -19,6 +19,8 @@ import {
   getPartnerVatRate,
   getSubcontractorRateForItem,
   round2,
+  formatUnitPrice,
+  lineAmounts,
 } from './calculations';
 import { computeClientCollectionsSummary } from './settlementLedger';
 import { todayLocal } from './date';
@@ -54,7 +56,7 @@ function computeClientCollectedForBoqItem(
   let collectedInclVat = 0;
 
   for (const pm of itemPms) {
-    const pmGross = round2((billable.get(pm.id) ?? 0) * sellRateExclVat * (1 + vatRate));
+    const pmGross = lineAmounts(billable.get(pm.id) ?? 0, sellRateExclVat, vatRate).incl;
     executedGrossInclVat = round2(executedGrossInclVat + pmGross);
     const phaseInfo = phaseMap.get(pm.phaseName.trim() || '—');
     if (phaseInfo && phaseInfo.grossInclVat > 0) {
@@ -85,6 +87,7 @@ export function buildBoqItemBrief(
 ): QuickBriefData {
   const isAr = lang === 'ar';
   const currency = state.projectInfo.currency || 'SAR';
+  const vatRateB = state.projectInfo.vatRate ?? 0.15;
   const item = metric.boqItem;
   const isLaborOnly =
     state.projectInfo.projectMode === 'Labor Only' || item.scopeType === 'Labor Only';
@@ -99,11 +102,11 @@ export function buildBoqItemBrief(
   // Actual supplied materials on this BOQ item
   const itemDeliveries = state.supplyDeliveries.filter((d) => d.boqItemId === item.id);
   const actualSuppliedInclVat = round2(
-    itemDeliveries.reduce((sum, d) => {
-      const excl = d.deliveredQty * d.actualUnitPriceExclVat;
-      const vat = excl * getPartnerVatRate(state, 'supplier', d.supplierName);
-      return sum + excl + vat;
-    }, 0)
+    itemDeliveries.reduce(
+      (sum, d) =>
+        sum + lineAmounts(d.deliveredQty, d.actualUnitPriceExclVat, getPartnerVatRate(state, 'supplier', d.supplierName)).incl,
+      0
+    )
   );
   const actualSuppliedPaidInclVat = round2(
     itemDeliveries.reduce(
@@ -155,14 +158,14 @@ export function buildBoqItemBrief(
         ]
       : []),
     {
-      label: isAr ? 'كمية العقد × سعر المالك' : 'Contract Qty × Owner Rate',
-      value: `${formatNumber(item.contractQty)} ${item.unit} × ${formatNumber(item.sellRateExclVat)} = ${formatCurrency(metric.totalSellExclVat, currency)}`,
+      label: isAr ? 'كمية العقد × سعر المالك شامل الضريبة' : 'Contract qty × owner rate incl. VAT',
+      value: `${formatNumber(item.contractQty)} ${item.unit} × ${formatUnitPrice(item.sellRateExclVat, vatRateB)} = ${formatCurrency(metric.totalSellInclVat, currency)}`,
     },
     {
-      label: isAr ? 'تكلفة الوحدة (مواد + مصنعية)' : 'Unit Cost (Mat + Labor)',
+      label: isAr ? 'تكلفة الوحدة شامل الضريبة (مواد + مصنعية)' : 'Unit cost incl. VAT (mat + labor)',
       value: isLaborOnly
-        ? `${formatNumber(getEffectiveLaborUnitRate(item))} (${metric.costRatioPct.toFixed(1)}%)`
-        : `${formatNumber(metric.materialUnitCost)} + ${formatNumber(getEffectiveLaborUnitRate(item))} = ${formatNumber(metric.totalDirectUnitCost)} (${metric.costRatioPct.toFixed(1)}%)`,
+        ? `${formatNumber(round2(getEffectiveLaborUnitRate(item) * (1 + vatRateB)))} (${metric.costRatioPct.toFixed(1)}%)`
+        : `${formatNumber(round2(metric.materialUnitCost * (1 + vatRateB)))} + ${formatNumber(round2(getEffectiveLaborUnitRate(item) * (1 + vatRateB)))} = ${formatNumber(round2(metric.totalDirectUnitCost * (1 + vatRateB)))} (${metric.costRatioPct.toFixed(1)}%)`,
       tone: valueTone,
     },
   ];
@@ -318,15 +321,15 @@ export function buildSupplyDeliveryBrief(
             value: `${formatNumber(sm.delivery.deliveredQty)} ${mat?.unit || ''}`,
           },
           {
-            label: isAr ? 'سعر الوحدة الفعلي' : 'Actual Unit Price',
-            value: formatCurrency(sm.delivery.actualUnitPriceExclVat, currency),
+            label: isAr ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT',
+            value: formatUnitPrice(sm.delivery.actualUnitPriceExclVat, state.projectInfo.vatRate ?? 0.15),
             tone: priceTone,
           },
           ...(mat
             ? [
                 {
-                  label: isAr ? 'السعر المعتمد بالبند' : 'Approved Unit Price',
-                  value: formatCurrency(mat.approvedUnitPriceExclVat, currency),
+                  label: isAr ? 'السعر المعتمد شامل الضريبة' : 'Approved price incl. VAT',
+                  value: formatUnitPrice(mat.approvedUnitPriceExclVat, state.projectInfo.vatRate ?? 0.15),
                 },
               ]
             : []),
@@ -404,8 +407,8 @@ export function buildEquipmentRentalBrief(
             value: `${r.startDate} → ${r.returnDate || (isAr ? 'حتى اليوم' : 'Present')}`,
           },
           {
-            label: isAr ? 'سعر التأجير' : 'Rate',
-            value: `${formatCurrency(r.rateExclVat, currency)} / ${
+            label: isAr ? 'سعر التأجير شامل الضريبة' : 'Rate incl. VAT',
+            value: `${formatUnitPrice(r.rateExclVat, state.projectInfo.vatRate ?? 0.15)} / ${
               r.rateType === 'monthly' ? (isAr ? 'شهر' : 'mo') : isAr ? 'يوم' : 'day'
             }`,
           },
@@ -435,9 +438,7 @@ export function buildProgressBrief(
   const vatRate = state.projectInfo.vatRate ?? 0.15;
   const pay = getMeasurementPayable(state, pm);
   const laborRate = boq ? getSubcontractorRateForItem(boq, pm.subcontractorName) : 0;
-  const clientGrossIncl = round2(
-    (getBillableQtyMap(state).get(pm.id) ?? 0) * (boq?.sellRateExclVat ?? 0) * (1 + vatRate)
-  );
+  const clientGrossIncl = lineAmounts(getBillableQtyMap(state).get(pm.id) ?? 0, boq?.sellRateExclVat ?? 0, vatRate).incl;
   const totalExecutedOnItem = round2(
     state.progressMeasurements
       .filter((p) => p.boqItemId === pm.boqItemId)
@@ -476,7 +477,7 @@ export function buildProgressBrief(
       {
         title: isAr ? 'تفاصيل القياس' : 'Measurement Details',
         rows: [
-          { label: isAr ? 'المرحلة' : 'Phase', value: pm.phaseName },
+          { label: isAr ? 'المستخلص' : 'Certificate', value: pm.phaseName },
           { label: isAr ? 'المقاول' : 'Contractor', value: pm.subcontractorName || '—' },
           {
             label: isAr ? 'سعر المقاول المطبّق' : 'Applied Contractor Rate',

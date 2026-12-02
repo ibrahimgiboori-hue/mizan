@@ -21,7 +21,9 @@ import {
 import {
   computeAllBoqMetrics,
   computeEquipmentRentalMetrics,
+  exclFromIncl,
   formatCurrency,
+  inclUnitPrice,
   round2,
 } from '../utils/calculations';
 import { todayLocal } from '../utils/date';
@@ -67,6 +69,7 @@ export function EquipmentRentalsPanel({
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
+  const vatR = state.projectInfo.vatRate ?? 0.15;
 
   const metrics = useMemo(() => computeEquipmentRentalMetrics(state), [state]);
   const openBoqItems = useMemo(
@@ -79,7 +82,7 @@ export function EquipmentRentalsPanel({
     const totalPaid = round2(metrics.reduce((s, m) => s + m.paidAmountInclVat, 0));
     const totalRemaining = round2(metrics.reduce((s, m) => s + m.remainingBalanceInclVat, 0));
     const dailyRunRate = round2(
-      metrics.filter((m) => m.isActive).reduce((s, m) => s + m.dailyRateExclVat, 0)
+      metrics.filter((m) => m.isActive).reduce((s, m) => s + m.dailyRateExclVat, 0) * (1 + (state.projectInfo.vatRate ?? 0.15))
     );
     return { activeCount, totalIncl, totalPaid, totalRemaining, dailyRunRate };
   }, [metrics]);
@@ -127,7 +130,7 @@ export function EquipmentRentalsPanel({
     setStartDate(r.startDate);
     setReturnDate(r.returnDate ?? '');
     setRateType(r.rateType);
-    setRateExclVat(String(r.rateExclVat));
+    setRateExclVat(String(inclUnitPrice(r.rateExclVat, vatR)));
     setNotes(r.notes);
     setFormError(null);
     setEditingId(r.id);
@@ -136,7 +139,8 @@ export function EquipmentRentalsPanel({
   const handleSubmitRental = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    const rate = Number(rateExclVat) || 0;
+    const rateIncl = Number(rateExclVat) || 0;
+    const rate = rateIncl > 0 ? exclFromIncl(rateIncl, vatR) : 0;
     if (!equipmentName.trim()) {
       return setFormError(L('أدخل اسم المعدة.', 'Enter the equipment name.'));
     }
@@ -165,7 +169,7 @@ export function EquipmentRentalsPanel({
           startDate,
           returnDate: returnDate.trim() || undefined,
           rateType,
-          rateExclVat: round2(rate),
+          rateExclVat: rate,
           notes: notes.trim(),
         });
         toast(L('تم تحديث بيانات المعدة.', 'Equipment rental updated.'));
@@ -179,7 +183,7 @@ export function EquipmentRentalsPanel({
         startDate,
         returnDate: returnDate.trim() || undefined,
         rateType,
-        rateExclVat: round2(rate),
+        rateExclVat: rate,
         payments: [],
         notes: notes.trim(),
       });
@@ -250,7 +254,7 @@ export function EquipmentRentalsPanel({
       equipmentName,
       lessorName,
       rateType,
-      rateExclVat: Number(rateExclVat) || 0,
+      rateExclVat: (Number(rateExclVat) || 0) > 0 ? exclFromIncl(Number(rateExclVat) || 0, vatR) : 0,
       startDate,
       returnDate: returnDate.trim() || undefined,
     });
@@ -325,8 +329,8 @@ export function EquipmentRentalsPanel({
             <div>
               <label className={LABEL_CLS}>
                 {rateType === 'monthly'
-                  ? L('الإيجار الشهري (قبل الضريبة) *', 'Monthly Rate (Excl. VAT) *')
-                  : L('الإيجار اليومي (قبل الضريبة) *', 'Daily Rate (Excl. VAT) *')}
+                  ? L('الإيجار الشهري شامل الضريبة *', 'Monthly rate incl. VAT *')
+                  : L('الإيجار اليومي شامل الضريبة *', 'Daily rate incl. VAT *')}
               </label>
               <NumberInput
                 inputMode="decimal"
@@ -467,7 +471,7 @@ export function EquipmentRentalsPanel({
                   <th className={`${TH} text-start`}>{L('المعدة والمؤجّر', 'Equipment & Lessor')}</th>
                   <th className={`${TH} text-start`}>{L('الفترة', 'Period')}</th>
                   <th className={`${TH} text-end`}>{L('الأيام', 'Days')}</th>
-                  <th className={`${TH} text-end`}>{L('أجر اليوم', 'Daily Rate')}</th>
+                  <th className={`${TH} text-end`}>{L('أجر اليوم شامل الضريبة', 'Daily rate incl. VAT')}</th>
                   <th className={`${TH} text-end`}>{L('المتراكم', 'Accrued')}</th>
                   <th className={`${TH} text-end`}>{L('المتبقي', 'Balance Due')}</th>
                   <th className={`${TH} text-end no-print`}>{t(lang, 'actions')}</th>
@@ -489,7 +493,7 @@ export function EquipmentRentalsPanel({
                       {rm.activeDays} {L('يوم', 'd')}
                     </td>
                     <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>
-                      {formatCurrency(rm.dailyRateExclVat, currency)}
+                      {formatCurrency(round2(rm.dailyRateExclVat * (1 + vatR)), currency)}
                     </td>
                     <td className={`${TD} text-end font-mono-num font-bold text-slate-900 whitespace-nowrap`}>
                       {formatCurrency(rm.totalInclVat, currency)}

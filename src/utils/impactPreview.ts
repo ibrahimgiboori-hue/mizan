@@ -16,6 +16,8 @@ import {
   getSubcontractorRateForItem,
   round2,
   VAT_RATE_DEFAULT,
+  formatUnitPrice,
+  lineAmounts,
 } from './calculations';
 import { todayLocal } from './date';
 
@@ -655,17 +657,17 @@ function itemEconomicsPreview(
     warningMessage: warnings.length ? warnings.join(' ') : undefined,
     metrics: [
       {
-        label: ar ? 'قيمة البند للمالك' : "Owner's value",
-        before: mb ? money(mb.totalSellExclVat) : '—',
-        after: ma ? money(ma.totalSellExclVat) : '—',
+        label: ar ? 'قيمة البند للمالك شامل الضريبة' : "Owner's value incl. VAT",
+        before: mb ? money(mb.totalSellInclVat) : '—',
+        after: ma ? money(ma.totalSellInclVat) : '—',
       },
       {
-        label: ar ? 'تكلفة البند (مواد + مصنعية)' : 'Item cost (materials + labor)',
-        before: mb ? money(mb.totalDirectCostExclVat) : '—',
-        after: ma ? money(ma.totalDirectCostExclVat) : '—',
+        label: ar ? 'تكلفة البند شامل الضريبة (مواد + مصنعية)' : 'Item cost incl. VAT (materials + labor)',
+        before: mb ? money(mb.totalDirectCostInclVat) : '—',
+        after: ma ? money(ma.totalDirectCostInclVat) : '—',
       },
       {
-        label: ar ? 'هامش البند' : 'Item margin',
+        label: ar ? 'هامش البند (قبل الضريبة)' : 'Item margin (before VAT)',
         before: marginText(mb),
         after: marginText(ma),
         tone: isLoss ? 'red' : belowTarget ? 'amber' : 'emerald',
@@ -696,6 +698,7 @@ export function computeBoqItemImpactPreview(
     pettyCashUnitAllowance?: number;
   }
 ): ImpactPreviewResult {
+  const vatP = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const ar = lang === 'ar';
   const id = input.editingBoqId ?? '__new_item__';
   const existing = state.boqItems.find((b) => b.id === id);
@@ -730,8 +733,8 @@ export function computeBoqItemImpactPreview(
     lang,
     input.itemCode || (ar ? 'بند جديد' : 'New item'),
     ar
-      ? `المالك ${formatNumber(draft.sellRateExclVat)} · المقاول ${formatNumber(draft.laborUnitRate)} للوحدة`
-      : `Owner ${formatNumber(draft.sellRateExclVat)} · Contractor ${formatNumber(draft.laborUnitRate)} per unit`
+      ? `المالك ${formatUnitPrice(draft.sellRateExclVat, vatP)} · المقاول ${formatUnitPrice(draft.laborUnitRate, vatP)} للوحدة شامل الضريبة`
+      : `Owner ${formatUnitPrice(draft.sellRateExclVat, vatP)} · Contractor ${formatUnitPrice(draft.laborUnitRate, vatP)} per unit incl. VAT`
   );
 }
 export function computeMaterialRecipeImpactPreview(
@@ -767,14 +770,14 @@ export function computeMaterialRecipeImpactPreview(
       : [...state.materialRecipes, draft],
   };
   const ar = lang === 'ar';
-  const value = round2(boq.contractQty * draft.qtyPerBoqUnit * draft.approvedUnitPriceExclVat);
+  const value = lineAmounts(boq.contractQty * draft.qtyPerBoqUnit, draft.approvedUnitPriceExclVat, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl;
   return itemEconomicsPreview(
     state,
     after,
     boq.id,
     lang,
     `${boq.itemCode} — ${input.materialName || (ar ? 'مادة' : 'Material')}`,
-    ar ? `قيمة المادة في البند ${formatNumber(value)}` : `Material value on item ${formatNumber(value)}`
+    ar ? `قيمة المادة في البند شامل الضريبة ${formatNumber(value)}` : `Material value on item incl. VAT ${formatNumber(value)}`
   );
 }
 export function computeBulkAssignImpactPreview(

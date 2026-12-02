@@ -33,6 +33,7 @@ import {
   getEffectiveLaborUnitRate,
   getSubcontractorRateForItem,
   round2,
+  inclUnitPrice,
 } from './calculations';
 import { localizeCategory } from './categories';
 import { todayLocal } from './date';
@@ -914,8 +915,9 @@ export function exportCustomReport(
     const kDesc = lang === 'ar' ? 'الوصف' : 'Description';
     const kUnit = lang === 'ar' ? 'الوحدة' : 'Unit';
     const kQty = lang === 'ar' ? 'كمية العقد' : 'Contract Qty';
-    const kSell = lang === 'ar' ? 'سعر المالك (بدون ضريبة)' : 'Owner Rate Excl. VAT';
-    const kUnitCost = lang === 'ar' ? 'التكلفة للوحدة' : 'Direct Unit Cost';
+    const kSell = lang === 'ar' ? 'سعر المالك (شامل الضريبة)' : 'Owner Rate Incl. VAT';
+    const kUnitCost = lang === 'ar' ? 'التكلفة للوحدة (شامل الضريبة)' : 'Direct Unit Cost Incl. VAT';
+    const vatX = state.projectInfo.vatRate ?? 0.15;
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
     const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل الضريبة)' : 'Contract Value Incl. VAT';
     const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل الضريبة)' : 'Total Cost Incl. VAT';
@@ -926,8 +928,8 @@ export function exportCustomReport(
       [kDesc]: lang === 'ar' ? m.boqItem.descriptionAr : m.boqItem.descriptionEn,
       [kUnit]: m.boqItem.unit,
       [kQty]: m.boqItem.contractQty,
-      [kSell]: m.boqItem.sellRateExclVat,
-      [kUnitCost]: m.totalDirectUnitCost,
+      [kSell]: inclUnitPrice(m.boqItem.sellRateExclVat, vatX),
+      [kUnitCost]: round2(m.totalDirectUnitCost * (1 + vatX)),
       [kRatio]: m.costRatioPct,
       [kTotalSell]: m.totalSellInclVat,
       [kTotalCost]: m.totalDirectCostInclVat,
@@ -959,10 +961,10 @@ export function exportCustomReport(
           [lang === 'ar' ? 'المادة' : 'Material']: r.materialName,
           [kUnit]: r.unit,
           [lang === 'ar' ? 'الكمية لكل وحدة بند' : 'Qty / BOQ Unit']: r.qtyPerBoqUnit,
-          [lang === 'ar' ? 'السعر المعتمد (بدون ضريبة)' : 'Approved Price Excl. VAT']:
-            r.approvedUnitPriceExclVat,
-          [lang === 'ar' ? 'التكلفة لوحدة البند' : 'Cost / BOQ Unit']: round2(
-            r.qtyPerBoqUnit * r.approvedUnitPriceExclVat
+          [lang === 'ar' ? 'السعر المعتمد (شامل الضريبة)' : 'Approved Price Incl. VAT']:
+            inclUnitPrice(r.approvedUnitPriceExclVat, vatX),
+          [lang === 'ar' ? 'التكلفة لوحدة البند (شامل الضريبة)' : 'Cost / BOQ Unit Incl. VAT']: round2(
+            r.qtyPerBoqUnit * inclUnitPrice(r.approvedUnitPriceExclVat, vatX)
           ),
         };
       });
@@ -1056,7 +1058,7 @@ export function exportCustomReport(
     }
 
     const kDate = lang === 'ar' ? 'التاريخ' : 'Date';
-    const kPhase = lang === 'ar' ? 'المرحلة' : 'Phase';
+    const kPhase = lang === 'ar' ? 'المستخلص' : 'Phase';
     const kRate = lang === 'ar' ? 'سعر الوحدة' : 'Unit Rate';
     const kNotes = lang === 'ar' ? 'ملاحظات' : 'Notes';
 

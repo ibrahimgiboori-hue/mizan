@@ -8,10 +8,19 @@ import {
   ProcurementRequest,
   ProjectState,
 } from '../types';
-import { formatCurrency, formatNumber, round2, VAT_RATE_DEFAULT } from '../utils/calculations';
+import {
+  exclFromIncl,
+  formatCurrency,
+  formatNumber,
+  formatUnitPrice,
+  inclUnitPrice,
+  lineAmounts,
+  round2,
+  VAT_RATE_DEFAULT,
+} from '../utils/calculations';
 import { todayLocal } from '../utils/date';
 import {
-  linesValueExcl,
+  linesValue,
   ProcurementPosition,
   ProcurementStage,
   revisionChanges,
@@ -87,10 +96,11 @@ function useMaterialOptions(state: ProjectState) {
         boqItemId: x.m.boqItemId,
         label: `${x.b!.itemCode} — ${x.m.materialName} (${x.m.unit})`,
         unit: x.m.unit,
-        approvedPrice: x.m.approvedUnitPriceExclVat,
+        /** Approved price incl. VAT, as typed in the editor */
+        approvedPrice: inclUnitPrice(x.m.approvedUnitPriceExclVat, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT),
         supplier: x.m.assignedSupplierName || x.b!.primarySupplierName || '',
       }));
-  }, [state.materialRecipes, state.boqItems, state.projectInfo.projectMode]);
+  }, [state.materialRecipes, state.boqItems, state.projectInfo.projectMode, state.projectInfo.vatRate]);
 }
 
 // =====================================================================
@@ -227,14 +237,15 @@ export function ProcurementList({
 // LINE EDITOR (shared by the request and the order)
 // =====================================================================
 
+/** Prices in the editor are VAT-inclusive (as agreed); lines store the net price. */
 type DraftLine = { id: string; materialId: string; qty: string; specs: string; price: string };
 
-const toDraft = (l: ProcurementLine): DraftLine => ({
+const toDraft = (l: ProcurementLine, vat: number): DraftLine => ({
   id: l.id,
   materialId: l.materialId,
   qty: l.qty ? String(l.qty) : '',
   specs: l.specs ?? '',
-  price: l.unitPriceExclVat ? String(l.unitPriceExclVat) : '',
+  price: l.unitPriceExclVat ? String(inclUnitPrice(l.unitPriceExclVat, vat)) : '',
 });
 
 function LinesEditor({
@@ -308,7 +319,7 @@ function LinesEditor({
               {showPrices && (
                 <div className="col-span-5 sm:col-span-2">
                   <label className={LABEL_CLS}>
-                    {ar ? 'سعر الوحدة' : 'Unit price'}
+                    {ar ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT'}
                     {!priceRequired && <span className="font-normal text-slate-400"> {ar ? '(اختياري)' : '(optional)'}</span>}
                   </label>
                   <NumberInput value={l.price} onChange={(e) => patch(i, { price: e.target.value })} className={`${INPUT_CLS} font-mono-num`} />
@@ -381,6 +392,7 @@ function LinesEditor({
 }
 
 function draftToLines(state: ProjectState, drafts: DraftLine[], keepPrices: boolean): ProcurementLine[] {
+  const vat = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   return drafts
     .filter((d) => (Number(d.qty) || 0) > 0)
     .map((d) => {
@@ -392,7 +404,7 @@ function draftToLines(state: ProjectState, drafts: DraftLine[], keepPrices: bool
         materialId: d.materialId,
         qty: round2(Number(d.qty) || 0),
         specs: d.specs.trim(),
-        unitPriceExclVat: keepPrices && price > 0 ? price : undefined,
+        unitPriceExclVat: keepPrices && price > 0 ? exclFromIncl(price, vat) : undefined,
       };
     });
 }
@@ -423,7 +435,7 @@ export function RequestForm({
   const [notes, setNotes] = useState(request?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<DraftLine[]>(() => {
-    if (request) return request.lines.map(toDraft);
+    if (request) return request.lines.map((l) => toDraft(l, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT));
     const start =
       options.find((o) => o.id === prefillMaterialId) ??
       options.find((o) => suggestedRequestQty(state, o.id) > 0) ??
@@ -528,11 +540,11 @@ export function RequestForm({
 
         <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs text-slate-600">
-            {withPrices && linesValueExcl(finalLines) > 0 && (
+            {withPrices && linesValue(finalLines, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl > 0 && (
               <>
-                {ar ? 'القيمة بدون الضريبة' : 'Value excl. VAT'}:{' '}
+                {ar ? 'القيمة شامل الضريبة' : 'Value incl. VAT'}:{' '}
                 <span className="font-mono-num font-bold text-slate-900">
-                  {formatCurrency(linesValueExcl(finalLines), state.projectInfo.currency || 'SAR')}
+                  {formatCurrency(linesValue(finalLines, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl, state.projectInfo.currency || 'SAR')}
                 </span>
               </>
             )}
@@ -581,12 +593,12 @@ export function OrderForm({
   const [lines, setLines] = useState<DraftLine[]>(() =>
     request.lines.map((l) => {
       const mat = state.materialRecipes.find((m) => m.id === l.materialId);
-      const d = toDraft(l);
-      return { ...d, price: d.price || (mat && mat.approvedUnitPriceExclVat > 0 ? String(mat.approvedUnitPriceExclVat) : '') };
+      const d = toDraft(l, vat);
+      return { ...d, price: d.price || (mat && mat.approvedUnitPriceExclVat > 0 ? String(inclUnitPrice(mat.approvedUnitPriceExclVat, vat)) : '') };
     })
   );
   const finalLines = draftToLines(state, lines, true);
-  const excl = linesValueExcl(finalLines);
+  const value = linesValue(finalLines, vat);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -650,7 +662,7 @@ export function OrderForm({
         <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs text-slate-600">
             {ar ? 'قيمة الأمر شامل الضريبة' : 'Order value incl. VAT'}:{' '}
-            <span className="font-mono-num font-bold text-slate-900">{formatCurrency(round2(excl * (1 + vat)), currency)}</span>
+            <span className="font-mono-num font-bold text-slate-900">{formatCurrency(value.incl, currency)}</span>
           </div>
           <div className="flex items-center gap-2.5">
             <button type="button" onClick={onBack} className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">
@@ -704,6 +716,7 @@ export function ProcurementDetails({
   const ar = lang === 'ar';
   const { confirm } = useFeedback();
   const currency = state.projectInfo.currency || 'SAR';
+  const vatD = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const r = position.request;
   const order = r.order;
   const isOpenOrder = position.stage === 'ordered' || position.stage === 'partial';
@@ -850,7 +863,7 @@ export function ProcurementDetails({
               <tr className="bg-slate-50 border-b border-slate-200">
                 <th className={`${TH} text-start`}>{ar ? 'المادة' : 'Material'}</th>
                 <th className={`${TH} text-end`}>{order ? (ar ? 'المطلوب' : 'Ordered') : ar ? 'الكمية' : 'Qty'}</th>
-                <th className={`${TH} text-end`}>{ar ? 'سعر الوحدة' : 'Unit price'}</th>
+                <th className={`${TH} text-end`}>{ar ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT'}</th>
                 {order ? (
                   <>
                     <th className={`${TH} text-end`}>{ar ? 'المستلم المقبول' : 'Accepted'}</th>
@@ -859,7 +872,7 @@ export function ProcurementDetails({
                     <th className={`${TH} text-end no-print`} />
                   </>
                 ) : (
-                  <th className={`${TH} text-end`}>{ar ? 'القيمة' : 'Value'}</th>
+                  <th className={`${TH} text-end`}>{ar ? 'القيمة شامل الضريبة' : 'Value incl. VAT'}</th>
                 )}
               </tr>
             </thead>
@@ -877,7 +890,7 @@ export function ProcurementDetails({
                     {fmtQty(l.orderedQty)} {l.unit}
                   </td>
                   <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>
-                    {l.line.unitPriceExclVat ? formatNumber(l.line.unitPriceExclVat) : '—'}
+                    {l.line.unitPriceExclVat ? formatUnitPrice(l.line.unitPriceExclVat, vatD) : '—'}
                   </td>
                   {order ? (
                     <>
@@ -906,7 +919,7 @@ export function ProcurementDetails({
                     </>
                   ) : (
                     <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>
-                      {l.line.unitPriceExclVat ? formatNumber(round2(l.orderedQty * l.line.unitPriceExclVat)) : '—'}
+                      {l.line.unitPriceExclVat ? formatNumber(lineAmounts(l.orderedQty, l.line.unitPriceExclVat, vatD).incl) : '—'}
                     </td>
                   )}
                 </tr>

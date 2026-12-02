@@ -113,6 +113,39 @@ export function round2(val: number): number {
 }
 
 /**
+ * Prices are agreed and entered VAT-inclusive; unit prices are stored net (inclusive ÷ (1 + VAT)) at full
+ * precision. A line's total incl. VAT is exact (qty × inclusive unit price) and the net and VAT are taken
+ * out of it, so net + VAT always equals the agreed inclusive total.
+ */
+export function lineAmounts(qty: number, unitExclVat: number, vatRate: number): { excl: number; vat: number; incl: number } {
+  const incl = round2(qty * unitExclVat * (1 + vatRate));
+  return splitInclusive(incl, vatRate);
+}
+
+/** Net and VAT contained in an inclusive amount. */
+export function splitInclusive(incl: number, vatRate: number): { excl: number; vat: number; incl: number } {
+  const total = round2(incl);
+  const excl = vatRate > 0 ? round2(total / (1 + vatRate)) : total;
+  return { excl, vat: round2(total - excl), incl: total };
+}
+
+/** Inclusive unit price shown to the user for a stored net price (no floating noise). */
+export function inclUnitPrice(unitExclVat: number, vatRate: number): number {
+  return Math.round(unitExclVat * (1 + vatRate) * 10000) / 10000;
+}
+
+/** Net unit price stored for an inclusive price the user typed. */
+export function exclFromIncl(unitInclVat: number, vatRate: number): number {
+  return Math.round((unitInclVat / (1 + vatRate)) * 1e10) / 1e10;
+}
+
+/** Inclusive unit price for display: 2 decimals, or up to 4 when the price needs them. */
+export function formatUnitPrice(unitExclVat: number, vatRate: number): string {
+  const v = inclUnitPrice(unitExclVat, vatRate);
+  return formatNumber(v, Math.abs(v - round2(v)) > 0.00005 ? 4 : 2);
+}
+
+/**
  * VAT rate on a partner's amounts. Company policy: everything paid to
  * subcontractors (individuals included), suppliers and equipment lessors is
  * VAT-inclusive at the project rate, and its VAT counts as input VAT.
@@ -167,9 +200,9 @@ export function getMeasurementPayable(
 ): { excl: number; incl: number; vatRate: number } {
   const boq = state.boqItems.find((b) => b.id === pm.boqItemId);
   const rate = boq ? getSubcontractorRateForItem(boq, pm.subcontractorName) : 0;
-  const excl = round2(pm.newlyExecutedQty * rate);
   const v = getPartnerVatRate(state, 'subcontractor', pm.subcontractorName);
-  return { excl, incl: round2(excl * (1 + v)), vatRate: v };
+  const a = lineAmounts(pm.newlyExecutedQty, rate, v);
+  return { excl: a.excl, incl: a.incl, vatRate: v };
 }
 
 /**
@@ -273,13 +306,15 @@ export function getLaborCeilingBreakdown(
   const awaitingMaterials =
     needsMaterials && (!item.id || !state.materialRecipes.some((m) => m.boqItemId === item.id));
   const raw = item.sellRateExclVat * (directPct / 100) - materialUnitCost;
+  // The contractor is offered a round inclusive price (e.g. 86.25), stored net
+  const vat = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   return {
     sellRate: item.sellRateExclVat,
     profitPct,
     allowancePct,
     directPct,
-    materialUnitCost: round2(materialUnitCost),
-    ceiling: round2(Math.max(0, raw)),
+    materialUnitCost,
+    ceiling: exclFromIncl(round2(Math.max(0, raw) * (1 + vat)), vat),
     awaitingMaterials,
   };
 }
@@ -383,32 +418,34 @@ export function computeBoqItemMetrics(
 
   const riskLevel = getRiskLevel(costRatioPct, getEffectiveBudgetPolicy(state).minProfitPct);
 
-  const totalSellExclVat = round2(item.contractQty * item.sellRateExclVat);
-  const totalSellInclVat = round2(totalSellExclVat * (1 + vatRate));
+  const sell = lineAmounts(item.contractQty, item.sellRateExclVat, vatRate);
+  const totalSellExclVat = sell.excl;
+  const totalSellInclVat = sell.incl;
 
-  const totalDirectCostExclVat = round2(item.contractQty * rawMaterialUnitCost + laborTotal);
-  // Cash outlay incl. VAT: each cost line carries its partner's VAT.
-  const materialsInclVat = materials.reduce((sum, mat) => {
-    if (isLaborOnly) return sum;
-    const supplier = (mat.assignedSupplierName || item.primarySupplierName || '').trim();
-    const v = supplier ? getPartnerVatRate(state, 'supplier', supplier) : vatRate;
-    return sum + item.contractQty * mat.qtyPerBoqUnit * mat.approvedUnitPriceExclVat * (1 + v);
-  }, 0);
+  // Each cost line is an inclusive amount carrying its partner's VAT; the net is taken out of it.
+  const costLines: Array<{ excl: number; incl: number }> = [];
+  if (!isLaborOnly) {
+    for (const mat of materials) {
+      const supplier = (mat.assignedSupplierName || item.primarySupplierName || '').trim();
+      const v = supplier ? getPartnerVatRate(state, 'supplier', supplier) : vatRate;
+      costLines.push(lineAmounts(item.contractQty * mat.qtyPerBoqUnit, mat.approvedUnitPriceExclVat, v));
+    }
+  }
   const laborVat = (name: string) =>
     name.trim() ? getPartnerVatRate(state, 'subcontractor', name.trim()) : vatRate;
-  let laborInclVat: number;
   if (item.laborSplits && item.laborSplits.length > 0) {
     const allocated = item.laborSplits.reduce((s, sp) => s + sp.allocatedQty, 0);
-    laborInclVat =
-      item.laborSplits.reduce(
-        (s, sp) => s + sp.allocatedQty * sp.laborUnitRate * (1 + laborVat(sp.subcontractorName)),
-        0
-      ) +
-      Math.max(0, item.contractQty - allocated) * item.laborUnitRate * (1 + laborVat(item.laborSubcontractorName || ''));
+    for (const sp of item.laborSplits) {
+      costLines.push(lineAmounts(sp.allocatedQty, sp.laborUnitRate, laborVat(sp.subcontractorName)));
+    }
+    costLines.push(
+      lineAmounts(Math.max(0, item.contractQty - allocated), item.laborUnitRate, laborVat(item.laborSubcontractorName || ''))
+    );
   } else {
-    laborInclVat = laborTotal * (1 + laborVat(item.laborSubcontractorName || ''));
+    costLines.push(lineAmounts(item.contractQty, item.laborUnitRate, laborVat(item.laborSubcontractorName || '')));
   }
-  const totalDirectCostInclVat = round2(materialsInclVat + laborInclVat);
+  const totalDirectCostExclVat = round2(costLines.reduce((s, l) => s + l.excl, 0));
+  const totalDirectCostInclVat = round2(costLines.reduce((s, l) => s + l.incl, 0));
 
   // Profit is always measured before VAT (VAT is a pass-through to the tax authority).
   const expectedProfitExclVat = round2(totalSellExclVat - totalDirectCostExclVat);
@@ -426,24 +463,9 @@ export function computeBoqItemMetrics(
       ? round2(Math.min(100, (cumulativeExecutedQty / item.contractQty) * 100))
       : 0;
 
-  const subcontractorPayableExclVat = round2(
-    itemMeasurements.reduce(
-      (sum, p) =>
-        sum +
-        p.newlyExecutedQty * getSubcontractorRateForItem(item, p.subcontractorName),
-      0
-    )
-  );
-  const subcontractorPayableInclVat = round2(
-    itemMeasurements.reduce(
-      (sum, p) =>
-        sum +
-        p.newlyExecutedQty *
-          getSubcontractorRateForItem(item, p.subcontractorName) *
-          (1 + getPartnerVatRate(state, 'subcontractor', p.subcontractorName)),
-      0
-    )
-  );
+  const payables = itemMeasurements.map((p) => getMeasurementPayable(state, p));
+  const subcontractorPayableExclVat = round2(payables.reduce((sum, a) => sum + a.excl, 0));
+  const subcontractorPayableInclVat = round2(payables.reduce((sum, a) => sum + a.incl, 0));
 
   return {
     boqItem: item,
@@ -476,11 +498,14 @@ export function computeSupplyMetrics(state: ProjectState): ComputedSupplyMetrics
     const boqItem = state.boqItems.find((b) => b.id === delivery.boqItemId);
     const material = state.materialRecipes.find((m) => m.id === delivery.materialId);
 
-    const totalExclVat = round2(delivery.deliveredQty * delivery.actualUnitPriceExclVat);
-    const vatAmount = round2(
-      totalExclVat * getPartnerVatRate(state, 'supplier', delivery.supplierName)
+    const amounts = lineAmounts(
+      delivery.deliveredQty,
+      delivery.actualUnitPriceExclVat,
+      getPartnerVatRate(state, 'supplier', delivery.supplierName)
     );
-    const totalInclVat = round2(totalExclVat + vatAmount);
+    const totalExclVat = amounts.excl;
+    const vatAmount = amounts.vat;
+    const totalInclVat = amounts.incl;
 
     const paidAmountInclVat = round2(
       delivery.payments.reduce((sum, p) => sum + p.amountInclVat, 0)
@@ -543,13 +568,15 @@ export function computeEquipmentRentalMetrics(
         ? round2(rental.rateExclVat / 30)
         : round2(rental.rateExclVat);
 
-    const totalExclVat =
-      rental.rateType === 'monthly'
-        ? round2((activeDays * rental.rateExclVat) / 30)
-        : round2(activeDays * rental.rateExclVat);
     const vatRate = getPartnerVatRate(state, 'supplier', rental.lessorName);
-    const vatAmount = round2(totalExclVat * vatRate);
-    const totalInclVat = round2(totalExclVat + vatAmount);
+    const amounts = lineAmounts(
+      rental.rateType === 'monthly' ? activeDays / 30 : activeDays,
+      rental.rateExclVat,
+      vatRate
+    );
+    const totalExclVat = amounts.excl;
+    const vatAmount = amounts.vat;
+    const totalInclVat = amounts.incl;
 
     const paidAmountInclVat = round2(
       (rental.payments ?? []).reduce((sum, p) => sum + p.amountInclVat, 0)
@@ -793,7 +820,7 @@ export function computeMaterialPositions(state: ProjectState): MaterialPosition[
     const requiredQty = round2(boqItem.contractQty * material.qtyPerBoqUnit);
     const deliveredPct = requiredQty > 0 ? round2((deliveredQty / requiredQty) * 100) : 0;
     const invoicedExclVat = round2(rows.reduce((s, r) => s + r.totalExclVat, 0));
-    const budgetExclVat = round2(requiredQty * material.approvedUnitPriceExclVat);
+    const budgetExclVat = lineAmounts(requiredQty, material.approvedUnitPriceExclVat, getPartnerVatRate(state, 'supplier', material.assignedSupplierName || '')).excl;
     const budgetUsedPct = budgetExclVat > 0 ? round2((invoicedExclVat / budgetExclVat) * 100) : 0;
     out.push({
       material,
@@ -828,6 +855,7 @@ export interface ItemProgressPosition {
   lastDate: string;
   /** Value billable to the client (capped at the contract qty), Excl. VAT */
   billableExclVat: number;
+  billableInclVat: number;
   /** Contractor dues earned on this item */
   earnedExclVat: number;
   earnedInclVat: number;
@@ -842,6 +870,11 @@ export function computeItemProgressPositions(state: ProjectState): ItemProgressP
   return computeAllBoqMetrics(state).map((m) => {
     const rows = state.progressMeasurements.filter((p) => p.boqItemId === m.boqItem.id);
     const laborBudgetExclVat = round2(getTotalLaborCost(m.boqItem));
+    const billable = lineAmounts(
+      Math.min(m.cumulativeExecutedQty, m.boqItem.contractQty),
+      m.boqItem.sellRateExclVat,
+      state.projectInfo.vatRate ?? VAT_RATE_DEFAULT
+    );
     return {
       boqItem: m.boqItem,
       measurements: rows.length,
@@ -849,7 +882,8 @@ export function computeItemProgressPositions(state: ProjectState): ItemProgressP
       completionPct: m.completionPct,
       contractors: Array.from(new Set(rows.map((p) => p.subcontractorName.trim()).filter(Boolean))),
       lastDate: rows.map((p) => p.date).sort().pop() ?? '',
-      billableExclVat: round2(Math.min(m.cumulativeExecutedQty, m.boqItem.contractQty) * m.boqItem.sellRateExclVat),
+      billableExclVat: billable.excl,
+      billableInclVat: billable.incl,
       earnedExclVat: m.subcontractorPayableExclVat,
       earnedInclVat: m.subcontractorPayableInclVat,
       laborBudgetExclVat,
@@ -1138,6 +1172,7 @@ export function computeProjectAlerts(
     g.extraExcl += sm.delivery.deliveredQty * (sm.delivery.actualUnitPriceExclVat - mat.approvedUnitPriceExclVat);
     priceGroups.set(key, g);
   }
+  const vatOf = (sm: ComputedSupplyMetrics) => getPartnerVatRate(state, 'supplier', sm.delivery.supplierName);
   for (const [key, g] of priceGroups) {
     const { sm } = g;
     const mat = sm.material!;
@@ -1150,8 +1185,8 @@ export function computeProjectAlerts(
       refCode: sm.boqItem?.itemCode || sm.delivery.date,
       titleAr: `تجاوز سعر الشراء المعتمد: ${mat.materialName}${times ? ` (${g.count} توريدات)` : ''}`,
       titleEn: `Approved Price Overrun: ${mat.materialName}${times ? ` (${g.count} deliveries)` : ''}`,
-      detailAr: `المورد ${sm.delivery.supplierName} بسعر ${times ? 'يصل إلى ' : ''}${formatCurrency(g.maxPrice, currency)} مقابل المعتمد ${formatCurrency(mat.approvedUnitPriceExclVat, currency)} — تكلفة إضافية ${formatCurrency(round2(g.extraExcl), currency)} قبل الضريبة`,
-      detailEn: `${sm.delivery.supplierName} billed ${times ? 'up to ' : ''}${formatCurrency(g.maxPrice, currency)} vs. approved ${formatCurrency(mat.approvedUnitPriceExclVat, currency)} — ${formatCurrency(round2(g.extraExcl), currency)} extra before VAT`,
+      detailAr: `المورد ${sm.delivery.supplierName} بسعر ${times ? 'يصل إلى ' : ''}${formatUnitPrice(g.maxPrice, vatOf(sm))} مقابل المعتمد ${formatUnitPrice(mat.approvedUnitPriceExclVat, vatOf(sm))} شامل الضريبة — تكلفة إضافية ${formatCurrency(round2(g.extraExcl * (1 + vatOf(sm))), currency)}`,
+      detailEn: `${sm.delivery.supplierName} billed ${times ? 'up to ' : ''}${formatUnitPrice(g.maxPrice, vatOf(sm))} vs. approved ${formatUnitPrice(mat.approvedUnitPriceExclVat, vatOf(sm))} incl. VAT — ${formatCurrency(round2(g.extraExcl * (1 + vatOf(sm))), currency)} extra`,
       metricBadgeAr: `+${diffPct}% سعر`,
       metricBadgeEn: `+${diffPct}% Price`,
       actionTarget: {
@@ -1693,8 +1728,8 @@ export function computeProjectAlerts(
       refCode: m.boqItem.itemCode,
       titleAr: `منفذ يتجاوز كمية العقد: ${m.boqItem.descriptionAr}`,
       titleEn: `Executed above contract qty: ${m.boqItem.descriptionEn}`,
-      detailAr: `${formatNumber(excess)} ${m.boqItem.unit} غير قابلة للمطالبة (${formatCurrency(round2(excess * m.boqItem.sellRateExclVat), currency)}). عدّل كمية العقد بعد اعتماد أمر التغيير.`,
-      detailEn: `${formatNumber(excess)} ${m.boqItem.unit} not billable (${formatCurrency(round2(excess * m.boqItem.sellRateExclVat), currency)}). Raise the contract qty once the variation is approved.`,
+      detailAr: `${formatNumber(excess)} ${m.boqItem.unit} غير قابلة للمطالبة (${formatCurrency(lineAmounts(excess, m.boqItem.sellRateExclVat, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl, currency)}). عدّل كمية العقد بعد اعتماد أمر التغيير.`,
+      detailEn: `${formatNumber(excess)} ${m.boqItem.unit} not billable (${formatCurrency(lineAmounts(excess, m.boqItem.sellRateExclVat, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl, currency)}). Raise the contract qty once the variation is approved.`,
       metricBadgeAr: `+${formatNumber(excess)} ${m.boqItem.unit}`,
       metricBadgeEn: `+${formatNumber(excess)} ${m.boqItem.unit}`,
       actionTarget: {

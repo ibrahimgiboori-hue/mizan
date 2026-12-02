@@ -8,7 +8,8 @@ import {
   ReportDocumentKpi,
   ReportDocumentTable,
 } from '../types';
-import { formatCurrency, getExpenseAmounts, round2, VAT_RATE_DEFAULT } from './calculations';
+import { formatCurrency, getExpenseAmounts, inclUnitPrice, lineAmounts, round2, VAT_RATE_DEFAULT } from './calculations';
+import { linesValue } from './procurement';
 import { localizeCategory } from './categories';
 import { defaultSenderName, extractCompanyDetails, projectNameOf } from './documentBuilder';
 import { amountToWords } from './numberToWords';
@@ -17,6 +18,7 @@ import { findPartnerProfile, formatPartnerSummary } from './partners';
 const isArOf = (lang: Language) => lang === 'ar';
 
 function lineRows(state: ProjectState, lines: ProcurementLine[], withPrices: boolean, blankPrices: boolean) {
+  const vat = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   return lines.map((l, i) => {
     const mat = state.materialRecipes.find((m) => m.id === l.materialId);
     const price = l.unitPriceExclVat ?? 0;
@@ -26,7 +28,11 @@ function lineRows(state: ProjectState, lines: ProcurementLine[], withPrices: boo
       specs: l.specs?.trim() || '—',
       unit: mat?.unit ?? '',
       qty: l.qty,
-      ...(withPrices ? { price, total: round2(l.qty * price) } : blankPrices ? { price: '', total: '' } : {}),
+      ...(withPrices
+        ? { price: inclUnitPrice(price, vat), total: lineAmounts(l.qty, price, vat).incl }
+        : blankPrices
+        ? { price: '', total: '' }
+        : {}),
     };
   });
 }
@@ -41,20 +47,19 @@ function lineColumns(lang: Language, priceCols: boolean, priceFormat: 'currency'
     { key: 'qty', label: ar ? 'الكمية' : 'Qty', align: 'end' as const, format: 'number' as const },
     ...(priceCols
       ? [
-          { key: 'price', label: ar ? 'سعر الوحدة (بدون الضريبة)' : 'Unit price (excl. VAT)', align: 'end' as const, format: priceFormat },
-          { key: 'total', label: ar ? 'الإجمالي (بدون الضريبة)' : 'Total (excl. VAT)', align: 'end' as const, format: priceFormat },
+          { key: 'price', label: ar ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT', align: 'end' as const, format: priceFormat },
+          { key: 'total', label: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', align: 'end' as const, format: priceFormat },
         ]
       : []),
   ];
 }
 
-function valueKpis(lang: Language, excl: number, vatRate: number, currency: string): ReportDocumentKpi[] {
+function valueKpis(lang: Language, v: { excl: number; vat: number; incl: number }, currency: string): ReportDocumentKpi[] {
   const ar = isArOf(lang);
-  const vat = round2(excl * vatRate);
   return [
-    { label: ar ? 'القيمة بدون الضريبة' : 'Value excl. VAT', value: formatCurrency(excl, currency), tone: 'default' },
-    { label: ar ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(vat, currency), tone: 'default' },
-    { label: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', value: formatCurrency(round2(excl + vat), currency), tone: 'teal' },
+    { label: ar ? 'الإجمالي قبل الضريبة' : 'Total before VAT', value: formatCurrency(v.excl, currency), tone: 'default' },
+    { label: ar ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(v.vat, currency), tone: 'default' },
+    { label: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', value: formatCurrency(v.incl, currency), tone: 'teal' },
   ];
 }
 
@@ -82,7 +87,7 @@ export function buildProcurementRequestDocument(
   const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const profile = findPartnerProfile(state, 'supplier', supplierName);
   const withPrices = request.withPrices && request.lines.some((l) => (l.unitPriceExclVat ?? 0) > 0);
-  const excl = round2(request.lines.reduce((s, l) => s + l.qty * (l.unitPriceExclVat ?? 0), 0));
+  const value = linesValue(request.lines, vatRate);
   const location = state.projectInfo.location?.trim();
   const revisionText =
     request.revision > 0 ? (ar ? ` · التعديل ${request.revision}` : ` · Revision ${request.revision}`) : '';
@@ -91,14 +96,14 @@ export function buildProcurementRequestDocument(
     title: ar ? 'المواد المطلوبة' : 'Materials requested',
     columns: lineColumns(lang, true, withPrices ? 'currency' : 'text'),
     rows: lineRows(state, request.lines, withPrices, !withPrices),
-    totalsRow: withPrices ? { material: ar ? 'الإجمالي بدون الضريبة' : 'Total excl. VAT', total: excl } : undefined,
+    totalsRow: withPrices ? { material: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', total: value.incl } : undefined,
   };
 
   const notes = [
     location ? (ar ? `موقع التسليم: ${location}.` : `Delivery to site: ${location}.`) : '',
     ar
-      ? 'تُذكر الأسعار بدون ضريبة القيمة المضافة، وتُبيّن الضريبة منفصلة في الفاتورة.'
-      : 'Prices are quoted excluding VAT; VAT is shown separately on the invoice.',
+      ? 'تُذكر الأسعار شاملة ضريبة القيمة المضافة، وتُبيّن الضريبة في الفاتورة الضريبية.'
+      : 'Prices are quoted including VAT; VAT is shown on the tax invoice.',
     request.notes.trim(),
   ]
     .filter(Boolean)
@@ -127,11 +132,11 @@ export function buildProcurementRequestDocument(
     letterClosing: ar
       ? 'نأمل أن يتضمن عرضكم مدة التوريد وشروط الدفع ومدة سريان العرض، مع ذكر رقم الطلب. وتقبلوا فائق التقدير،،،'
       : 'Please include delivery time, payment terms and validity, quoting the request number. Yours faithfully,',
-    kpis: withPrices ? valueKpis(lang, excl, vatRate, base.currency) : [],
+    kpis: withPrices ? valueKpis(lang, value, base.currency) : [],
     tables: [table],
-    grandTotalValue: withPrices ? round2(excl * (1 + vatRate)) : undefined,
+    grandTotalValue: withPrices ? value.incl : undefined,
     grandTotalLabel: withPrices ? (ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT') : undefined,
-    amountInWords: withPrices ? amountToWords(round2(excl * (1 + vatRate)), base.currency, lang) : undefined,
+    amountInWords: withPrices ? amountToWords(value.incl, base.currency, lang) : undefined,
     notes,
     signatures: ar
       ? [{ role: 'المشتريات' }, { role: 'الاعتماد' }]
@@ -146,8 +151,8 @@ export function buildSupplyOrderDocument(state: ProjectState, lang: Language, re
   const base = baseDoc(state, lang);
   const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
   const profile = findPartnerProfile(state, 'supplier', order.supplierName);
-  const excl = round2(order.lines.reduce((s, l) => s + l.qty * (l.unitPriceExclVat ?? 0), 0));
-  const incl = round2(excl * (1 + vatRate));
+  const value = linesValue(order.lines, vatRate);
+  const incl = value.incl;
   const location = state.projectInfo.location?.trim();
   const gm = state.companyProfile?.generalManager?.trim() || undefined;
 
@@ -184,13 +189,13 @@ export function buildSupplyOrderDocument(state: ProjectState, lang: Language, re
       ? `تحية طيبة وبعد،،، بناءً على عرضكم وما تم الاتفاق عليه، نأمل توريد المواد الموضحة أدناه لمشروع «${base.projectName}» بالكميات والأسعار المبينة.`
       : `Further to your offer and our agreement, please supply the materials below for project "${base.projectName}" at the quantities and prices shown.`,
     letterClosing: ar ? 'وتقبلوا فائق التقدير،،،' : 'Yours faithfully,',
-    kpis: valueKpis(lang, excl, vatRate, base.currency),
+    kpis: valueKpis(lang, value, base.currency),
     tables: [
       {
         title: ar ? 'المواد المطلوب توريدها' : 'Materials to supply',
         columns: lineColumns(lang, true, 'currency'),
         rows: lineRows(state, order.lines, true, false),
-        totalsRow: { material: ar ? 'الإجمالي بدون الضريبة' : 'Total excl. VAT', total: excl },
+        totalsRow: { material: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', total: incl },
       },
     ],
     grandTotalValue: incl,

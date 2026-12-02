@@ -1,5 +1,5 @@
 import { ProcurementLine, ProcurementRequest, ProjectState } from '../types';
-import { computeMaterialPositions, round2, VAT_RATE_DEFAULT } from './calculations';
+import { computeMaterialPositions, lineAmounts, round2, VAT_RATE_DEFAULT } from './calculations';
 
 /**
  * Request for quotation → supply order → receipts.
@@ -41,8 +41,15 @@ export interface ProcurementPosition {
 
 const EPS = 0.0005;
 
-export const linesValueExcl = (lines: ProcurementLine[]) =>
-  round2(lines.reduce((s, l) => s + l.qty * (l.unitPriceExclVat ?? 0), 0));
+/** Net, VAT and inclusive value of priced lines (each line's inclusive total is exact). */
+export function linesValue(lines: ProcurementLine[], vatRate: number): { excl: number; vat: number; incl: number } {
+  const parts = lines.map((l) => lineAmounts(l.qty, l.unitPriceExclVat ?? 0, vatRate));
+  const excl = round2(parts.reduce((s, a) => s + a.excl, 0));
+  const incl = round2(parts.reduce((s, a) => s + a.incl, 0));
+  return { excl, vat: round2(incl - excl), incl };
+}
+
+export const linesValueExcl = (lines: ProcurementLine[], vatRate = VAT_RATE_DEFAULT) => linesValue(lines, vatRate).excl;
 
 export function linePosition(state: ProjectState, request: ProcurementRequest, line: ProcurementLine): OrderLinePosition {
   const mat = state.materialRecipes.find((m) => m.id === line.materialId);
@@ -70,9 +77,9 @@ export function procurementPosition(state: ProjectState, request: ProcurementReq
   const order = request.order;
   const sourceLines = order ? order.lines : request.lines;
   const lines = sourceLines.map((l) => linePosition(state, request, l));
-  const valueExclVat = linesValueExcl(sourceLines);
-  const acceptedExcl = round2(
-    lines.reduce((s, p) => s + p.acceptedQty * (p.line.unitPriceExclVat ?? 0), 0)
+  const value = linesValue(sourceLines, vat);
+  const acceptedIncl = round2(
+    lines.reduce((s, p) => s + lineAmounts(p.acceptedQty, p.line.unitPriceExclVat ?? 0, vat).incl, 0)
   );
   const orderedQty = lines.reduce((s, p) => s + p.orderedQty, 0);
   const acceptedQty = lines.reduce((s, p) => s + Math.min(p.acceptedQty, p.orderedQty), 0);
@@ -92,9 +99,9 @@ export function procurementPosition(state: ProjectState, request: ProcurementReq
     request,
     stage,
     lines,
-    valueExclVat,
-    valueInclVat: round2(valueExclVat * (1 + vat)),
-    acceptedValueInclVat: round2(acceptedExcl * (1 + vat)),
+    valueExclVat: value.excl,
+    valueInclVat: value.incl,
+    acceptedValueInclVat: acceptedIncl,
     receivedPct,
     awaitingReplacementQty: round2(lines.reduce((s, p) => s + p.awaitingReplacementQty, 0)),
     hasPrices: sourceLines.some((l) => (l.unitPriceExclVat ?? 0) > 0),

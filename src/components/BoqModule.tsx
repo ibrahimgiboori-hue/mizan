@@ -40,6 +40,8 @@ import {
   isLaborRateAwaitingMaterials,
   nextBoqItemCode,
   round2,
+  formatUnitPrice,
+  lineAmounts,
 } from '../utils/calculations';
 import {
   computeBoqItemImpactPreview,
@@ -59,6 +61,7 @@ import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { NumberInput } from './ui/NumberInput';
+import { PriceInput } from './ui/PriceInput';
 
 interface BoqModuleProps {
   state: ProjectState;
@@ -180,6 +183,11 @@ export function BoqModule({
 
 
   const currency = state.projectInfo.currency || 'SAR';
+  const vatRate = state.projectInfo.vatRate ?? 0.15;
+  /** Unit prices are shown VAT-inclusive */
+  const P = (excl: number) => formatUnitPrice(excl, vatRate);
+  /** Computed unit amounts (averages, totals per unit), inclusive, 2 decimals */
+  const M = (excl: number) => formatNumber(round2(excl * (1 + vatRate)));
   const allMetrics = computeAllBoqMetrics(state);
 
   const knownContractors = useMemo(
@@ -604,6 +612,7 @@ export function BoqModule({
   const totalSellExcl = round2(allMetrics.reduce((s, m) => s + m.totalSellExclVat, 0));
   const totalSellIncl = round2(allMetrics.reduce((s, m) => s + m.totalSellInclVat, 0));
   const totalCostExcl = round2(allMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
+  const totalCostIncl = round2(allMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0));
   const totalProfitExcl = round2(totalSellExcl - totalCostExcl);
 
   const allFilteredSelected =
@@ -746,14 +755,11 @@ export function BoqModule({
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'sellRateExclVat')}
               </label>
-              <NumberInput
-                step="0.01"
-                min="0"
+              <PriceInput
                 required
-                value={boqForm.sellRateExclVat}
-                onChange={(e) =>
-                  setBoqForm({ ...boqForm, sellRateExclVat: Number(e.target.value) || 0 })
-                }
+                vatRate={vatRate}
+                valueExcl={boqForm.sellRateExclVat}
+                onChangeExcl={(v) => setBoqForm({ ...boqForm, sellRateExclVat: v })}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
               />
             </div>
@@ -801,14 +807,11 @@ export function BoqModule({
                   )
                 )}
               </label>
-              <NumberInput
-                step="0.01"
-                min="0"
+              <PriceInput
                 required
-                value={formLaborRate}
-                onChange={(e) =>
-                  setBoqForm({ ...boqForm, laborUnitRate: Number(e.target.value) || 0, laborRateMode: 'agreed' })
-                }
+                vatRate={vatRate}
+                valueExcl={formLaborRate}
+                onChangeExcl={(v) => setBoqForm({ ...boqForm, laborUnitRate: v, laborRateMode: 'agreed' })}
                 className={`w-full px-3 py-2 text-sm border rounded-lg font-mono-num ${
                   formAwaitingMaterials
                     ? 'border-amber-300 bg-amber-50/40'
@@ -821,13 +824,13 @@ export function BoqModule({
               />
               <div className="mt-1 space-y-0.5 text-[11px] text-slate-500">
                 <div className="font-mono-num">
-                  {lang === 'ar' ? `سقف سعر المقاول: ${formatNumber(formCeiling)}` : `Contractor rate ceiling: ${formatNumber(formCeiling)}`}
+                  {lang === 'ar' ? `سقف سعر المقاول: ${P(formCeiling)}` : `Contractor rate ceiling: ${P(formCeiling)}`}
                 </div>
                 {formOverCeiling && (
                   <div className="font-medium text-amber-700">
                     {lang === 'ar'
-                      ? `أعلى من السقف بـ ${formatNumber(formLaborRate - formCeiling)} للوحدة`
-                      : `${formatNumber(formLaborRate - formCeiling)} per unit above the ceiling`}
+                      ? `أعلى من السقف بـ ${P(formLaborRate - formCeiling)} للوحدة`
+                      : `${P(formLaborRate - formCeiling)} per unit above the ceiling`}
                   </div>
                 )}
               </div>
@@ -917,17 +920,14 @@ export function BoqModule({
                       <label className="block text-[11px] text-slate-500 mb-0.5">
                         {t(lang, 'laborUnitRate')}
                       </label>
-                      <NumberInput
-                        step="0.01"
-                        min="0"
-                        value={sp.laborUnitRate}
-                        onChange={(e) =>
+                      <PriceInput
+                        vatRate={vatRate}
+                        valueExcl={sp.laborUnitRate}
+                        onChangeExcl={(v) =>
                           setBoqForm((prev) => ({
                             ...prev,
                             laborSplits: (prev.laborSplits ?? []).map((row, i) =>
-                              i === idx
-                                ? { ...row, laborUnitRate: Number(e.target.value) || 0 }
-                                : row
+                              i === idx ? { ...row, laborUnitRate: v } : row
                             ),
                           }))
                         }
@@ -969,10 +969,7 @@ export function BoqModule({
                   <span>
                     {t(lang, 'splitWeightedRate')}:{' '}
                     <strong>
-                      {formatCurrency(
-                        getEffectiveLaborUnitRate({ id: 'preview', ...boqForm }),
-                        currency
-                      )}
+                      {M(getEffectiveLaborUnitRate({ id: 'preview', ...boqForm }))}
                     </strong>
                   </span>
                 </div>
@@ -1053,9 +1050,11 @@ export function BoqModule({
           ? Number((effectiveTotalQty / contractQty).toFixed(6))
           : effectiveTotalQty
         : Math.max(0, Number(matDrawerForm.qtyPerBoqUnit) || 0);
-    const totalMaterialCostExcl = round2(
-      effectiveTotalQty * Math.max(0, Number(matDrawerForm.approvedUnitPriceExclVat) || 0)
-    );
+    const totalMaterialCostIncl = lineAmounts(
+      effectiveTotalQty,
+      Math.max(0, Number(matDrawerForm.approvedUnitPriceExclVat) || 0),
+      vatRate
+    ).incl;
 
     const preview = computeMaterialRecipeImpactPreview(state, lang, {
       boqItemId: materialDrawerState.boqItemId,
@@ -1245,19 +1244,11 @@ export function BoqModule({
                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                   {t(lang, 'approvedUnitPrice')}
                 </label>
-                <NumberInput
-                  step="any"
-                  min="0"
+                <PriceInput
                   required
-                  value={matDrawerForm.approvedUnitPriceExclVat || ''}
-                  onChange={(e) =>
-                    setMatDrawerForm({
-                      ...matDrawerForm,
-                      approvedUnitPriceExclVat: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                  placeholder="0"
+                  vatRate={vatRate}
+                  valueExcl={Math.max(0, Number(matDrawerForm.approvedUnitPriceExclVat) || 0)}
+                  onChangeExcl={(v) => setMatDrawerForm({ ...matDrawerForm, approvedUnitPriceExclVat: v })}
                   className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
                 />
               </div>
@@ -1266,9 +1257,9 @@ export function BoqModule({
 
           <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-600">
-              {lang === 'ar' ? 'إجمالي تكلفة المادة' : 'Total Material Cost'}:{' '}
+              {lang === 'ar' ? 'إجمالي تكلفة المادة شامل الضريبة' : 'Total material cost incl. VAT'}:{' '}
               <strong className="font-mono-num text-slate-900">
-                {formatCurrency(totalMaterialCostExcl, currency)}
+                {formatCurrency(totalMaterialCostIncl, currency)}
               </strong>
             </div>
             <div className="flex items-center gap-2.5">
@@ -1561,9 +1552,9 @@ export function BoqModule({
                 );
                 const weightedRate =
                   targetItem && targetItem.contractQty > 0
-                    ? round2(totalCost / targetItem.contractQty)
+                    ? totalCost / targetItem.contractQty
                     : totalAlloc > 0
-                    ? round2(totalCost / totalAlloc)
+                    ? totalCost / totalAlloc
                     : 0;
 
                 return (
@@ -1620,18 +1611,13 @@ export function BoqModule({
                             <label className="block text-[11px] text-slate-500 mb-1">
                               {t(lang, 'laborUnitRate')}
                             </label>
-                            <NumberInput
-                              step="0.01"
-                              min="0"
+                            <PriceInput
                               required
-                              value={sp.laborUnitRate}
-                              onChange={(e) =>
+                              vatRate={vatRate}
+                              valueExcl={Number(sp.laborUnitRate) || 0}
+                              onChangeExcl={(v) =>
                                 setAssignSplits((prev) =>
-                                  prev.map((row, i) =>
-                                    i === idx
-                                      ? { ...row, laborUnitRate: Number(e.target.value) || 0 }
-                                      : row
-                                  )
+                                  prev.map((row, i) => (i === idx ? { ...row, laborUnitRate: v } : row))
                                 )
                               }
                               className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md font-mono-num"
@@ -1694,7 +1680,7 @@ export function BoqModule({
                         <span>
                           {t(lang, 'splitWeightedRate')}:{' '}
                           <strong className="text-slate-900">
-                            {formatCurrency(weightedRate, currency)}
+                            {M(weightedRate)}
                           </strong>
                         </span>
                       </div>
@@ -1979,18 +1965,18 @@ export function BoqModule({
           <LedgerStatStrip
             items={[
               {
-                label: `${t(lang, 'contractRevenue')} (${t(lang, 'exclVat')})`,
-                value: formatCurrency(totalSellExcl, currency),
+                label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
+                value: formatCurrency(totalSellIncl, currency),
                 subValue: `${allMetrics.length} ${lang === 'ar' ? 'بند في جدول الكميات' : 'BOQ items'}`,
               },
               {
-                label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
-                value: formatCurrency(totalSellIncl, currency),
-                subValue: `${lang === 'ar' ? 'شامل ضريبة 15%' : 'Incl. 15% VAT'}`,
+                label: lang === 'ar' ? 'قيمة العقد قبل الضريبة' : 'Contract before VAT',
+                value: formatCurrency(totalSellExcl, currency),
+                subValue: `${lang === 'ar' ? 'الضريبة' : 'VAT'} ${formatCurrency(round2(totalSellIncl - totalSellExcl), currency)}`,
               },
               {
-                label: `${t(lang, 'estimatedDirectCost')} (${t(lang, 'exclVat')})`,
-                value: formatCurrency(totalCostExcl, currency),
+                label: `${t(lang, 'estimatedDirectCost')} (${t(lang, 'inclVat')})`,
+                value: formatCurrency(totalCostIncl, currency),
                 tone: costTone,
                 subValue:
                   totalSellExcl > 0
@@ -2000,7 +1986,7 @@ export function BoqModule({
                     : undefined,
               },
               {
-                label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
+                label: `${t(lang, 'expectedProfit')} (${lang === 'ar' ? 'قبل الضريبة' : 'before VAT'})`,
                 value: formatCurrency(totalProfitExcl, currency),
                 tone: marginTone,
                 subValue: `${marginPct}% ${lang === 'ar' ? 'من قيمة العقد' : 'of contract value'}`,
@@ -2025,6 +2011,9 @@ export function BoqModule({
                 className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
+            <span className="text-xs text-slate-500">
+              {lang === 'ar' ? 'الأسعار شاملة ضريبة القيمة المضافة' : 'Prices include VAT'}
+            </span>
           </div>
 
           {selectedIds.length > 0 && (
@@ -2070,8 +2059,8 @@ export function BoqModule({
                 <th className="py-3 px-3 text-start whitespace-nowrap">{t(lang, 'itemCode')}</th>
                 <th className="py-3 px-3 text-start">{t(lang, 'description')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'contractQty')}</th>
-                <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'sellRateExclVat')}</th>
-                <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'totalDirectUnitCost')}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{lang === 'ar' ? 'سعر المالك للوحدة' : 'Owner rate'}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{lang === 'ar' ? 'التكلفة المباشرة للوحدة' : 'Direct unit cost'}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'expectedProfit')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap sticky end-0 bg-slate-50">{t(lang, 'actions')}</th>
               </tr>
@@ -2138,7 +2127,7 @@ export function BoqModule({
                           {formatNumber(item.contractQty, 0)} {item.unit}
                         </td>
                         <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
-                          {formatNumber(item.sellRateExclVat)}
+                          {P(item.sellRateExclVat)}
                         </td>
                         {(() => {
                           const valueTone =
@@ -2150,7 +2139,7 @@ export function BoqModule({
                           return (
                             <>
                               <td className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${valueTone}`}>
-                                {formatNumber(m.totalDirectUnitCost)}
+                                {M(m.totalDirectUnitCost)}
                                 <span className="ms-1.5 text-[11px] font-medium">
                                   ({m.costRatioPct.toFixed(0)}%)
                                 </span>
@@ -2283,9 +2272,7 @@ export function BoqModule({
                                     ) : (
                                       m.materials.map((mat) => {
                                         const totalReq = round2(item.contractQty * mat.qtyPerBoqUnit);
-                                        const totalCost = round2(
-                                          totalReq * mat.approvedUnitPriceExclVat
-                                        );
+                                        const totalCost = lineAmounts(totalReq, mat.approvedUnitPriceExclVat, vatRate).incl;
                                         const supplierLabel =
                                           mat.assignedSupplierName || item.primarySupplierName;
                                         return (
@@ -2312,7 +2299,7 @@ export function BoqModule({
                                               <span className="text-slate-500">{mat.unit}</span>
                                             </td>
                                             <td className="py-2.5 px-3 text-end font-mono-num text-slate-800">
-                                              {formatNumber(mat.approvedUnitPriceExclVat)}
+                                              {P(mat.approvedUnitPriceExclVat)}
                                             </td>
                                             <td className="py-2.5 px-3 text-end font-mono-num font-semibold text-slate-900">
                                               {formatCurrency(totalCost, currency)}

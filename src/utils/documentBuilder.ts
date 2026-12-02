@@ -28,6 +28,8 @@ import {
   getMeasurementPayable,
   getPartnerVatRate,
   getSubcontractorRateForItem,
+  inclUnitPrice,
+  lineAmounts,
   round2,
 } from './calculations';
 import { localizeCategory } from './categories';
@@ -209,7 +211,10 @@ export function buildClientClaimDocument(
   let totalContractExcl = 0;
   let totalPrevExcl = 0;
   let totalCurrentExcl = 0;
+  let totalCurrentIncl = 0;
   let totalCumulativeExcl = 0;
+  let totalContractIncl = 0;
+  let totalCumulativeIncl = 0;
 
   const rows: Array<Record<string, string | number>> = [];
 
@@ -240,17 +245,24 @@ export function buildClientClaimDocument(
     const cumQty = opts.mode === 'phase' && targetPhase ? round2(prevQty + currentQty) : totalExec;
     const billedQty = opts.mode === 'phase' ? currentQty : cumQty;
 
+    // Contract rates are VAT-inclusive; each line's inclusive value is exact and its net is taken out of it
     const rate = boq.sellRateExclVat;
-    const contractVal = round2(boq.contractQty * rate);
-    const prevVal = round2(prevQty * rate);
-    const currentVal = round2(billedQty * rate);
-    const cumVal = round2(cumQty * rate);
+    const contractAmt = lineAmounts(boq.contractQty, rate, vatRate);
+    const contractVal = contractAmt.excl;
+    const prevVal = lineAmounts(prevQty, rate, vatRate).excl;
+    const current = lineAmounts(billedQty, rate, vatRate);
+    const currentVal = current.excl;
+    const cumAmt = lineAmounts(cumQty, rate, vatRate);
+    const cumVal = cumAmt.excl;
     const pct = boq.contractQty > 0 ? round2((cumQty / boq.contractQty) * 100) : 0;
 
     totalContractExcl = round2(totalContractExcl + contractVal);
     totalPrevExcl = round2(totalPrevExcl + prevVal);
     totalCurrentExcl = round2(totalCurrentExcl + currentVal);
+    totalCurrentIncl = round2(totalCurrentIncl + current.incl);
     totalCumulativeExcl = round2(totalCumulativeExcl + cumVal);
+    totalContractIncl = round2(totalContractIncl + contractAmt.incl);
+    totalCumulativeIncl = round2(totalCumulativeIncl + cumAmt.incl);
 
     if (billedQty > 0 || cumQty > 0) {
       rows.push({
@@ -262,15 +274,15 @@ export function buildClientClaimDocument(
         currentQty: billedQty,
         cumQty,
         pct,
-        rate,
-        claimExcl: currentVal,
+        rate: opts.includeVat ? inclUnitPrice(rate, vatRate) : rate,
+        claimExcl: opts.includeVat ? current.incl : currentVal,
       });
     }
   }
 
   const grossClaimExcl = totalCurrentExcl;
-  const grossClaimVat = round2(grossClaimExcl * vatRate);
-  const grossClaimIncl = round2(grossClaimExcl + grossClaimVat);
+  const grossClaimIncl = totalCurrentIncl;
+  const grossClaimVat = round2(grossClaimIncl - grossClaimExcl);
   const overallPct =
     totalContractExcl > 0 ? round2((totalCumulativeExcl / totalContractExcl) * 100) : 0;
 
@@ -341,7 +353,7 @@ export function buildClientClaimDocument(
 
   const subtitle = isAr
     ? `${projectName} · العقد ${state.projectInfo.quotationRef}${
-        opts.mode === 'phase' && targetPhase ? ` · المرحلة: ${targetPhase}` : ' · حتى تاريخه'
+        opts.mode === 'phase' && targetPhase ? ` · ${targetPhase}` : ' · حتى تاريخه'
       }${isFollowUpInstallment ? ` · ${installmentLabel}` : ''}`
     : `${projectName} · Contract ${state.projectInfo.quotationRef}${
         opts.mode === 'phase' && targetPhase ? ` · Phase: ${targetPhase}` : ' · Cumulative to Date'
@@ -350,8 +362,8 @@ export function buildClientClaimDocument(
   const defaultIntro = isAr
     ? opts.mode === 'phase'
       ? isFollowUpInstallment
-        ? `تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «${installmentLabel}» من مستخلص الأعمال المنفذة للمرحلة (${targetPhase || opts.claimNumber}) بمشروع «${projectName}» وفق العقد رقم (${state.projectInfo.quotationRef})، حيث بلغت قيمة المرحلة ${formatCurrency(grossClaimIncl, currency)} وتم تحصيل ${formatCurrency(effectivePriorCollected, currency)} سابقاً (${priorPaymentsCount} دفعة)، ونأمل اعتماد صرف الرصيد المتبقي وقدره ${formatCurrency(netClaimDue, currency)}.`
-        : `تحية طيبة وبعد،،، نرفع لسعادتكم مستخلص الأعمال المنفذة للمرحلة (${targetPhase || opts.claimNumber}) بمشروع «${projectName}» وفق بنود وأسعار العقد المعتمد رقم (${state.projectInfo.quotationRef})، ونأمل التكرم بالمراجعة واعتماد صرف القيمة المستحقة أدناه.`
+        ? `تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «${installmentLabel}» من مستخلص الأعمال المنفذة (${targetPhase || opts.claimNumber}) بمشروع «${projectName}» وفق العقد رقم (${state.projectInfo.quotationRef})، حيث بلغت قيمة المستخلص شامل الضريبة ${formatCurrency(grossClaimIncl, currency)} وتم تحصيل ${formatCurrency(effectivePriorCollected, currency)} سابقاً (${priorPaymentsCount} دفعة)، ونأمل اعتماد صرف الرصيد المتبقي وقدره ${formatCurrency(netClaimDue, currency)}.`
+        : `تحية طيبة وبعد،،، نرفع لسعادتكم مستخلص الأعمال المنفذة (${targetPhase || opts.claimNumber}) بمشروع «${projectName}» وفق بنود وأسعار العقد المعتمد رقم (${state.projectInfo.quotationRef})، ونأمل التكرم بالمراجعة واعتماد صرف القيمة المستحقة أدناه.`
       : isFollowUpInstallment
       ? `تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «${installmentLabel}» من المستخلص التراكمي للأعمال المنفذة حتى تاريخ ${opts.issueDate} بمشروع «${projectName}» وفق العقد رقم (${state.projectInfo.quotationRef}) بعد خصم الدفعات المحصّلة سابقاً (${formatCurrency(effectivePriorCollected, currency)})، ونأمل اعتماد صرف صافي المتبقي وقدره ${formatCurrency(netClaimDue, currency)}.`
       : `تحية طيبة وبعد،،، نرفع لسعادتكم المستخلص التراكمي للأعمال المنفذة حتى تاريخ ${opts.issueDate} بمشروع «${projectName}» وفق بنود وأسعار العقد المعتمد رقم (${state.projectInfo.quotationRef})، ونأمل التكرم بالمراجعة واعتماد الصرف.`
@@ -367,6 +379,8 @@ export function buildClientClaimDocument(
     ? 'وتفضلوا بقبول فائق الاحترام والتقدير،،،'
     : 'Yours faithfully,';
 
+  const rateLabel = isAr ? 'سعر الوحدة' : 'Rate';
+  const valueLabel = isAr ? 'القيمة' : 'Value';
   const columns =
     opts.mode === 'phase'
       ? [
@@ -378,8 +392,8 @@ export function buildClientClaimDocument(
           { key: 'currentQty', label: isAr ? 'الحالي' : 'Current', align: 'end' as const, format: 'number' as const },
           { key: 'cumQty', label: isAr ? 'التراكمي' : 'Cumulative', align: 'end' as const, format: 'number' as const },
           { key: 'pct', label: isAr ? 'الإنجاز %' : 'Done %', align: 'end' as const, format: 'percent' as const },
-          { key: 'rate', label: isAr ? 'سعر العقد' : 'Contract Rate', align: 'end' as const, format: 'currency' as const },
-          { key: 'claimExcl', label: isAr ? 'قيمة المرحلة' : 'Phase Value', align: 'end' as const, format: 'currency' as const },
+          { key: 'rate', label: rateLabel, align: 'end' as const, format: 'currency' as const },
+          { key: 'claimExcl', label: valueLabel, align: 'end' as const, format: 'currency' as const },
         ]
       : [
           { key: 'code', label: isAr ? 'البند' : 'Code', align: 'start' as const },
@@ -388,19 +402,25 @@ export function buildClientClaimDocument(
           { key: 'contractQty', label: isAr ? 'كمية العقد' : 'Contract Qty', align: 'end' as const, format: 'number' as const },
           { key: 'cumQty', label: isAr ? 'المنفذ التراكمي' : 'Executed Qty', align: 'end' as const, format: 'number' as const },
           { key: 'pct', label: isAr ? 'الإنجاز %' : 'Done %', align: 'end' as const, format: 'percent' as const },
-          { key: 'rate', label: isAr ? 'سعر العقد' : 'Contract Rate', align: 'end' as const, format: 'currency' as const },
-          { key: 'claimExcl', label: isAr ? 'الإجمالي قبل الضريبة' : 'Value Excl. VAT', align: 'end' as const, format: 'currency' as const },
+          { key: 'rate', label: rateLabel, align: 'end' as const, format: 'currency' as const },
+          { key: 'claimExcl', label: valueLabel, align: 'end' as const, format: 'currency' as const },
         ];
 
   const tables: ReportDocumentTable[] = [
     {
-      title: isAr ? 'جدول حصر الأعمال المنفذة بأسعار العقد' : 'Valuation of Executed Works at Contract Rates',
+      title: opts.includeVat
+        ? isAr
+          ? 'حصر الأعمال المنفذة بأسعار العقد (شاملة الضريبة)'
+          : 'Executed works at contract rates (incl. VAT)'
+        : isAr
+        ? 'حصر الأعمال المنفذة بأسعار العقد (قبل الضريبة)'
+        : 'Executed works at contract rates (excl. VAT)',
       columns,
       rows,
       totalsRow: {
-        code: isAr ? 'الإجمالي قبل الضريبة' : 'Subtotal Excl. VAT',
+        code: opts.includeVat ? (isAr ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT') : isAr ? 'الإجمالي قبل الضريبة' : 'Subtotal Excl. VAT',
         desc: '',
-        claimExcl: grossClaimExcl,
+        claimExcl: opts.includeVat ? grossClaimIncl : grossClaimExcl,
       },
     },
     {
@@ -424,12 +444,10 @@ export function buildClientClaimDocument(
               },
             ]
           : []),
-        ...(hasDeductions
+        ...(opts.includeVat
           ? [
               {
-                item: isAr
-                  ? `الإجمالي قبل الخصم`
-                  : 'Gross Certified Total',
+                item: isAr ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT',
                 amount: grossClaimIncl,
               },
             ]
@@ -518,14 +536,14 @@ export function buildClientClaimDocument(
     letterClosing: opts.closingText?.trim() || defaultClosing,
     kpis: [
       {
-        label: isAr ? 'قيمة العقد' : 'Contract Value',
-        value: formatCurrency(totalContractExcl, currency),
-        subValue: isAr ? 'بدون الضريبة' : 'Excl. VAT',
+        label: isAr ? 'قيمة العقد شامل الضريبة' : 'Contract value incl. VAT',
+        value: formatCurrency(totalContractIncl, currency),
+        subValue: isAr ? `قبل الضريبة ${formatCurrency(totalContractExcl, currency)}` : `Excl. VAT ${formatCurrency(totalContractExcl, currency)}`,
       },
       {
         label: isAr ? 'الإنجاز التراكمي' : 'Cumulative Progress',
         value: `${overallPct}%`,
-        subValue: formatCurrency(totalCumulativeExcl, currency),
+        subValue: formatCurrency(totalCumulativeIncl, currency),
         tone: 'teal',
       },
       {
@@ -535,18 +553,18 @@ export function buildClientClaimDocument(
               ? 'المحصّل سابقاً'
               : 'Previously Collected'
             : isAr
-            ? 'قيمة المستخلص'
-            : 'Claim Value',
+            ? 'قيمة المستخلص شامل الضريبة'
+            : 'Certificate value incl. VAT',
         value: formatCurrency(
-          effectivePriorCollected > 0.01 ? effectivePriorCollected : grossClaimExcl,
+          effectivePriorCollected > 0.01 ? effectivePriorCollected : grossClaimIncl,
           currency
         ),
         subValue:
           effectivePriorCollected > 0.01
             ? `${priorPaymentsCount} ${isAr ? 'دفعة' : 'payment(s)'}`
             : isAr
-            ? 'بدون الضريبة'
-            : 'Excl. VAT',
+            ? `قبل الضريبة ${formatCurrency(grossClaimExcl, currency)} · الضريبة ${formatCurrency(grossClaimVat, currency)}`
+            : `Excl. VAT ${formatCurrency(grossClaimExcl, currency)} · VAT ${formatCurrency(grossClaimVat, currency)}`,
       },
       {
         label: isAr
@@ -623,14 +641,16 @@ export function buildSuggestedSupplierWasteItems(
     );
     if (trimmedSup && matchingDeliveries.length === 0) continue;
 
+    // Suggested unit price incl. VAT (prices are VAT-inclusive throughout)
+    const vat = state.projectInfo.vatRate ?? 0.15;
     const totalQty = matchingDeliveries.reduce((s, d) => s + d.deliveredQty, 0);
     const weightedPrice =
       totalQty > 0
         ? round2(
-            matchingDeliveries.reduce((s, d) => s + d.deliveredQty * d.actualUnitPriceExclVat, 0) /
+            matchingDeliveries.reduce((s, d) => s + d.deliveredQty * inclUnitPrice(d.actualUnitPriceExclVat, vat), 0) /
               totalQty
           )
-        : state.materialRecipes.find((m) => m.id === alert.materialId)?.approvedUnitPriceExclVat ?? 0;
+        : round2(inclUnitPrice(state.materialRecipes.find((m) => m.id === alert.materialId)?.approvedUnitPriceExclVat ?? 0, vat));
 
     result.push({
       description: `${alert.materialName} (${alert.itemCode})`,
@@ -674,9 +694,10 @@ export function buildRecoveryClaimDocument(
     };
   });
 
-  const subtotalExcl = round2(rows.reduce((s, r) => s + r.lineTotal, 0));
-  const vatAmount = round2(subtotalExcl * vatRate);
-  const totalIncl = round2(subtotalExcl + vatAmount);
+  // Unit prices are entered VAT-inclusive; the net and VAT are taken out of the total
+  const totalIncl = round2(rows.reduce((s, r) => s + r.lineTotal, 0));
+  const subtotalExcl = vatRate > 0 ? round2(totalIncl / (1 + vatRate)) : totalIncl;
+  const vatAmount = round2(totalIncl - subtotalExcl);
 
   const defaultReason = isContractor
     ? isAr
@@ -714,14 +735,14 @@ export function buildRecoveryClaimDocument(
         { key: 'desc', label: isAr ? 'البيان / سبب المطالبة' : 'Claim Description', align: 'start' },
         { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
         { key: 'qty', label: isAr ? 'الكمية' : 'Qty', align: 'end', format: 'number' },
-        { key: 'unitPrice', label: isAr ? 'سعر الوحدة' : 'Unit Rate', align: 'end', format: 'currency' },
-        { key: 'lineTotal', label: isAr ? 'الإجمالي قبل الضريبة' : 'Amount Excl. VAT', align: 'end', format: 'currency' },
+        { key: 'unitPrice', label: opts.includeVat ? (isAr ? 'سعر الوحدة شامل الضريبة' : 'Rate incl. VAT') : isAr ? 'سعر الوحدة' : 'Unit Rate', align: 'end', format: 'currency' },
+        { key: 'lineTotal', label: opts.includeVat ? (isAr ? 'الإجمالي شامل الضريبة' : 'Amount incl. VAT') : isAr ? 'الإجمالي' : 'Amount', align: 'end', format: 'currency' },
       ],
       rows,
       totalsRow: {
         idx: '',
-        desc: isAr ? 'الإجمالي قبل الضريبة' : 'Subtotal Excl. VAT',
-        lineTotal: subtotalExcl,
+        desc: opts.includeVat ? (isAr ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT') : isAr ? 'الإجمالي' : 'Total',
+        lineTotal: totalIncl,
       },
     },
     {
@@ -732,7 +753,7 @@ export function buildRecoveryClaimDocument(
       ],
       rows: [
         {
-          item: isAr ? 'إجمالي قيمة المطالبة (قبل الضريبة)' : 'Claim Subtotal (Excl. VAT)',
+          item: isAr ? 'الإجمالي قبل الضريبة' : 'Total before VAT',
           amount: subtotalExcl,
         },
         ...(opts.includeVat
@@ -876,8 +897,9 @@ export function buildContractorStatementDocument(
     if (!isAssigned && execQty === 0) continue;
 
     const rate = getSubcontractorRateForItem(boq, name);
-    const earnedExcl = round2(execQty * rate);
-    const earnedIncl = round2(earnedExcl * (1 + partnerVat));
+    const earned = lineAmounts(execQty, rate, partnerVat);
+    const earnedExcl = earned.excl;
+    const earnedIncl = earned.incl;
     totalEarnedExcl = round2(totalEarnedExcl + earnedExcl);
     totalEarnedIncl = round2(totalEarnedIncl + earnedIncl);
 
@@ -886,8 +908,9 @@ export function buildContractorStatementDocument(
       desc: isAr ? boq.descriptionAr : boq.descriptionEn,
       unit: boq.unit,
       execQty,
-      rate,
+      rate: inclUnitPrice(rate, partnerVat),
       earnedExcl,
+      earnedVat: earned.vat,
       earnedIncl,
     });
   }
@@ -982,7 +1005,7 @@ export function buildContractorStatementDocument(
 
   const subtitle = isAr
     ? `${projectName} · ${state.projectInfo.quotationRef}${
-        targetPhase ? ` · المرحلة: ${targetPhase}` : ''
+        targetPhase ? ` · ${targetPhase}` : ''
       }${isFollowUpInstallment ? ` · ${installmentLabel}` : ''}${
         partnerVat === 0 ? ' · معفي من الضريبة' : ' · شامل 15% ضريبة'
       }`
@@ -995,8 +1018,8 @@ export function buildContractorStatementDocument(
   const letterIntro = isAr
     ? targetPhase
       ? isFollowUpInstallment
-        ? `تحية طيبة وبعد،،، نفيدكم باستحقاق «${installmentLabel}» عن أعمال المرحلة (${targetPhase}) بمشروع «${projectName}» وفق سجل الدفعات المعتمد حتى تاريخ ${opts.issueDate}؛ حيث بلغ إجمالي المستحق عن المرحلة ${formatCurrency(totalEarnedIncl, currency)}، وتم سداد مبلغ ${formatCurrency(totalPaid, currency)} سابقاً (${priorPaymentsCount} دفعة)، ليكون صافي الرصيد المتبقي للصرف هو ${formatCurrency(netBalance, currency)}.`
-        : `تحية طيبة وبعد،،، نفيدكم باستحقاق «${installmentLabel}» عن أعمال المرحلة (${targetPhase}) بمشروع «${projectName}» حتى تاريخ ${opts.issueDate} بإجمالي مستحق قدره ${formatCurrency(netBalance, currency)}، ونأمل مراجعة البيان أدناه ومطابقته.`
+        ? `تحية طيبة وبعد،،، نفيدكم باستحقاق «${installmentLabel}» عن أعمال المستخلص (${targetPhase}) بمشروع «${projectName}» وفق سجل الدفعات المعتمد حتى تاريخ ${opts.issueDate}؛ حيث بلغ إجمالي المستحق عن المستخلص ${formatCurrency(totalEarnedIncl, currency)}، وتم سداد مبلغ ${formatCurrency(totalPaid, currency)} سابقاً (${priorPaymentsCount} دفعة)، ليكون صافي الرصيد المتبقي للصرف هو ${formatCurrency(netBalance, currency)}.`
+        : `تحية طيبة وبعد،،، نفيدكم باستحقاق «${installmentLabel}» عن أعمال المستخلص (${targetPhase}) بمشروع «${projectName}» حتى تاريخ ${opts.issueDate} بإجمالي مستحق قدره ${formatCurrency(netBalance, currency)}، ونأمل مراجعة البيان أدناه ومطابقته.`
       : isFollowUpInstallment
       ? `تحية طيبة وبعد،،، نرفق لكم إشعار الاستحقاق («${installmentLabel}») وكشف الحساب الرسمي للأعمال المنفذة والدفعات المنصرفة بمشروع «${projectName}» حتى تاريخ ${opts.issueDate}؛ حيث تم سداد ${formatCurrency(totalPaid, currency)} سابقاً (${priorPaymentsCount} دفعة) ويتبقى رصيد مستحق قدره ${formatCurrency(netBalance, currency)}.`
       : `تحية طيبة وبعد،،، نرفق لكم كشف الحساب الرسمي المعتمد للأعمال المنفذة والدفعات المنصرفة بمشروع «${projectName}» حتى تاريخ ${opts.issueDate}، ونأمل مراجعته ومطابقته.`
@@ -1065,8 +1088,8 @@ export function buildContractorStatementDocument(
       {
         title: isAr
           ? targetPhase
-            ? `ملخص الأعمال المنفذة — المرحلة: ${targetPhase}`
-            : 'ملخص الأعمال المنفذة حسب البنود'
+            ? `ملخص الأعمال المنفذة — ${targetPhase} (الأسعار شاملة الضريبة)`
+            : 'ملخص الأعمال المنفذة حسب البنود (الأسعار شاملة الضريبة)'
           : targetPhase
           ? `Executed Works — Phase: ${targetPhase}`
           : 'Executed Works by BOQ Item',
@@ -1075,14 +1098,16 @@ export function buildContractorStatementDocument(
           { key: 'desc', label: isAr ? 'الوصف' : 'Description', align: 'start' },
           { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
           { key: 'execQty', label: isAr ? 'المنفذ' : 'Executed', align: 'end', format: 'number' },
-          { key: 'rate', label: isAr ? 'سعر المقاول' : 'Contractor Rate', align: 'end', format: 'currency' },
+          { key: 'rate', label: isAr ? 'سعر المقاول' : 'Rate', align: 'end', format: 'currency' },
           { key: 'earnedExcl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
-          { key: 'earnedIncl', label: isAr ? 'المستحق النهائي' : 'Total Earned', align: 'end', format: 'currency' },
+          { key: 'earnedVat', label: isAr ? 'الضريبة' : 'VAT', align: 'end', format: 'currency' },
+          { key: 'earnedIncl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
         ],
         rows: itemRows,
         totalsRow: {
           code: isAr ? 'الإجمالي' : 'Total',
           earnedExcl: totalEarnedExcl,
+          earnedVat: round2(totalEarnedIncl - totalEarnedExcl),
           earnedIncl: totalEarnedIncl,
         },
       },
@@ -1174,7 +1199,7 @@ export function buildSupplierStatementDocument(
     code: sm.boqItem?.itemCode ?? '',
     material: sm.material?.materialName ?? '',
     qty: sm.delivery.deliveredQty,
-    rate: sm.delivery.actualUnitPriceExclVat,
+    rate: inclUnitPrice(sm.delivery.actualUnitPriceExclVat, state.projectInfo.vatRate ?? 0.15),
     excl: sm.totalExclVat,
     incl: sm.totalInclVat,
     paid: sm.paidAmountInclVat,
@@ -1186,7 +1211,7 @@ export function buildSupplierStatementDocument(
     endDate: rm.rental.returnDate || (isAr ? 'بالموقع حتى اليوم' : 'On site (accruing)'),
     equipment: rm.rental.equipmentName,
     days: rm.activeDays,
-    dailyRate: rm.dailyRateExclVat,
+    dailyRate: round2(rm.dailyRateExclVat * (1 + (state.projectInfo.vatRate ?? 0.15))),
     excl: rm.totalExclVat,
     incl: rm.totalInclVat,
     paid: rm.paidAmountInclVat,
@@ -1243,13 +1268,13 @@ export function buildSupplierStatementDocument(
   const tables: ReportDocumentTable[] = [];
   if (invoiceRows.length > 0 || rentalRows.length === 0) {
     tables.push({
-      title: isAr ? 'كشف فواتير وتوريدات المواد' : 'Material Deliveries & Invoices',
+      title: isAr ? 'كشف فواتير وتوريدات المواد (الأسعار شاملة الضريبة)' : 'Material deliveries & invoices (prices incl. VAT)',
       columns: [
         { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
         { key: 'code', label: isAr ? 'البند' : 'BOQ', align: 'start' },
         { key: 'material', label: isAr ? 'المادة' : 'Material', align: 'start' },
         { key: 'qty', label: isAr ? 'الكمية' : 'Qty', align: 'end', format: 'number' },
-        { key: 'rate', label: isAr ? 'سعر الوحدة' : 'Unit Rate', align: 'end', format: 'currency' },
+        { key: 'rate', label: isAr ? 'سعر الوحدة' : 'Rate', align: 'end', format: 'currency' },
         { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
         { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
         { key: 'paid', label: isAr ? 'المدفوع' : 'Paid', align: 'end', format: 'currency' },
@@ -1267,15 +1292,15 @@ export function buildSupplierStatementDocument(
   }
   if (rentalRows.length > 0) {
     tables.push({
-      title: isAr ? 'كشف إيجار المعدات المستحق' : 'Equipment Rentals Accrual Ledger',
+      title: isAr ? 'كشف إيجار المعدات المستحق (الأسعار شاملة الضريبة)' : 'Equipment rentals (rates incl. VAT)',
       columns: [
         { key: 'startDate', label: isAr ? 'من تاريخ' : 'Start', align: 'start' },
         { key: 'endDate', label: isAr ? 'حتى' : 'Until', align: 'start' },
         { key: 'equipment', label: isAr ? 'المعدة' : 'Equipment', align: 'start' },
         { key: 'days', label: isAr ? 'الأيام' : 'Days', align: 'end', format: 'number' },
-        { key: 'dailyRate', label: isAr ? 'الأجر اليومي' : 'Daily Rate', align: 'end', format: 'currency' },
+        { key: 'dailyRate', label: isAr ? 'الأجر اليومي' : 'Daily rate', align: 'end', format: 'currency' },
         { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
-        { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
+        { key: 'incl', label: isAr ? 'شامل الضريبة' : 'Incl. VAT', align: 'end', format: 'currency' },
         { key: 'paid', label: isAr ? 'المدفوع' : 'Paid', align: 'end', format: 'currency' },
         { key: 'rem', label: isAr ? 'المتبقي' : 'Balance', align: 'end', format: 'currency' },
       ],
@@ -1664,6 +1689,7 @@ function buildModuleReportDocumentRaw(
     const totalSellIncl = round2(boqMetrics.reduce((s, m) => s + m.totalSellInclVat, 0));
     const totalSellExcl = round2(boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0));
     const totalCostExcl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
+    const totalCostIncl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0));
     const totalProfitExcl = round2(boqMetrics.reduce((s, m) => s + m.expectedProfitExclVat, 0));
     const vatRate = state.projectInfo.vatRate ?? 0.15;
     const totalSellVat = round2(totalSellIncl - totalSellExcl);
@@ -1694,9 +1720,9 @@ function buildModuleReportDocumentRaw(
         },
         {
           label: isAr ? 'التكلفة المباشرة' : 'Direct Cost',
-          value: formatCurrency(round2(totalCostExcl * (1 + vatRate)), currency),
+          value: formatCurrency(totalCostIncl, currency),
           lines: [
-            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(round2(totalCostExcl * vatRate), currency) },
+            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(round2(totalCostIncl - totalCostExcl), currency) },
             { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalCostExcl, currency) },
           ],
         },
@@ -1719,32 +1745,32 @@ function buildModuleReportDocumentRaw(
       ],
       tables: [
         {
-          title: isAr ? 'تحليل تكاليف وهوامش البنود' : 'Itemized Cost & Profitability Schedule',
+          title: isAr ? 'تحليل تكاليف وهوامش البنود (الأسعار شاملة الضريبة)' : 'Item costs and margins (prices incl. VAT)',
           columns: [
             { key: 'code', label: isAr ? 'البند' : 'Code', align: 'start' },
             { key: 'desc', label: isAr ? 'الوصف' : 'Description', align: 'start' },
             { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
             { key: 'qty', label: isAr ? 'الكمية' : 'Qty', align: 'end', format: 'number' },
-            { key: 'sellRate', label: isAr ? 'سعر المالك' : 'Owner Rate', align: 'end', format: 'currency' },
-            { key: 'unitCost', label: isAr ? 'تكلفة الوحدة' : 'Unit Cost', align: 'end', format: 'currency' },
+            { key: 'sellRate', label: isAr ? 'سعر المالك' : 'Owner rate', align: 'end', format: 'currency' },
+            { key: 'unitCost', label: isAr ? 'تكلفة الوحدة' : 'Unit cost', align: 'end', format: 'currency' },
             { key: 'ratio', label: isAr ? 'التكلفة %' : 'Cost %', align: 'end', format: 'percent' },
-            { key: 'totalSell', label: isAr ? 'إجمالي العقد' : 'Total Sell', align: 'end', format: 'currency' },
-            { key: 'profit', label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross profit', align: 'end', format: 'currency' },
+            { key: 'totalSell', label: isAr ? 'إجمالي العقد' : 'Total', align: 'end', format: 'currency' },
+            { key: 'profit', label: isAr ? 'الهامش (قبل الضريبة)' : 'Margin (before VAT)', align: 'end', format: 'currency' },
           ],
           rows: boqMetrics.map((m) => ({
             code: m.boqItem.itemCode,
             desc: isAr ? m.boqItem.descriptionAr : m.boqItem.descriptionEn,
             unit: m.boqItem.unit,
             qty: m.boqItem.contractQty,
-            sellRate: m.boqItem.sellRateExclVat,
-            unitCost: m.totalDirectUnitCost,
+            sellRate: inclUnitPrice(m.boqItem.sellRateExclVat, vatRate),
+            unitCost: round2(m.totalDirectUnitCost * (1 + vatRate)),
             ratio: m.costRatioPct,
-            totalSell: m.totalSellExclVat,
+            totalSell: m.totalSellInclVat,
             profit: m.expectedProfitExclVat,
           })),
           totalsRow: {
             code: isAr ? 'الإجمالي' : 'Total',
-            totalSell: totalSellExcl,
+            totalSell: totalSellIncl,
             profit: totalProfitExcl,
           },
         },
@@ -1762,7 +1788,7 @@ function buildModuleReportDocumentRaw(
       .map((r) => {
         const boq = state.boqItems.find((b) => b.id === r.boqItemId);
         const totalQty = round2((boq?.contractQty ?? 0) * r.qtyPerBoqUnit);
-        const totalEst = round2(totalQty * r.approvedUnitPriceExclVat);
+        const est = lineAmounts(totalQty, r.approvedUnitPriceExclVat, vatRate);
         return {
           code: boq?.itemCode ?? '',
           material: r.materialName,
@@ -1770,11 +1796,13 @@ function buildModuleReportDocumentRaw(
           unit: r.unit,
           perUnit: r.qtyPerBoqUnit,
           totalQty,
-          rate: r.approvedUnitPriceExclVat,
-          totalEst,
+          rate: inclUnitPrice(r.approvedUnitPriceExclVat, vatRate),
+          totalEst: est.incl,
+          estExcl: est.excl,
         };
       });
-    const totalEstSum = round2(matRows.reduce((s, r) => s + r.totalEst, 0));
+    const totalEstIncl = round2(matRows.reduce((s, r) => s + r.totalEst, 0));
+    const totalEstSum = round2(matRows.reduce((s, r) => s + r.estExcl, 0));
 
     return {
       id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1793,12 +1821,19 @@ function buildModuleReportDocumentRaw(
       senderName,
       kpis: [
         { label: isAr ? 'عدد المواد' : 'Materials Count', value: String(matRows.length) },
-        { label: isAr ? 'التكلفة التقديرية (قبل الضريبة)' : 'Est. Cost (Excl. VAT)', value: formatCurrency(totalEstSum, currency), tone: 'teal' },
-        { label: isAr ? 'التكلفة التقديرية (شامل 15%)' : 'Est. Cost (Incl. 15%)', value: formatCurrency(round2(totalEstSum * (1 + vatRate)), currency) },
+        {
+          label: isAr ? 'التكلفة التقديرية شامل الضريبة' : 'Est. cost incl. VAT',
+          value: formatCurrency(totalEstIncl, currency),
+          lines: [
+            { label: isAr ? 'قبل الضريبة' : 'Excl. VAT', value: formatCurrency(totalEstSum, currency) },
+            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(round2(totalEstIncl - totalEstSum), currency) },
+          ],
+          tone: 'teal',
+        },
       ],
       tables: [
         {
-          title: isAr ? 'تفصيل كميات وأسعار المواد' : 'Material Quantities & Approved Rates',
+          title: isAr ? 'تفصيل كميات وأسعار المواد (الأسعار شاملة الضريبة)' : 'Material quantities and approved rates (incl. VAT)',
           columns: [
             { key: 'code', label: isAr ? 'البند' : 'BOQ', align: 'start' },
             { key: 'material', label: isAr ? 'المادة' : 'Material', align: 'start' },
@@ -1806,17 +1841,17 @@ function buildModuleReportDocumentRaw(
             { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
             { key: 'perUnit', label: isAr ? 'المعامل' : 'Per Unit', align: 'end', format: 'number' },
             { key: 'totalQty', label: isAr ? 'إجمالي الاحتياج' : 'Total Needed', align: 'end', format: 'number' },
-            { key: 'rate', label: isAr ? 'السعر المعتمد' : 'Approved Rate', align: 'end', format: 'currency' },
-            { key: 'totalEst', label: isAr ? 'القيمة التقديرية' : 'Est. Total', align: 'end', format: 'currency' },
+            { key: 'rate', label: isAr ? 'السعر المعتمد' : 'Approved rate', align: 'end', format: 'currency' },
+            { key: 'totalEst', label: isAr ? 'القيمة' : 'Total', align: 'end', format: 'currency' },
           ],
           rows: matRows,
           totalsRow: {
             code: isAr ? 'الإجمالي' : 'Total',
-            totalEst: totalEstSum,
+            totalEst: totalEstIncl,
           },
         },
       ],
-      grandTotalValue: totalEstSum,
+      grandTotalValue: totalEstIncl,
       grandTotalLabel: isAr ? 'إجمالي ميزانية المواد' : 'Total Materials Budget',
       signatures: defaultSignatures(lang),
     };
@@ -1992,12 +2027,7 @@ function buildModuleReportDocumentRaw(
       if (filter.subcontractorName && p.subcontractorName !== filter.subcontractorName) return false;
       return true;
     });
-    const totalPayExcl = round2(
-      measurements.reduce((s, p) => {
-        const b = state.boqItems.find((x) => x.id === p.boqItemId);
-        return s + (b ? p.newlyExecutedQty * getSubcontractorRateForItem(b, p.subcontractorName) : 0);
-      }, 0)
-    );
+    const totalPayExcl = round2(measurements.reduce((s, p) => s + getMeasurementPayable(state, p).excl, 0));
     const totalPayIncl = round2(measurements.reduce((s, p) => s + getMeasurementPayable(state, p).incl, 0));
     const totalSell = boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0);
     const weightedPct =
@@ -2032,7 +2062,7 @@ function buildModuleReportDocumentRaw(
           columns: [
             { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
             { key: 'code', label: isAr ? 'البند' : 'BOQ', align: 'start' },
-            { key: 'phase', label: isAr ? 'المرحلة' : 'Phase', align: 'start' },
+            { key: 'phase', label: isAr ? 'المستخلص' : 'Certificate', align: 'start' },
             { key: 'sub', label: isAr ? 'المقاول' : 'Subcontractor', align: 'start' },
             { key: 'qty', label: isAr ? 'الكمية المنفذة' : 'Executed Qty', align: 'end', format: 'number' },
             { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
@@ -2040,15 +2070,15 @@ function buildModuleReportDocumentRaw(
           ],
           rows: measurements.map((p) => {
             const b = state.boqItems.find((x) => x.id === p.boqItemId);
-            const rate = b ? getSubcontractorRateForItem(b, p.subcontractorName) : 0;
+            const pay = getMeasurementPayable(state, p);
             return {
               date: p.date,
               code: b ? `${isAr ? b.descriptionAr : b.descriptionEn} (${b.itemCode})` : '—',
               phase: p.phaseName,
               sub: p.subcontractorName,
               qty: p.newlyExecutedQty,
-              excl: round2(p.newlyExecutedQty * rate),
-              incl: getMeasurementPayable(state, p).incl,
+              excl: pay.excl,
+              incl: pay.incl,
             };
           }),
           totalsRow: {
@@ -2799,7 +2829,7 @@ export function buildLiveProjectReports(
 
   // 6. Live BOQ & Profitability Report (only when contract value > 0)
   const boqTotalSell = round2(
-    state.boqItems.reduce((s, b) => s + b.contractQty * b.sellRateExclVat, 0)
+    state.boqItems.reduce((s, b) => s + lineAmounts(b.contractQty, b.sellRateExclVat, state.projectInfo.vatRate ?? 0.15).excl, 0)
   );
   if (boqTotalSell > 0.01) {
     const doc = buildModuleReportDocument(

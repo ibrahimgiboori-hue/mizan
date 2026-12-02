@@ -804,7 +804,7 @@ export function AccountsModule({
         [t(lang, 'description')]: r.description,
         [t(lang, 'itemCode')]: r.itemCode,
         [t(lang, 'allocatedQtyLabel')]: r.allocatedQty,
-        [t(lang, 'laborUnitRate')]: r.unitRateExclVat,
+        [t(lang, 'laborUnitRate')]: round2(r.unitRateExclVat * (1 + (state.projectInfo.vatRate ?? 0.15))),
         [t(lang, 'cumulativeExecuted')]: r.executedQty,
         [t(lang, 'earnedValueIncl')]: r.earnedInclVat,
         [t(lang, 'paidAmount')]: r.paidInclVat,
@@ -989,7 +989,7 @@ export function AccountsModule({
         <form onSubmit={handleClientReceiptSubmit} className="p-6 space-y-5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={LABEL_CLS}>{L('المرحلة المستحقة للتحصيل', 'Pending Phase')}</label>
+              <label className={LABEL_CLS}>{L('المستخلص المستحق للتحصيل', 'Certificate due')}</label>
               <select
                 value={clientReceiptPhase}
                 onChange={(e) => {
@@ -1171,7 +1171,7 @@ export function AccountsModule({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                {L('المرحلة المستحقة', 'Pending Phase')}
+                {L('المستخلص المستحق', 'Certificate due')}
               </label>
               <select
                 value={subPayPhase}
@@ -1186,7 +1186,7 @@ export function AccountsModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 <option value="">
-                  {L('كل المراحل المستحقة (دفعة عامة)', 'All Pending Phases (General)')}
+                  {L('كل المستخلصات (دفعة عامة)', 'All certificates (general)')}
                 </option>
                 {selectableContractorPhases.map((ph) => (
                   <option key={ph.phaseName} value={ph.phaseName}>
@@ -2241,7 +2241,7 @@ export function AccountsModule({
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
                   <h4 className="t-sub">
-                    {L('حالة استحقاق المراحل والدفعات', 'Phase Payables & Installments')}
+                    {L('حالة استحقاق المستخلصات والدفعات', 'Phase Payables & Installments')}
                   </h4>
                   <span className="text-xs font-mono-num text-slate-500">
                     {cSettlement.eligiblePhases.length} / {cSettlement.phases.length}{' '}
@@ -2252,7 +2252,7 @@ export function AccountsModule({
                   <table className="w-full text-sm text-start border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                        <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
+                        <th className="py-3 px-4 text-start">{L('المستخلص', 'Certificate')}</th>
                         <th className="py-3 px-4 text-end">{L('المستحق', 'Earned')}</th>
                         {cSettlement.totalRetentionInclVat > 0.005 && (
                           <th className="py-3 px-4 text-end">{L('محتجز ضمان', 'Retention')}</th>
@@ -2382,7 +2382,7 @@ export function AccountsModule({
                         {formatNumber(row.allocatedQty, 0)} {row.unit}
                       </td>
                       <td className="py-3 px-4 text-end font-mono-num whitespace-nowrap">
-                        {formatCurrency(row.unitRateExclVat, currency)}
+                        {formatCurrency(round2(row.unitRateExclVat * (1 + (state.projectInfo.vatRate ?? 0.15))), currency)}
                       </td>
                       <td className="py-3 px-4 text-end font-mono-num font-medium whitespace-nowrap">
                         {formatNumber(row.executedQty)} {row.unit}
@@ -3016,8 +3016,8 @@ export function AccountsModule({
               <table className="w-full text-sm text-start border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                    <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
-                    <th className="py-3 px-4 text-end">{L('قيمة المرحلة (شامل)', 'Phase Value (Incl.)')}</th>
+                    <th className="py-3 px-4 text-start">{L('المستخلص', 'Certificate')}</th>
+                    <th className="py-3 px-4 text-end">{L('قيمة المستخلص (شامل)', 'Phase Value (Incl.)')}</th>
                     {clientSummary.totalRetentionInclVat > 0.005 && (
                       <th className="py-3 px-4 text-end">{L('محتجز ضمان', 'Retention')}</th>
                     )}
@@ -3141,7 +3141,7 @@ export function AccountsModule({
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                     <th className="py-3 px-4 text-start">{L('التاريخ', 'Date')}</th>
                     <th className="py-3 px-4 text-start">{L('المرجع', 'Serial')}</th>
-                    <th className="py-3 px-4 text-start">{L('المرحلة', 'Phase')}</th>
+                    <th className="py-3 px-4 text-start">{L('المستخلص', 'Certificate')}</th>
                     <th className="py-3 px-4 text-end">{L('المبلغ المحصّل', 'Amount')}</th>
                     <th className="py-3 px-4 text-start">{L('ملاحظة', 'Note')}</th>
                     <th className="py-3 px-4 text-end">{t(lang, 'actions')}</th>
