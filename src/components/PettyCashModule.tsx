@@ -1,4 +1,4 @@
-import { ArrowRightLeft, CheckCircle2, Eye, Plus, ShieldAlert, Users } from 'lucide-react';
+import { ArrowRightLeft, CheckCircle2, Eye, Plus, Printer, ShieldAlert, Users } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
@@ -68,6 +68,8 @@ interface PettyCashModuleProps {
   onIssueCustody: (custody: PettyCashCustody) => void;
   onUpdateCustody: (custody: PettyCashCustody) => void;
   onSettleCustody: (custodyId: string, mode: 'Settled' | 'Carried Forward', date: string) => void;
+  /** Settlement statement of a settled / carried-forward custody */
+  onPrintSettlement?: (custodyId: string) => void;
   onAddExpense: (expense: PettyCashExpense) => void;
   onUpdateExpense: (expense: PettyCashExpense) => void;
   onDeleteExpense: (id: string) => void;
@@ -93,6 +95,7 @@ export function PettyCashModule({
   onIssueCustody,
   onUpdateCustody,
   onSettleCustody,
+  onPrintSettlement,
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
@@ -134,6 +137,10 @@ export function PettyCashModule({
   const activeCustodies = state.pettyCashCustodies.filter(
     (c) => c.status === 'Active' && !clearedSupervisorNames.has(c.supervisorName.trim())
   );
+  const closedCustodies = state.pettyCashCustodies
+    .filter((c) => c.status !== 'Active')
+    .sort((a, b) => (b.settlementDate || b.date).localeCompare(a.settlementDate || a.date))
+    .slice(0, 5);
 
   // filters (details)
   const [searchQuery, setSearchQuery] = useState('');
@@ -903,6 +910,16 @@ export function PettyCashModule({
                                   {t(lang, 'carryForwardCustody')}
                                 </button>
                               </>
+                            ) : onPrintSettlement ? (
+                              <button
+                                type="button"
+                                onClick={() => onPrintSettlement(c.id)}
+                                className="inline-flex items-center gap-1 px-1.5 py-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
+                                title={c.settlementDate}
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                {c.status === 'Settled' ? L('محضر التصفية', 'Settlement') : L('محضر الترحيل', 'Carry-forward')}
+                              </button>
                             ) : (
                               <span className="text-xs text-slate-400 font-mono-num">{c.settlementDate || '—'}</span>
                             )}
@@ -1161,6 +1178,39 @@ export function PettyCashModule({
           </ul>
         )}
       </div>
+
+      {onPrintSettlement && closedCustodies.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
+            {L('آخر العهد المصفّاة', 'Recently settled custodies')}
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {closedCustodies.map((c) => (
+              <li key={c.id} className="px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <div className="min-w-0 flex-1 text-sm">
+                  <span className="font-semibold text-slate-900">{c.supervisorName}</span>
+                  <span className="text-xs text-slate-500 font-mono-num"> · {c.custodyRef} · {c.settlementDate || c.date}</span>
+                </div>
+                <span className="text-xs text-slate-600 font-mono-num">
+                  {c.status === 'Settled'
+                    ? (c.reimbursedAmountInclVat ?? 0) > 0.01
+                      ? `${L('دُفع للمشرف', 'Reimbursed')} ${formatCurrency(c.reimbursedAmountInclVat ?? 0, currency)}`
+                      : `${L('أُعيد للخزينة', 'Returned')} ${formatCurrency(c.returnedAmountInclVat ?? 0, currency)}`
+                    : `${L('مرحّل', 'Carried')} ${formatCurrency(c.carriedForwardAmountInclVat ?? 0, currency)}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onPrintSettlement(c.id)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  {c.status === 'Settled' ? L('طباعة محضر التصفية', 'Print settlement') : L('طباعة محضر الترحيل', 'Print carry-forward')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <ViewDetailsButton
         lang={lang}

@@ -1347,8 +1347,8 @@ export function computeProjectAlerts(
               intent: 'record_supply',
               boqItemId: item.id,
               materialId: mat.id,
-              actionLabelAr: 'تسجيل توريد',
-              actionLabelEn: 'Record Delivery',
+              actionLabelAr: 'متابعة التوريد',
+              actionLabelEn: 'Follow up supply',
             },
           });
         }
@@ -1373,8 +1373,8 @@ export function computeProjectAlerts(
           intent: 'record_supply',
           boqItemId: item.id,
           materialId: missingMaterials[0].id,
-          actionLabelAr: 'تسجيل توريد',
-          actionLabelEn: 'Record Delivery',
+          actionLabelAr: 'متابعة التوريد',
+          actionLabelEn: 'Follow up supply',
         },
       });
     } else if (!anyDelivered && m.completionPct === 0 && daysSinceProjectStart >= 5) {
@@ -1394,8 +1394,8 @@ export function computeProjectAlerts(
           intent: 'record_supply',
           boqItemId: item.id,
           materialId: m.materials[0].id,
-          actionLabelAr: 'تسجيل توريد',
-          actionLabelEn: 'Record Delivery',
+          actionLabelAr: 'متابعة التوريد',
+          actionLabelEn: 'Follow up supply',
         },
       });
     }

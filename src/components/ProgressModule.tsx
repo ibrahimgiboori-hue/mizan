@@ -66,6 +66,8 @@ import { NumberInput } from './ui/NumberInput';
 interface ProgressModuleProps {
   state: ProjectState;
   lang: Language;
+  /** Certificates already issued to the owner (archived client claims, by certificate name) */
+  issuedClaimLabels?: string[];
   subView: SubView;
   onSubViewChange: (v: SubView) => void;
   onAddMeasurement: (measurement: ProgressMeasurement) => void;
@@ -94,6 +96,7 @@ export function ProgressModule({
   onNavigate,
   onCreateModuleReport,
   onOpenStudio,
+  issuedClaimLabels = [],
   onExportReport,
   initialAction,
   onConsumeAction,
@@ -173,10 +176,15 @@ export function ProgressModule({
     [openBoqMetrics]
   );
 
+  // A certificate is closed to new measurements once it is collected or issued to the owner
   const settledClientPhases = useMemo(() => {
     const summary = computeClientCollectionsSummary(state);
-    return new Set(summary.phases.filter((p) => p.isSettled).map((p) => p.phaseName));
-  }, [state]);
+    const closed = new Set(summary.phases.filter((p) => p.isSettled).map((p) => p.phaseName));
+    for (const name of new Set(state.progressMeasurements.map((p) => p.phaseName))) {
+      if (issuedClaimLabels.some((l) => l === name || l.startsWith(`${name} — `))) closed.add(name);
+    }
+    return closed;
+  }, [state, issuedClaimLabels]);
 
   const knownPhases = useMemo(
     () =>
@@ -192,8 +200,13 @@ export function ProgressModule({
   const lastPhase = useMemo(() => {
     const sorted = [...state.progressMeasurements].sort((a, b) => b.date.localeCompare(a.date));
     const open = sorted.find((p) => p.phaseName && !settledClientPhases.has(p.phaseName));
-    return open?.phaseName ?? '';
-  }, [state.progressMeasurements, settledClientPhases]);
+    if (open) return open.phaseName;
+    // Nothing open: suggest the next certificate number
+    const count = new Set(state.progressMeasurements.map((p) => p.phaseName).filter(Boolean)).size;
+    return lang === 'ar' ? `مستخلص ${count + 1}` : `Certificate ${count + 1}`;
+  }, [state.progressMeasurements, settledClientPhases, lang]);
+  /** The certificate and contractor of the entry just saved, for the next-step buttons. */
+  const [lastSaved, setLastSaved] = useState<{ phase: string; contractor: string } | null>(null);
 
   const getOpenSplitsFor = (id: string, excludeMeasurementId?: string) => {
     const item = state.boqItems.find((b) => b.id === id);
@@ -421,11 +434,12 @@ export function ProgressModule({
         return;
       }
       onAddMeasurement(record);
+      setLastSaved({ phase: record.phaseName, contractor: record.subcontractorName });
       const itemCompletedNow = item ? priorExecuted + qtyNum >= item.contractQty - 0.001 : false;
       const splitCompletedNow = split ? priorByThisQty + qtyNum >= split.allocatedQty - 0.001 : false;
       const noticeMsg = L(
-        `تم تسجيل ${formatNumber(qtyNum)} ${item?.unit ?? ''} للبند ${item?.itemCode ?? ''} (${subcontractorName.trim()}) — مستحق ${formatCurrency(payable.incl, currency)}.`,
-        `Logged ${formatNumber(qtyNum)} ${item?.unit ?? ''} on ${item?.itemCode ?? ''} (${subcontractorName.trim()}) — ${formatCurrency(payable.incl, currency)} earned.`
+        `تم تسجيل ${formatNumber(qtyNum)} ${item?.unit ?? ''} للبند ${item?.itemCode ?? ''} ضمن «${record.phaseName}» — مستحق للمقاول ${subcontractorName.trim()} ${formatCurrency(payable.incl, currency)}.`,
+        `Logged ${formatNumber(qtyNum)} ${item?.unit ?? ''} on ${item?.itemCode ?? ''} under "${record.phaseName}" — ${formatCurrency(payable.incl, currency)} due to ${subcontractorName.trim()}.`
       );
       if (itemCompletedNow) {
         const nextOpen = openBoqItems.find((b) => b.id !== boqItemId);
@@ -465,6 +479,37 @@ export function ProgressModule({
         onBack={close}
         savedNotice={savedNotice}
         onDismissSavedNotice={() => setSavedNotice(null)}
+        savedActions={
+          onOpenStudio && lastSaved ? (
+            <>
+              {lastSaved.contractor && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenStudio({
+                      kind: 'contractor_statement',
+                      presetParty: lastSaved.contractor,
+                      presetPhase: lastSaved.phase,
+                      sourceTab: 'progress',
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 hover:bg-emerald-100/60 rounded-lg whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  {L(`إشعار استحقاق ${lastSaved.contractor}`, `Payable notice: ${lastSaved.contractor}`)}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenStudio({ kind: 'client_claim', presetPhase: lastSaved.phase, sourceTab: 'progress' })}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 hover:bg-emerald-100/60 rounded-lg whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                {L(`مستخلص المالك — ${lastSaved.phase}`, `Owner certificate — ${lastSaved.phase}`)}
+              </button>
+            </>
+          ) : undefined
+        }
         preview={
           item ? (
             <PositionCard
@@ -579,9 +624,15 @@ export function ProgressModule({
                 list="mizan-phases"
                 value={phaseName}
                 onChange={(e) => setPhaseName(e.target.value)}
-                placeholder={L('مثال: المرحلة الأولى', 'e.g. Phase 1')}
+                placeholder={L('مثال: مستخلص 1', 'e.g. Certificate 1')}
                 className={INPUT_CLS}
               />
+              <p className="mt-1 text-[11px] text-slate-500">
+                {L(
+                  'قياسات المستخلص الواحد تُجمع في مستخلص للمالك، وإشعار استحقاق لكل مقاول.',
+                  'Entries under one certificate add up to one owner certificate and one payable notice per contractor.'
+                )}
+              </p>
               <datalist id="mizan-phases">
                 {knownPhases.map((p) => (
                   <option key={p} value={p} />
@@ -909,13 +960,22 @@ export function ProgressModule({
         meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
         actions={
           onOpenStudio && (
-            <HeaderAction
-              icon={FileText}
-              disabled={!reportElig.clientClaim.available}
-              title={reportElig.clientClaim.available ? undefined : L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
-              onClick={() => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' })}
-              label={L('مطالبة مالية للمالك', 'Client Financial Claim')}
-            />
+            <>
+              <HeaderAction
+                icon={FileText}
+                disabled={!reportElig.contractorStatement.available}
+                title={reportElig.contractorStatement.available ? undefined : L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                onClick={() => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' })}
+                label={L('إشعار استحقاق مقاول', 'Contractor payable notice')}
+              />
+              <HeaderAction
+                icon={FileText}
+                disabled={!reportElig.clientClaim.available}
+                title={reportElig.clientClaim.available ? undefined : L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                onClick={() => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' })}
+                label={L('مستخلص المالك', 'Owner certificate')}
+              />
+            </>
           )
         }
         primary={logButton}
@@ -929,14 +989,14 @@ export function ProgressModule({
                       {
                         id: 'prog-claim',
                         kind: 'letter' as const,
-                        label: L('مطالبة مالية للمالك (مرحلي / تراكمي)', 'Client Financial Claim (IPC)'),
+                        label: L('مستخلص المالك (مطالبة مالية)', 'Owner progress certificate (IPC)'),
                         disabled: !reportElig.clientClaim.available,
                         onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' }),
                       },
                       {
                         id: 'prog-sub-stmt',
                         kind: 'letter' as const,
-                        label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
+                        label: L('إشعار استحقاق وكشف حساب مقاول باطن', 'Subcontractor payable notice'),
                         disabled: !reportElig.contractorStatement.available,
                         onSelect: () => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' }),
                       },

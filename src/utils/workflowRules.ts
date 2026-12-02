@@ -2,6 +2,7 @@ import { AlertActionTarget, ProjectState } from '../types';
 import { todayLocal } from './date';
 import { computeAllBoqMetrics, computeEquipmentRentalMetrics, computeSupplyMetrics, isBudgetApproved } from './calculations';
 import { computeContractorSettlementSummary } from './settlementLedger';
+import { computeProcurementPositions, isOrderOpen } from './procurement';
 
 /**
  * Natural order of work. Each action (and each step) knows only what must exist right before it.
@@ -14,6 +15,8 @@ export type WorkflowStepId =
   | 'supply_item'
   | 'materials'
   | 'supplier'
+  | 'request'
+  | 'order'
   | 'subcontractor'
   | 'progress'
   | 'supervisor'
@@ -22,6 +25,7 @@ export type WorkflowStepId =
 export type WorkflowAction =
   | 'assign_partners'
   | 'add_material'
+  | 'create_request'
   | 'record_supply'
   | 'log_progress'
   | 'pay_contractor'
@@ -52,7 +56,8 @@ export interface WorkflowGateResult {
 const ACTION_PREREQS: Record<Exclude<WorkflowAction, 'close_project'>, WorkflowStepId[]> = {
   assign_partners: ['boq', 'budget'],
   add_material: ['supply_item', 'budget'],
-  record_supply: ['supply_item', 'budget', 'materials', 'supplier'],
+  create_request: ['supply_item', 'budget', 'materials'],
+  record_supply: ['supply_item', 'budget', 'materials', 'order'],
   log_progress: ['boq', 'budget', 'subcontractor'],
   pay_contractor: ['boq', 'subcontractor', 'progress'],
   client_receipt: ['boq', 'progress'],
@@ -67,6 +72,9 @@ const STEP_PREREQS: Record<WorkflowStepId, WorkflowStepId[]> = {
   supply_item: [],
   materials: ['supply_item', 'budget'],
   supplier: ['supply_item', 'budget', 'materials'],
+  request: ['supply_item', 'budget', 'materials'],
+  // With no request under negotiation the order step itself leads to a new request
+  order: ['supply_item', 'budget', 'materials'],
   subcontractor: ['boq', 'budget'],
   progress: ['boq', 'budget', 'subcontractor'],
   supervisor: [],
@@ -162,6 +170,36 @@ export function evaluateStep(
         missingAr: target ? `مواد البند ${target.itemCode} بدون مورد.` : 'لا يوجد مورد للمواد.',
         missingEn: target ? `Item ${target.itemCode} has no supplier.` : 'No supplier is assigned.',
         fix: { tab: 'boq', intent: 'assign_boq', boqItemId: target?.id, actionLabelAr: 'إسناد مورد', actionLabelEn: 'Assign supplier' },
+      };
+    }
+
+    case 'request': {
+      const active = (state.procurementRequests ?? []).filter((r) => !r.cancelledDate || r.order);
+      return {
+        id,
+        // Projects that recorded supplies before requests existed keep working.
+        done: active.length > 0 || state.supplyDeliveries.length > 0,
+        missingAr: 'لا يوجد طلب عرض سعر للمواد.',
+        missingEn: 'There is no request for quotation yet.',
+        fix: { tab: 'supply', intent: 'new_request', actionLabelAr: 'طلب عرض سعر جديد', actionLabelEn: 'New request for quotation' },
+      };
+    }
+
+    case 'order': {
+      const positions = computeProcurementPositions(state);
+      const pendingRfq = positions.some((p) => p.stage === 'rfq');
+      return {
+        id,
+        done: positions.some(isOrderOpen),
+        missingAr: pendingRfq
+          ? 'لا يوجد أمر توريد مفتوح. اعتمد أحد طلبات عرض السعر وأصدر أمر التوريد.'
+          : 'لا يوجد أمر توريد مفتوح.',
+        missingEn: pendingRfq
+          ? 'There is no open supply order. Award one of the requests as a supply order.'
+          : 'There is no open supply order.',
+        fix: pendingRfq
+          ? { tab: 'supply', intent: 'open_orders', actionLabelAr: 'إصدار أمر توريد', actionLabelEn: 'Issue supply order' }
+          : { tab: 'supply', intent: 'new_request', actionLabelAr: 'طلب عرض سعر جديد', actionLabelEn: 'New request for quotation' },
       };
     }
 
@@ -330,7 +368,7 @@ export function checkStep(state: ProjectState, step: WorkflowStepId): WorkflowGa
 export function nextSetupStep(state: ProjectState): WorkflowStepStatus | undefined {
   const hasSupplyItems = state.boqItems.some((b) => !isLaborOnlyItem(state, b.scopeType));
   const order: WorkflowStepId[] = hasSupplyItems
-    ? ['boq', 'budget', 'materials', 'supplier', 'subcontractor', 'progress']
+    ? ['boq', 'budget', 'materials', 'request', 'subcontractor', 'progress']
     : ['boq', 'budget', 'subcontractor', 'progress'];
   for (const id of order) {
     const s = evaluateStep(state, id);
@@ -365,6 +403,16 @@ export function checkDeletion(state: ProjectState, kind: DeletableKind, id: stri
       missingEn: `The item has ${progress} progress entries. Delete them first.`,
       fix: { tab: 'progress', intent: 'log_progress', actionLabelAr: 'الإنجاز', actionLabelEn: 'Progress' },
     });
+    const inRequests = (state.procurementRequests ?? []).filter((r) =>
+      [...r.lines, ...(r.order?.lines ?? [])].some((l) => l.boqItemId === id)
+    ).length;
+    deps.push({
+      id: 'check',
+      done: inRequests === 0,
+      missingAr: `مواد البند واردة في ${inRequests} طلب عرض سعر أو أمر توريد. احذفها منه أولاً.`,
+      missingEn: `The item's materials are on ${inRequests} request(s) or order(s). Remove them there first.`,
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'الطلبات والأوامر', actionLabelEn: 'Requests & orders' },
+    });
     deps.push({
       id: 'check',
       done: rentals === 0,
@@ -381,6 +429,16 @@ export function checkDeletion(state: ProjectState, kind: DeletableKind, id: stri
       missingAr: `على هذه المادة ${n} توريد. احذفها أولاً.`,
       missingEn: `This material has ${n} deliveries. Delete them first.`,
       fix: { tab: 'supply', intent: 'inspect_supply', boqItemId: mat?.boqItemId, actionLabelAr: 'التوريدات', actionLabelEn: 'Deliveries' },
+    });
+    const inRequests = (state.procurementRequests ?? []).filter((r) =>
+      [...r.lines, ...(r.order?.lines ?? [])].some((l) => l.materialId === id)
+    ).length;
+    deps.push({
+      id: 'check',
+      done: inRequests === 0,
+      missingAr: `المادة واردة في ${inRequests} طلب عرض سعر أو أمر توريد. احذفها منه أولاً.`,
+      missingEn: `The material is on ${inRequests} request(s) or order(s). Remove it there first.`,
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'الطلبات والأوامر', actionLabelEn: 'Requests & orders' },
     });
   } else if (kind === 'delivery') {
     const n = state.supplyDeliveries.find((x) => x.id === id)?.payments.length ?? 0;

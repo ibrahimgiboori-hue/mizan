@@ -17,28 +17,41 @@ const item = (scope: 'Supply & Install' | 'Labor Only' = 'Supply & Install', sub
 });
 
 describe('workflow gates: one step back at a time', () => {
-  it('a delivery points to the nearest missing step, and each step points to the one before it', () => {
+  it('a receipt points to the supply order, the order to the request, the request to the materials', () => {
     const s = empty();
-    // Nothing exists: the delivery only mentions the step right before it
+    // Nothing exists: recording a receipt only mentions the step right before it
     const first = checkWorkflow(s, 'record_supply').missing!;
-    expect(first.id).toBe('supplier');
-    // Going to "supplier" reveals the step before it
-    expect(checkStep(s, 'supplier').missing?.id).toBe('materials');
+    expect(first.id).toBe('order');
+    // Going to "order" reveals the step before it, and so on back
+    expect(first.fix?.intent).toBe('new_request');
+    expect(checkStep(s, 'order').missing?.id).toBe('materials');
+    expect(checkStep(s, 'request').missing?.id).toBe('materials');
     expect(checkStep(s, 'materials').missing?.id).toBe('supply_item');
     expect(checkStep(s, 'supply_item').missing).toBeUndefined();
 
     s.boqItems = [item()];
     s.materialRecipes = [{ id: 'm1', boqItemId: 'b1', materialName: 'x', unit: 'kg', qtyPerBoqUnit: 1, approvedUnitPriceExclVat: 10 }];
-    expect(checkWorkflow(s, 'record_supply').missing?.id).toBe('supplier');
-    expect(checkStep(s, 'supplier').missing).toBeUndefined();
-    s.boqItems = [item('Supply & Install', '', 'S')];
+    expect(checkWorkflow(s, 'create_request').missing).toBeUndefined();
+    expect(checkWorkflow(s, 'record_supply').missing?.fix?.intent).toBe('new_request');
+
+    const line = { id: 'l1', boqItemId: 'b1', materialId: 'm1', qty: 50, specs: '' };
+    s.procurementRequests = [
+      { id: 'r1', requestNo: 'RFQ-1', date: '2026-01-03', revision: 0, lines: [line], withPrices: false, notes: '', history: [], sentTo: [] },
+    ];
+    // A request under negotiation: the receipt asks for the order to be issued from it
+    expect(checkWorkflow(s, 'record_supply').missing?.fix?.intent).toBe('open_orders');
+    s.procurementRequests[0].order = { orderNo: 'PO-1', date: '2026-01-05', supplierName: 'S', lines: [{ ...line, unitPriceExclVat: 9 }], terms: '' };
     expect(checkWorkflow(s, 'record_supply').missing).toBeUndefined();
+
+    // Everything ordered was accepted: the order is no longer open
+    s.supplyDeliveries = [{ id: 'd', date: '2026-01-06', boqItemId: 'b1', materialId: 'm1', deliveredQty: 50, actualUnitPriceExclVat: 9, supplierName: 'S', isAlternativeSupplier: false, paymentMethod: 'Single Payment', payments: [], notes: '', orderId: 'r1', orderLineId: 'l1' }];
+    expect(checkWorkflow(s, 'record_supply').missing?.id).toBe('order');
   });
 
-  it('with a supplier but no materials, the delivery points to materials', () => {
+  it('with a supplier but no materials, a request points to materials', () => {
     const s = empty();
     s.boqItems = [item('Supply & Install', '', 'S')];
-    expect(checkWorkflow(s, 'record_supply').missing?.id).toBe('materials');
+    expect(checkWorkflow(s, 'create_request').missing?.id).toBe('materials');
   });
 
   it('a labor-only project says there is nothing to supply, with no action', () => {

@@ -73,6 +73,8 @@ import {
   SupplyDelivery,
   WorkspaceData,
   WorkspaceProject,
+  ProcurementOrder,
+  ProcurementRequest,
 } from './types';
 import {
   computeAllBoqMetrics,
@@ -106,6 +108,8 @@ import { loadExcel } from './utils/excelLazy';
 import { upsertPartnerList } from './utils/partners';
 import { computeReportEligibility } from './utils/reportEligibility';
 import { generateSerial } from './utils/serials';
+import { linesValueExcl, procurementRefs, revisionChanges } from './utils/procurement';
+import { buildCustodySettlementDocument, buildProcurementRequestDocument, buildSupplyOrderDocument } from './utils/procurementDocs';
 import {
   buildBackupBlob,
   downloadBlob,
@@ -1031,6 +1035,9 @@ function MainApp({
     computeSupplyMetrics({ ...projectState, supplyDeliveries: [d] })[0]?.totalInclVat ??
     round2(d.deliveredQty * d.actualUnitPriceExclVat * (1 + vatRate));
 
+  const orderNoOf = (d: SupplyDelivery) =>
+    d.orderId ? (projectState.procurementRequests ?? []).find((r) => r.id === d.orderId)?.order?.orderNo : undefined;
+
   const handleAddDelivery = (delivery: SupplyDelivery) => {
     const boq = projectState.boqItems.find((b) => b.id === delivery.boqItemId);
     const mat = projectState.materialRecipes.find((m) => m.id === delivery.materialId);
@@ -1071,8 +1078,8 @@ function MainApp({
 
     appendLog(
       'supply',
-      `تسجيل توريد ${delivery.deliveredQty} ${mat?.unit ?? ''} من ${mat?.materialName ?? ''} عبر المورد ${delivery.supplierName} بتاريخ ${delivery.date}`,
-      `Recorded supply of ${delivery.deliveredQty} ${mat?.unit ?? ''} (${mat?.materialName ?? ''}) from ${delivery.supplierName} on ${delivery.date}`,
+      `تسجيل استلام ${delivery.deliveredQty} ${mat?.unit ?? ''} من ${mat?.materialName ?? ''} عبر المورد ${delivery.supplierName} بتاريخ ${delivery.date}${orderNoOf(delivery) ? ` على أمر التوريد ${orderNoOf(delivery)}` : ''}${(delivery.rejectedQty ?? 0) > 0 ? ` — مرفوض تالف ${delivery.rejectedQty} ${mat?.unit ?? ''}` : ''}`,
+      `Received ${delivery.deliveredQty} ${mat?.unit ?? ''} (${mat?.materialName ?? ''}) from ${delivery.supplierName} on ${delivery.date}${orderNoOf(delivery) ? ` against order ${orderNoOf(delivery)}` : ''}${(delivery.rejectedQty ?? 0) > 0 ? ` — ${delivery.rejectedQty} rejected as damaged` : ''}`,
       boq?.itemCode,
       formatCurrency(totalIncl, currency),
       serialNo
@@ -1125,6 +1132,150 @@ function MainApp({
       );
       deletedToast(L('تم حذف التوريد.', 'Delivery deleted.'), restore);
     }
+  };
+
+  // ---------------- Procurement: request for quotation → supply order ----------------
+  const procurementRequests = projectState.procurementRequests ?? [];
+  const setProcurement = (updater: (prev: ProcurementRequest[]) => ProcurementRequest[]) =>
+    setProjectState((prev) => ({ ...prev, procurementRequests: updater(prev.procurementRequests ?? []) }));
+
+  const previewDocument = (doc: ReportDocumentData) => setStudioRequest({ kind: 'preview', document: doc });
+
+  /** New request, or a negotiation revision of an existing one (same number, new date). */
+  const handleSaveRequest = (req: ProcurementRequest): ProcurementRequest => {
+    const existing = procurementRequests.find((r) => r.id === req.id);
+    if (!existing) {
+      const requestNo = req.requestNo || generateSerial('rfq', procurementRefs(projectState), req.date);
+      const created: ProcurementRequest = { ...req, requestNo, revision: 0, history: [], sentTo: [] };
+      setProcurement((prev) => [created, ...prev]);
+      appendLog(
+        'supply',
+        `إنشاء طلب عرض سعر ${requestNo} (${req.lines.length} مادة)`,
+        `Created request for quotation ${requestNo} (${req.lines.length} material(s))`,
+        requestNo,
+        undefined,
+        requestNo
+      );
+      return created;
+    }
+    const changes = revisionChanges(projectState, existing.lines, req.lines, lang);
+    const revised: ProcurementRequest = {
+      ...existing,
+      lines: req.lines,
+      withPrices: req.withPrices,
+      notes: req.notes,
+      date: req.date,
+      revision: existing.revision + 1,
+      history: [{ revision: existing.revision, date: existing.date, lines: existing.lines }, ...existing.history],
+    };
+    setProcurement((prev) => prev.map((r) => (r.id === req.id ? revised : r)));
+    appendLog(
+      'supply',
+      `تعديل طلب عرض السعر ${existing.requestNo} (التعديل ${revised.revision} بتاريخ ${req.date})${changes.length ? ` — ${changes.join('، ')}` : ''}`,
+      `Revised request ${existing.requestNo} (revision ${revised.revision}, ${req.date})${changes.length ? ` — ${changes.join(', ')}` : ''}`,
+      existing.requestNo,
+      undefined,
+      existing.requestNo
+    );
+    return revised;
+  };
+
+  const handlePrintRequest = (requestId: string, supplierName: string) => {
+    const req = procurementRequests.find((r) => r.id === requestId);
+    if (!req) return;
+    const already = req.sentTo.some((x) => x.supplierName === supplierName && x.revision === req.revision);
+    if (!already) {
+      setProcurement((prev) =>
+        prev.map((r) =>
+          r.id === requestId
+            ? { ...r, sentTo: [...r.sentTo, { supplierName, date: r.date, revision: r.revision }] }
+            : r
+        )
+      );
+      appendLog(
+        'supply',
+        `إصدار نسخة طلب عرض السعر ${req.requestNo} للمورد ${supplierName}`,
+        `Issued request ${req.requestNo} to ${supplierName}`,
+        req.requestNo
+      );
+    }
+    previewDocument(buildProcurementRequestDocument(projectState, lang, req, supplierName));
+  };
+
+  const handleIssueOrder = (requestId: string, order: Omit<ProcurementOrder, 'orderNo'>) => {
+    const req = procurementRequests.find((r) => r.id === requestId);
+    if (!req) return;
+    const orderNo = generateSerial('order', procurementRefs(projectState), order.date);
+    const issued: ProcurementRequest = { ...req, order: { ...order, orderNo }, cancelledDate: undefined };
+    const matIds = new Set(order.lines.map((l) => l.materialId));
+    setProjectState((prev) => ({
+      ...prev,
+      procurementRequests: (prev.procurementRequests ?? []).map((r) => (r.id === requestId ? issued : r)),
+      // The awarded supplier becomes the material's supplier where none was set
+      materialRecipes: prev.materialRecipes.map((m) =>
+        matIds.has(m.id) && !m.assignedSupplierName?.trim() ? { ...m, assignedSupplierName: order.supplierName } : m
+      ),
+    }));
+    const doc = buildSupplyOrderDocument(projectState, lang, issued);
+    setGeneratedReports((prev) => [doc, ...prev.filter((r) => r.id !== doc.id)]);
+    appendLog(
+      'supply',
+      `إصدار أمر توريد ${orderNo} للمورد ${order.supplierName} بناءً على الطلب ${req.requestNo}`,
+      `Issued supply order ${orderNo} to ${order.supplierName} from request ${req.requestNo}`,
+      req.requestNo,
+      formatCurrency(round2(linesValueExcl(order.lines) * (1 + vatRate)), currency),
+      orderNo
+    );
+    previewDocument(doc);
+  };
+
+  const handlePrintOrder = (requestId: string) => {
+    const req = procurementRequests.find((r) => r.id === requestId);
+    if (!req?.order) return;
+    previewDocument(buildSupplyOrderDocument(projectState, lang, req));
+  };
+
+  /** Close an order before full delivery: what is left is no longer expected. */
+  const handleCloseOrder = (requestId: string, date: string, note: string) => {
+    const req = procurementRequests.find((r) => r.id === requestId);
+    if (!req?.order) return;
+    const restore = captureUndo();
+    setProcurement((prev) =>
+      prev.map((r) => (r.id === requestId && r.order ? { ...r, order: { ...r.order, closedDate: date, closeNote: note } } : r))
+    );
+    appendLog(
+      'supply',
+      `إقفال أمر التوريد ${req.order.orderNo} قبل اكتمال التوريد${note ? ` — ${note}` : ''}`,
+      `Closed supply order ${req.order.orderNo} before full delivery${note ? ` — ${note}` : ''}`,
+      req.order.orderNo
+    );
+    toast(L('تم إقفال أمر التوريد.', 'Supply order closed.'), { actionLabel: L('تراجع', 'Undo'), onAction: restore });
+  };
+
+  /** An order with no receipts goes back to the request stage. */
+  const handleCancelOrder = (requestId: string) => {
+    const req = procurementRequests.find((r) => r.id === requestId);
+    if (!req?.order) return;
+    if (projectState.supplyDeliveries.some((d) => d.orderId === requestId)) return;
+    const restore = captureUndo();
+    setProcurement((prev) => prev.map((r) => (r.id === requestId ? { ...r, order: undefined } : r)));
+    setGeneratedReports((prev) => prev.filter((r) => r.id !== `doc-po-${requestId}`));
+    appendLog(
+      'supply',
+      `إلغاء أمر التوريد ${req.order.orderNo} وإعادة الطلب ${req.requestNo} للتفاوض`,
+      `Cancelled supply order ${req.order.orderNo}; request ${req.requestNo} reopened`,
+      req.order.orderNo
+    );
+    toast(L('تم إلغاء أمر التوريد.', 'Supply order cancelled.'), { actionLabel: L('تراجع', 'Undo'), onAction: restore });
+  };
+
+  const handleDeleteRequest = (requestId: string) => {
+    const req = procurementRequests.find((r) => r.id === requestId);
+    if (!req || req.order) return;
+    const restore = captureUndo();
+    setProcurement((prev) => prev.filter((r) => r.id !== requestId));
+    appendLog('supply', `حذف طلب عرض السعر ${req.requestNo}`, `Deleted request ${req.requestNo}`, req.requestNo);
+    deletedToast(L('تم حذف الطلب.', 'Request deleted.'), restore);
   };
 
   const handleAddPayment = (deliveryId: string, payment: PaymentInstallment) => {
@@ -1627,10 +1778,35 @@ function MainApp({
       cust.custodyRef,
       formatCurrency(mode === 'Settled' ? spent : remaining, currency)
     );
+    // The settlement statement is ready to print right away, and kept with the custody and in Reports
+    const settledCustody: PettyCashCustody = {
+      ...cust,
+      status: mode,
+      settledAmountInclVat: spent,
+      carriedForwardAmountInclVat: mode === 'Carried Forward' ? remaining : 0,
+      returnedAmountInclVat: mode === 'Settled' ? remaining : undefined,
+      reimbursedAmountInclVat: mode === 'Settled' && reimbursed > 0 ? reimbursed : undefined,
+      settlementDate: date,
+    };
+    const doc = buildCustodySettlementDocument(projectState, lang, settledCustody);
+    setGeneratedReports((prev) => [doc, ...prev.filter((r) => r.id !== doc.id)]);
     toast(
       mode === 'Settled' ? L('تم إغلاق العهدة.', 'Custody settled.') : L('تم ترحيل الرصيد.', 'Balance carried forward.'),
-      { actionLabel: L('تراجع', 'Undo'), onAction: restore }
+      {
+        actionLabel: L('تراجع', 'Undo'),
+        onAction: () => {
+          restore();
+          setGeneratedReports((prev) => prev.filter((r) => r.id !== doc.id));
+        },
+      }
     );
+    previewDocument(doc);
+  };
+
+  const handlePrintCustodySettlement = (custodyId: string) => {
+    const cust = projectState.pettyCashCustodies.find((c) => c.id === custodyId);
+    if (!cust || cust.status === 'Active') return;
+    previewDocument(buildCustodySettlementDocument(projectState, lang, cust));
   };
 
   const handleAddExpense = (expense: PettyCashExpense) => {
@@ -2733,6 +2909,13 @@ function MainApp({
               onDeleteRental={handleDeleteRental}
               onAddRentalPayment={handleAddRentalPayment}
               onSavePartner={handleSavePartner}
+              onSaveRequest={handleSaveRequest}
+              onPrintRequest={handlePrintRequest}
+              onIssueOrder={handleIssueOrder}
+              onPrintOrder={handlePrintOrder}
+              onCloseOrder={handleCloseOrder}
+              onCancelOrder={handleCancelOrder}
+              onDeleteRequest={handleDeleteRequest}
               onNavigate={(tab) => navigate(tab)}
               onCreateModuleReport={handleCreateModuleReport}
               onOpenStudio={setStudioRequest}
@@ -2745,6 +2928,9 @@ function MainApp({
             <ProgressModule
               state={projectState}
               lang={lang}
+              issuedClaimLabels={generatedReports
+                .filter((r) => r.kind === 'client_claim' && r.claimMode === 'phase' && r.phaseLabel)
+                .map((r) => r.phaseLabel!)}
               {...subViewProps('progress')}
               onAddMeasurement={handleAddMeasurement}
               onUpdateMeasurement={handleUpdateMeasurement}
@@ -2766,6 +2952,7 @@ function MainApp({
               onIssueCustody={handleIssueCustody}
               onUpdateCustody={handleUpdateCustody}
               onSettleCustody={handleSettleCustody}
+              onPrintSettlement={handlePrintCustodySettlement}
               onAddExpense={handleAddExpense}
               onUpdateExpense={handleUpdateExpense}
               onDeleteExpense={handleDeleteExpense}

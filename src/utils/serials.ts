@@ -18,6 +18,8 @@
 export type SerialKind =
   | 'project'
   | 'supply'
+  | 'rfq'
+  | 'order'
   | 'equipment'
   | 'progress'
   | 'payment'
@@ -29,6 +31,8 @@ export type SerialKind =
 
 const KIND_PREFIX: Record<Exclude<SerialKind, 'project'>, string> = {
   supply: 'SUP',
+  rfq: 'RFQ',
+  order: 'PO',
   equipment: 'EQP',
   progress: 'PRG',
   payment: 'PAY',

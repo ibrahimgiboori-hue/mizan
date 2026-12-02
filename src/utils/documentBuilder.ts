@@ -44,7 +44,7 @@ import {
 } from './settlementLedger';
 import { DEFAULT_COMPANY_PROFILE } from './storage';
 
-function defaultSenderName(state: ProjectState, lang: Language): string {
+export function defaultSenderName(state: ProjectState, lang: Language): string {
   if (lang === 'ar') {
     return (
       state.companyProfile?.tradeNameAr?.trim() ||
@@ -110,7 +110,7 @@ export function extractBankDetails(
   return { bankName, beneficiaryName, accountNumber, iban, paymentTerms, transferRef };
 }
 
-function projectNameOf(state: ProjectState, lang: Language): string {
+export function projectNameOf(state: ProjectState, lang: Language): string {
   return lang === 'ar'
     ? state.projectInfo.projectNameAr || state.projectInfo.projectNameEn
     : state.projectInfo.projectNameEn || state.projectInfo.projectNameAr;
@@ -142,7 +142,7 @@ export function makeDocRef(
   return `${head}${String(existingCount + 1).padStart(4, '0')}`;
 }
 
-function defaultSignatures(
+export function defaultSignatures(
   lang: Language,
   state?: ProjectState
 ): Array<{ role: string; name?: string }> {
@@ -1399,6 +1399,9 @@ export type ModuleReportKind = Exclude<
   | 'contractor_statement'
   | 'supplier_statement'
   | 'supervisor_clearance'
+  | 'custody_settlement'
+  | 'procurement_request'
+  | 'supply_order'
 >;
 
 export function buildModuleReportDocument(

@@ -269,6 +269,8 @@ interface FocusedEntryViewProps {
   onBack: () => void;
   savedNotice?: string | null;
   onDismissSavedNotice?: () => void;
+  /** Next steps offered right after saving (e.g. the documents this entry feeds) */
+  savedActions?: React.ReactNode;
   preview?: React.ReactNode;
   children: React.ReactNode;
   /** Edit mode hides "record another" after saving */
@@ -283,6 +285,7 @@ export function FocusedEntryView({
   onBack,
   savedNotice,
   onDismissSavedNotice,
+  savedActions,
   preview,
   children,
   isEdit = false,
@@ -309,7 +312,8 @@ export function FocusedEntryView({
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>{savedNotice}</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {savedActions}
             {onDismissSavedNotice && !isEdit && (
               <button
                 type="button"

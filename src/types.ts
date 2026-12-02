@@ -203,6 +203,60 @@ export interface SupplyDelivery {
   paymentMethod: PaymentMethod;
   payments: PaymentInstallment[];
   notes: string;
+  /** Supply order this receipt was recorded against */
+  orderId?: string;
+  orderLineId?: string;
+  /** Damaged quantity rejected at receipt (not charged; the supplier replaces it) */
+  rejectedQty?: number;
+}
+
+/** One material line on a request for quotation or a supply order */
+export interface ProcurementLine {
+  id: string;
+  boqItemId: string;
+  materialId: string;
+  qty: number;
+  specs: string;
+  /** Excl. VAT; optional on a request, required on the order */
+  unitPriceExclVat?: number;
+}
+
+export interface ProcurementRevision {
+  revision: number;
+  date: string;
+  lines: ProcurementLine[];
+}
+
+export interface ProcurementOrder {
+  orderNo: string;
+  date: string;
+  supplierName: string;
+  lines: ProcurementLine[];
+  terms: string;
+  /** Closed before full delivery (the rest is no longer expected) */
+  closedDate?: string;
+  closeNote?: string;
+}
+
+/**
+ * Request for quotation → supply order. The request keeps its number through every negotiation
+ * round (only the date and revision change); it is awarded to one supplier as a supply order.
+ */
+export interface ProcurementRequest {
+  id: string;
+  requestNo: string;
+  date: string;
+  revision: number;
+  lines: ProcurementLine[];
+  /** Print unit prices on the request */
+  withPrices: boolean;
+  notes: string;
+  /** Earlier revisions, newest first */
+  history: ProcurementRevision[];
+  /** Copies printed for potential suppliers */
+  sentTo: Array<{ supplierName: string; date: string; revision: number }>;
+  order?: ProcurementOrder;
+  cancelledDate?: string;
 }
 
 export type RentalRateType = 'daily' | 'monthly';
@@ -349,6 +403,7 @@ export interface ProjectState {
   boqItems: BoqItem[];
   materialRecipes: MaterialRecipeItem[];
   supplyDeliveries: SupplyDelivery[];
+  procurementRequests?: ProcurementRequest[];
   equipmentRentals?: EquipmentRental[];
   progressMeasurements: ProgressMeasurement[];
   pettyCashCustodies: PettyCashCustody[];
@@ -534,6 +589,9 @@ export type AlertActionIntent =
   | 'manage_supervisors'
   | 'issue_custody'
   | 'open_budget'
+  /** Supply requests and orders list */
+  | 'open_orders'
+  | 'new_request'
   /** Just open the screen, without starting an entry form. */
   | 'open_tab';
 
@@ -580,6 +638,9 @@ export type GeneratedReportKind =
   | 'progress_report'
   | 'petty_cash_report'
   | 'supervisor_clearance'
+  | 'custody_settlement'
+  | 'procurement_request'
+  | 'supply_order'
   | 'accounts_summary';
 
 export interface ReportTableColumn {

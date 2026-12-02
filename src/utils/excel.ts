@@ -11,6 +11,7 @@ import {
   PartnerProfile,
   PartnerRole,
   PaymentInstallment,
+  ProcurementRequest,
   PettyCashCustody,
   PettyCashExpense,
   ProgressMeasurement,
@@ -219,6 +220,9 @@ export function exportFullProjectWorkbook(
       .join(' | '),
     paymentsJson: JSON.stringify(sm.delivery.payments),
     notes: sm.delivery.notes,
+    orderId: sm.delivery.orderId ?? '',
+    orderLineId: sm.delivery.orderLineId ?? '',
+    rejectedQty: sm.delivery.rejectedQty ?? '',
   }));
   XLSX.utils.book_append_sheet(
     wb,
@@ -456,6 +460,30 @@ export function exportFullProjectWorkbook(
     '11_Client_Receipts'
   );
 
+  // Sheet 13: requests for quotation and supply orders (each kept whole as JSON so it round-trips)
+  const sheet13Rows = (state.procurementRequests ?? []).map((r) => ({
+    id: r.id,
+    requestNo: r.requestNo,
+    date: r.date,
+    revision: r.revision,
+    orderNo: r.order?.orderNo ?? '',
+    orderDate: r.order?.date ?? '',
+    supplierName: r.order?.supplierName ?? '',
+    orderValueExclVat: r.order
+      ? round2(r.order.lines.reduce((sum, l) => sum + l.qty * (l.unitPriceExclVat ?? 0), 0))
+      : '',
+    requestJson: JSON.stringify(r),
+  }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheetFromRows(
+      sheet13Rows.length > 0
+        ? sheet13Rows
+        : [{ id: '', requestNo: '', date: '', revision: 0, orderNo: '', orderDate: '', supplierName: '', orderValueExclVat: '', requestJson: '' }]
+    ),
+    '13_Procurement'
+  );
+
   // Sheet 12: equipment rentals (payments kept as JSON so the sheet round-trips)
   const sheet12Rows = (state.equipmentRentals ?? []).map((r) => ({
     id: r.id,
@@ -523,6 +551,7 @@ export async function importFullProjectWorkbook(
   const s10 = wb.Sheets['10_Partners_Directory'];
   const s11 = wb.Sheets['11_Client_Receipts'];
   const s12 = wb.Sheets['12_Equipment_Rentals'];
+  const s13 = wb.Sheets['13_Procurement'];
 
   if (!s1 || !s2) {
     throw new Error('Missing required sheets 1_Project_Info or 2_BOQ_Master');
@@ -621,7 +650,7 @@ export async function importFullProjectWorkbook(
   // Parse 4_Supply_Deliveries
   const supRows = s4 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s4) : [];
   const supplyDeliveries: SupplyDelivery[] = supRows
-    .filter((r) => str(r.boqItemId) !== '' && num(r.deliveredQty) > 0)
+    .filter((r) => str(r.boqItemId) !== '' && (num(r.deliveredQty) > 0 || num(r.rejectedQty) > 0))
     .map((r, idx) => {
       let payments: PaymentInstallment[] = [];
       const rawJson = str(r.paymentsJson);
@@ -655,8 +684,24 @@ export async function importFullProjectWorkbook(
         paymentMethod: pmRaw === 'Installments' ? 'Installments' : 'Single Payment',
         payments,
         notes: str(r.notes),
+        orderId: str(r.orderId) || undefined,
+        orderLineId: str(r.orderLineId) || undefined,
+        rejectedQty: num(r.rejectedQty) > 0 ? num(r.rejectedQty) : undefined,
       };
     });
+
+  // Parse 13_Procurement
+  const procRows = s13 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s13) : [];
+  const procurementRequests: ProcurementRequest[] = procRows
+    .map((r) => {
+      try {
+        const parsed = JSON.parse(str(r.requestJson));
+        return parsed && typeof parsed === 'object' && Array.isArray(parsed.lines) ? (parsed as ProcurementRequest) : null;
+      } catch {
+        return null;
+      }
+    })
+    .filter((r): r is ProcurementRequest => r !== null);
 
   // Parse 5_Progress_Measurements
   const progRows = s5 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s5) : [];
@@ -819,6 +864,7 @@ export async function importFullProjectWorkbook(
       boqItems,
       materialRecipes,
       supplyDeliveries,
+      procurementRequests,
       progressMeasurements,
       pettyCashCustodies,
       pettyCashExpenses,

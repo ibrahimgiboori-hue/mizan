@@ -527,13 +527,13 @@ export function DocumentStudioModal({
 
   const modalTitle =
     request.kind === 'client_claim'
-      ? L('مطالبة مالية للمالك (مستخلص)', 'Client Financial Claim (IPC)')
+      ? L('مستخلص المالك', 'Client Progress Certificate (IPC)')
       : request.kind === 'contractor_recovery_claim'
       ? L('مطالبة مالية لتعويض / خصم مقاول', 'Contractor Back-Charge Claim')
       : request.kind === 'supplier_recovery_claim'
       ? L('مطالبة مالية بقيمة هالك / مرتجع لمورد', 'Supplier Waste / Refund Claim')
       : request.kind === 'contractor_statement'
-      ? L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice & Statement')
+      ? L('إشعار استحقاق مقاول الباطن', 'Subcontractor Payable Notice & Statement')
       : request.kind === 'supplier_statement'
       ? L('إشعار استحقاق وكشف حساب مورد / مؤجّر', 'Supplier Payable Notice & Statement')
       : request.document.title;
@@ -778,7 +778,7 @@ export function DocumentStudioModal({
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          {L('مرحلي (برقم المرحلة)', 'Phase / Interim')}
+                          {L('مستخلص واحد', 'One certificate')}
                         </button>
                         <button
                           type="button"
@@ -796,7 +796,7 @@ export function DocumentStudioModal({
 
                     {claimMode === 'phase' && (
                       <div>
-                        <label className={LABEL_CLS}>{L('المرحلة المراد المطالبة بها', 'Phase to Bill')}</label>
+                        <label className={LABEL_CLS}>{L('المستخلص', 'Certificate')}</label>
                         {eligiblePhases.length > 0 ? (
                           <select
                             value={selectedPhase}

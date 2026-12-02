@@ -1,4 +1,4 @@
-import { CreditCard, Eye, Package, Plus, Wrench } from 'lucide-react';
+import { ClipboardList, CreditCard, Eye, Package, Plus, Wrench } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
@@ -11,6 +11,8 @@ import {
   PartnerProfile,
   PaymentInstallment,
   PaymentMethod,
+  ProcurementOrder,
+  ProcurementRequest,
   ProjectState,
   SupplyDelivery,
 } from '../types';
@@ -64,6 +66,8 @@ import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildSupplyDeliveryBrief } from '../utils/briefBuilders';
 import { NumberInput } from './ui/NumberInput';
+import { OrderForm, ProcurementDetails, ProcurementList, RequestForm } from './ProcurementPanel';
+import { computeProcurementPositions, isOrderOpen, openOrderLines, procurementPosition } from '../utils/procurement';
 
 interface SupplyModuleProps {
   state: ProjectState;
@@ -81,6 +85,13 @@ interface SupplyModuleProps {
   onDeleteRental: (id: string) => void;
   onAddRentalPayment: (rentalId: string, payment: PaymentInstallment) => void;
   onSavePartner: (partner: PartnerProfile) => void;
+  onSaveRequest: (req: ProcurementRequest) => ProcurementRequest;
+  onPrintRequest: (requestId: string, supplierName: string) => void;
+  onIssueOrder: (requestId: string, order: Omit<ProcurementOrder, 'orderNo'>) => void;
+  onPrintOrder: (requestId: string) => void;
+  onCloseOrder: (requestId: string, date: string, note: string) => void;
+  onCancelOrder: (requestId: string) => void;
+  onDeleteRequest: (requestId: string) => void;
   onNavigate?: (tab: ActiveTab) => void;
   onCreateModuleReport?: (kind: 'supply_ledger' | 'supply_variance', sourceTab: ActiveTab) => void;
   onOpenStudio?: (req: DocumentStudioRequest) => void;
@@ -90,6 +101,13 @@ interface SupplyModuleProps {
 }
 
 type EntryState = { mode: 'new' } | { mode: 'edit'; id: string } | null;
+type SupplySection = 'orders' | 'materials' | 'equipment';
+type ProcView =
+  | { kind: 'new'; materialId?: string }
+  | { kind: 'revise'; id: string }
+  | { kind: 'award'; id: string }
+  | { kind: 'details'; id: string; printOpen?: boolean }
+  | null;
 
 export function SupplyModule({
   state,
@@ -107,6 +125,13 @@ export function SupplyModule({
   onDeleteRental,
   onAddRentalPayment,
   onSavePartner,
+  onSaveRequest,
+  onPrintRequest,
+  onIssueOrder,
+  onPrintOrder,
+  onCloseOrder,
+  onCancelOrder,
+  onDeleteRequest,
   onNavigate,
   onCreateModuleReport,
   onOpenStudio,
@@ -119,7 +144,14 @@ export function SupplyModule({
   const gate = useWorkflowGate();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
-  const [activeSection, setActiveSection] = useState<'materials' | 'equipment'>('materials');
+  const procurementPositions = useMemo(() => computeProcurementPositions(state), [state]);
+  // Start where the work is: the requests/orders list while any is still open
+  const [activeSection, setActiveSection] = useState<SupplySection>(() =>
+    computeProcurementPositions(state).some((p) => p.stage === 'rfq' || isOrderOpen(p)) || state.supplyDeliveries.length === 0
+      ? 'orders'
+      : 'materials'
+  );
+  const [procView, setProcView] = useState<ProcView>(null);
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
 
   const supplyMetrics = useMemo(() => computeSupplyMetrics(state), [state]);
@@ -166,6 +198,10 @@ export function SupplyModule({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Single Payment');
   const [initialPaidAmount, setInitialPaidAmount] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
+  /** Receipt against a supply order */
+  const [receiptOrderId, setReceiptOrderId] = useState('');
+  const [receiptLineId, setReceiptLineId] = useState('');
+  const [rejectedQty, setRejectedQty] = useState('');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -191,14 +227,46 @@ export function SupplyModule({
     setActualUnitPrice(mat ? String(mat.approvedUnitPriceExclVat) : '');
   };
 
-  const openNewEntry = (boqId?: string, materialId?: string) => {
-    const remembered = recallChoice('supply_boq');
-    const startBoq =
-      boqId ??
-      (supplyCapableItems.some((b) => b.id === remembered) ? remembered : supplyCapableItems[0]?.id ?? '');
-    pickBoq(startBoq, materialId ?? recallChoice('supply_mat'));
+  /** Pick an order line and load its material, price and supplier into the receipt form. */
+  const pickOrderLine = (orderId: string, lineId?: string) => {
+    const req = (state.procurementRequests ?? []).find((r) => r.id === orderId);
+    if (!req?.order) return;
+    const pos = procurementPosition(state, req);
+    const line =
+      pos.lines.find((l) => l.line.id === lineId) ?? pos.lines.find((l) => l.remainingQty > 0.0005) ?? pos.lines[0];
+    setReceiptOrderId(orderId);
+    setReceiptLineId(line?.line.id ?? '');
+    setSelectedBoqId(line?.line.boqItemId ?? '');
+    setSelectedMaterialId(line?.line.materialId ?? '');
+    setActualUnitPrice(String(line?.line.unitPriceExclVat ?? ''));
+    setDeliveredQty(line && line.remainingQty > 0 ? String(line.remainingQty) : '');
+  };
+
+  /** Receipts are recorded against an open supply order; with none for the material, start a request. */
+  const openReceipt = (orderId?: string, lineId?: string, materialId?: string) => {
+    let target = orderId;
+    let targetLine = lineId;
+    if (!target) {
+      const candidates = openOrderLines(state, materialId);
+      if (candidates.length === 0) {
+        if (materialId) {
+          toast(
+            L('لا يوجد أمر توريد مفتوح لهذه المادة. ابدأ بطلب عرض سعر.', 'There is no open supply order for this material. Start with a request.'),
+            { type: 'info' }
+          );
+          setActiveSection('orders');
+          setProcView({ kind: 'new', materialId });
+        }
+        return;
+      }
+      const remembered = recallChoice('supply_order');
+      const pick = candidates.find((c) => c.position.request.id === remembered) ?? candidates[0];
+      target = pick.position.request.id;
+      targetLine = pick.line.line.id;
+    }
+    pickOrderLine(target, targetLine);
     setDeliveryDate(todayLocal());
-    setDeliveredQty('');
+    setRejectedQty('');
     setUseAltSupplier(false);
     setAltSupplierName('');
     setPaymentMethod('Single Payment');
@@ -210,6 +278,9 @@ export function SupplyModule({
   };
 
   const openEditEntry = (d: SupplyDelivery) => {
+    setReceiptOrderId(d.orderId ?? '');
+    setReceiptLineId(d.orderLineId ?? '');
+    setRejectedQty(d.rejectedQty ? String(d.rejectedQty) : '');
     setSelectedBoqId(d.boqItemId);
     setSelectedMaterialId(d.materialId);
     setDeliveryDate(d.date);
@@ -242,8 +313,23 @@ export function SupplyModule({
 
   useEffect(() => {
     if (!initialAction) return;
-    if (initialAction.intent === 'record_supply' && initialAction.boqItemId) {
-      openNewEntry(initialAction.boqItemId, initialAction.materialId);
+    if (initialAction.intent === 'record_supply') {
+      if (initialAction.materialId && openOrderLines(state, initialAction.materialId).length === 0) {
+        // Nothing ordered yet for this material: start with its request for quotation
+        setActiveSection('orders');
+        gate('create_request', () => setProcView({ kind: 'new', materialId: initialAction.materialId }));
+      } else {
+        setActiveSection('materials');
+        gate('record_supply', () => openReceipt(undefined, undefined, initialAction.materialId));
+      }
+    } else if (initialAction.intent === 'open_orders') {
+      setProcView(null);
+      setActiveSection('orders');
+      onSubViewChange('home');
+    } else if (initialAction.intent === 'new_request') {
+      setActiveSection('orders');
+      onSubViewChange('home');
+      gate('create_request', () => setProcView({ kind: 'new', materialId: initialAction.materialId }));
     } else if (initialAction.intent === 'pay_supplier' && initialAction.deliveryId) {
       openLedger(initialAction.deliveryId);
     } else if (initialAction.intent === 'inspect_supply' && initialAction.boqItemId) {
@@ -294,6 +380,17 @@ export function SupplyModule({
       ? { ...state, supplyDeliveries: state.supplyDeliveries.filter((d) => d.id !== entry.id) }
       : state;
 
+    // Receipt against a supply order: material, price and supplier come from the order
+    const orderReq = receiptOrderId ? (state.procurementRequests ?? []).find((r) => r.id === receiptOrderId) : undefined;
+    const order = orderReq?.order;
+    const orderMode = Boolean(order);
+    const orderPos = orderReq && order ? procurementPosition(baseState, orderReq) : undefined;
+    const orderLinePos = orderPos?.lines.find((l) => l.line.id === receiptLineId);
+    const lineRemaining = orderLinePos ? round2(Math.max(0, orderLinePos.orderedQty - orderLinePos.acceptedQty)) : 0;
+    const rejectedNum = Number(rejectedQty) || 0;
+    const openOrders = procurementPositions.filter((p) => isOrderOpen(p) || p.request.id === receiptOrderId);
+    const entrySupplier = order ? order.supplierName : resolvedSupplier || defaultSupplier;
+
 
     // Position of the selected material now, and after the delivery being typed
     const beforePos = computeMaterialPositions(baseState).find((m) => m.material.id === selectedMaterialId);
@@ -306,7 +403,7 @@ export function SupplyModule({
             materialId: activeMat.id,
             deliveredQty: qtyNum,
             actualUnitPriceExclVat: priceNum,
-            supplierName: resolvedSupplier || defaultSupplier,
+            supplierName: entrySupplier,
             isAlternativeSupplier: useAltSupplier,
             paymentMethod,
             payments: isEdit
@@ -405,16 +502,35 @@ export function SupplyModule({
         setFormError(L('اختر البند والمادة.', 'Choose an item and material.'));
         return;
       }
-      if (qtyNum <= 0) {
+      if (orderMode) {
+        if (qtyNum < 0 || rejectedNum < 0 || qtyNum + rejectedNum <= 0) {
+          setFormError(L('أدخل الكمية المقبولة أو التالفة.', 'Enter the accepted or rejected quantity.'));
+          return;
+        }
+        if (qtyNum > lineRemaining + 0.0005) {
+          setFormError(
+            L(
+              `الكمية المقبولة أكبر من المتبقي في أمر التوريد (${fmtQty(lineRemaining)} ${unit}).`,
+              `Accepted quantity exceeds what remains on the order (${fmtQty(lineRemaining)} ${unit}).`
+            )
+          );
+          return;
+        }
+      } else if (qtyNum <= 0) {
         setFormError(L('أدخل الكمية الموردة.', 'Enter the delivered quantity.'));
         return;
       }
-      const dErr = dateProblem(state, deliveryDate, lang);
+      const dErr = dateProblem(
+        state,
+        deliveryDate,
+        lang,
+        order ? { date: order.date, labelAr: 'تاريخ أمر التوريد', labelEn: 'the order date' } : undefined
+      );
       if (dErr) {
         setFormError(dErr);
         return;
       }
-      if (useAltSupplier && !altSupplierName.trim()) {
+      if (!orderMode && useAltSupplier && !altSupplierName.trim()) {
         setFormError(L('اختر اسم المورد البديل.', 'Choose the alternative supplier.'));
         return;
       }
@@ -422,7 +538,7 @@ export function SupplyModule({
         setFormError(L('المبلغ المدفوع أكبر من قيمة التوريد.', 'Paid amount exceeds the delivery value.'));
         return;
       }
-      if (!(resolvedSupplier || defaultSupplier)) {
+      if (!entrySupplier) {
         setFormError(
           L(
             'هذه المادة بدون مورد. فعّل «مورد بديل» واختر المورد، أو أسند موردًا للمادة من جدول الكميات.',
@@ -431,7 +547,12 @@ export function SupplyModule({
         );
         return;
       }
-      const supplierName = resolvedSupplier || defaultSupplier;
+      const supplierName = entrySupplier;
+      const plannedSupplier = activeMat?.assignedSupplierName || activeBoq?.primarySupplierName || '';
+      const isAlt = orderMode ? Boolean(plannedSupplier) && plannedSupplier !== supplierName : useAltSupplier;
+      const orderFields: Partial<SupplyDelivery> = orderMode
+        ? { orderId: receiptOrderId, orderLineId: receiptLineId, rejectedQty: rejectedNum > 0 ? round2(rejectedNum) : undefined }
+        : {};
 
       if (isEdit && editing) {
         const newTotal = lineIncl;
@@ -453,11 +574,12 @@ export function SupplyModule({
           deliveredQty: qtyNum,
           actualUnitPriceExclVat: priceNum,
           supplierName,
-          isAlternativeSupplier: useAltSupplier,
+          isAlternativeSupplier: isAlt,
           paymentMethod,
           notes: deliveryNotes.trim(),
+          ...orderFields,
         });
-        toast(L('تم حفظ تعديل التوريد.', 'Delivery updated.'));
+        toast(L('تم حفظ تعديل الاستلام.', 'Receipt updated.'));
         close();
         return;
       }
@@ -481,30 +603,57 @@ export function SupplyModule({
         deliveredQty: qtyNum,
         actualUnitPriceExclVat: priceNum,
         supplierName,
-        isAlternativeSupplier: useAltSupplier,
+        isAlternativeSupplier: isAlt,
         paymentMethod,
         payments,
         notes: deliveryNotes.trim(),
+        ...orderFields,
       });
       rememberChoice('supply_boq', selectedBoqId);
       rememberChoice('supply_mat', selectedMaterialId);
-      setSavedNotice(
-        L(
-          `تم تسجيل توريد ${formatNumber(qtyNum)} ${activeMat?.unit ?? ''} (${activeMat?.materialName ?? ''}) بقيمة ${formatCurrency(lineIncl, currency)}.`,
-          `Recorded ${formatNumber(qtyNum)} ${activeMat?.unit ?? ''} (${activeMat?.materialName ?? ''}) worth ${formatCurrency(lineIncl, currency)}.`
-        )
+      const notice = L(
+        `تم تسجيل استلام ${formatNumber(qtyNum)} ${unit} (${activeMat?.materialName ?? ''}) بقيمة ${formatCurrency(lineIncl, currency)}${rejectedNum > 0 ? ` ورفض ${formatNumber(rejectedNum)} ${unit} تالف يستبدله المورد` : ''}.`,
+        `Received ${formatNumber(qtyNum)} ${unit} (${activeMat?.materialName ?? ''}) worth ${formatCurrency(lineIncl, currency)}${rejectedNum > 0 ? `; ${formatNumber(rejectedNum)} ${unit} rejected for replacement` : ''}.`
       );
-      setDeliveredQty('');
       setInitialPaidAmount('');
       setDeliveryNotes('');
+      setRejectedQty('');
+      if (orderMode && orderPos && order) {
+        rememberChoice('supply_order', receiptOrderId);
+        // Move to the next material still expected on this order; when none is left the order is complete
+        if (qtyNum >= lineRemaining - 0.0005) {
+          const next = orderPos.lines.find((l) => l.line.id !== receiptLineId && l.remainingQty > 0.0005);
+          if (!next) {
+            toast(`${notice} ${L(`اكتمل استلام أمر التوريد ${order.orderNo}.`, `Order ${order.orderNo} is fully received.`)}`);
+            setEntry(null);
+            setSavedNotice(null);
+            setActiveSection('orders');
+            setProcView({ kind: 'details', id: receiptOrderId });
+            return;
+          }
+          pickOrderLine(receiptOrderId, next.line.id);
+        } else {
+          setDeliveredQty(String(round2(lineRemaining - qtyNum)));
+        }
+        setSavedNotice(notice);
+        return;
+      }
+      setSavedNotice(notice);
+      setDeliveredQty('');
     };
 
     return (
       <FocusedEntryView
         lang={lang}
         isEdit={isEdit}
-        title={isEdit ? L('تعديل توريد', 'Edit delivery') : t(lang, 'recordDelivery')}
-        subtitle={activeBoq ? `${activeBoq.itemCode} · ${activeMat?.materialName ?? ''}` : undefined}
+        title={isEdit ? L('تعديل استلام', 'Edit receipt') : orderMode ? L('تسجيل استلام', 'Record receipt') : t(lang, 'recordDelivery')}
+        subtitle={
+          order
+            ? `${order.orderNo} · ${activeMat?.materialName ?? ''}`
+            : activeBoq
+            ? `${activeBoq.itemCode} · ${activeMat?.materialName ?? ''}`
+            : undefined
+        }
         onBack={close}
         savedNotice={savedNotice}
         onDismissSavedNotice={() => setSavedNotice(null)}
@@ -513,7 +662,7 @@ export function SupplyModule({
             <PositionCard
               lang={lang}
               title={activeMat.materialName}
-              subtitle={`${activeBoq.itemCode} · ${resolvedSupplier || defaultSupplier || '—'}`}
+              subtitle={`${activeBoq.itemCode} · ${entrySupplier || '—'}`}
               rows={supplyRows}
               warnings={supplyWarnings}
               onDetails={() => {
@@ -525,6 +674,100 @@ export function SupplyModule({
         }
       >
         <form onSubmit={submit} className="p-6 space-y-5" noValidate>
+          {orderMode && order ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={LABEL_CLS}>{L('أمر التوريد', 'Supply order')}</label>
+                  <select
+                    value={receiptOrderId}
+                    disabled={isEdit}
+                    onChange={(e) => pickOrderLine(e.target.value)}
+                    className={INPUT_CLS}
+                  >
+                    {openOrders.map((p) => (
+                      <option key={p.request.id} value={p.request.id}>
+                        {p.request.order?.orderNo} — {p.request.order?.supplierName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>{t(lang, 'material')}</label>
+                  <select
+                    value={receiptLineId}
+                    disabled={isEdit}
+                    onChange={(e) => pickOrderLine(receiptOrderId, e.target.value)}
+                    className={INPUT_CLS}
+                  >
+                    {(orderPos?.lines ?? [])
+                      .filter((l) => l.line.id === receiptLineId || l.orderedQty - l.acceptedQty > 0.0005)
+                      .map((l) => (
+                        <option key={l.line.id} value={l.line.id}>
+                          {l.materialName} ({l.unit})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
+                <span>
+                  {L('المورد', 'Supplier')}: <span className="font-semibold text-slate-900">{order.supplierName}</span>
+                </span>
+                <span>
+                  {L('سعر الوحدة حسب الأمر', 'Order unit price')}:{' '}
+                  <span className="font-mono-num font-semibold text-slate-900">{formatNumber(priceNum)}</span>
+                </span>
+                {orderLinePos && (
+                  <span>
+                    {L('المتبقي في الأمر', 'Left on order')}:{' '}
+                    <span className="font-mono-num font-semibold text-slate-900">
+                      {fmtQty(lineRemaining)} {unit}
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className={LABEL_CLS}>{L('تاريخ الاستلام', 'Receipt date')}</label>
+                  <input
+                    type="date"
+                    required
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    className={`${INPUT_CLS} font-mono-num`}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>
+                    {L('الكمية المقبولة', 'Accepted qty')} {unit ? `(${unit})` : ''}
+                  </label>
+                  <NumberInput
+                    autoFocus
+                    value={deliveredQty}
+                    onChange={(e) => setDeliveredQty(e.target.value)}
+                    className={`${INPUT_CLS} font-mono-num`}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>
+                    {L('التالف المرفوض', 'Rejected as damaged')} {unit ? `(${unit})` : ''}
+                  </label>
+                  <NumberInput
+                    value={rejectedQty}
+                    onChange={(e) => setRejectedQty(e.target.value)}
+                    className={`${INPUT_CLS} font-mono-num`}
+                  />
+                  {rejectedNum > 0 && (
+                    <p className="mt-1 text-[11px] text-slate-500">{L('لا يُحتسب، ويبقى على المورد استبداله.', 'Not charged; the supplier replaces it.')}</p>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={LABEL_CLS}>{t(lang, 'boqItem')}</label>
@@ -629,6 +872,9 @@ export function SupplyModule({
               />
             )}
           </div>
+
+            </>
+          )}
 
           {isEdit ? (
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
@@ -915,10 +1161,93 @@ export function SupplyModule({
     <HeaderAction
       icon={Plus}
       tone="primary"
-      onClick={() => gate('record_supply', () => openNewEntry())}
-      label={t(lang, 'recordDelivery')}
+      onClick={() => gate('record_supply', () => openReceipt())}
+      label={L('تسجيل استلام', 'Record receipt')}
     />
   );
+  const newRequestButton = (
+    <HeaderAction
+      icon={Plus}
+      tone="primary"
+      onClick={() => gate('create_request', () => setProcView({ kind: 'new' }))}
+      label={L('طلب عرض سعر جديد', 'New request')}
+    />
+  );
+
+  // =====================================================================
+  // REQUESTS FOR QUOTATION & SUPPLY ORDERS
+  // =====================================================================
+  if (procView) {
+    const back = () => setProcView(null);
+    const reqOf = (id: string) => (state.procurementRequests ?? []).find((r) => r.id === id);
+    if (procView.kind === 'new' || procView.kind === 'revise') {
+      const req = procView.kind === 'revise' ? reqOf(procView.id) : undefined;
+      return (
+        <RequestForm
+          key={procView.kind === 'revise' ? `rev-${procView.id}` : `new-${procView.materialId ?? ''}`}
+          lang={lang}
+          state={state}
+          request={req}
+          prefillMaterialId={procView.kind === 'new' ? procView.materialId : undefined}
+          onBack={() => (req ? setProcView({ kind: 'details', id: req.id }) : back())}
+          onSave={(r) => {
+            const saved = onSaveRequest(r);
+            toast(
+              req
+                ? L(`حُفظ التعديل ${saved.revision} على الطلب ${saved.requestNo}.`, `Revision ${saved.revision} saved on ${saved.requestNo}.`)
+                : L(`تم إنشاء الطلب ${saved.requestNo}. اختر المورد لطباعته.`, `Request ${saved.requestNo} created. Choose a supplier to print it.`)
+            );
+            // Next step: print it for a supplier
+            setProcView({ kind: 'details', id: saved.id, printOpen: true });
+          }}
+        />
+      );
+    }
+    const req = reqOf(procView.id);
+    if (!req) {
+      setTimeout(back, 0);
+      return null;
+    }
+    if (procView.kind === 'award') {
+      return (
+        <OrderForm
+          key={`award-${req.id}`}
+          lang={lang}
+          state={state}
+          request={req}
+          onSavePartner={onSavePartner}
+          onBack={() => setProcView({ kind: 'details', id: req.id })}
+          onIssue={(o) => {
+            onIssueOrder(req.id, o);
+            setProcView({ kind: 'details', id: req.id });
+          }}
+        />
+      );
+    }
+    const position = procurementPosition(state, req);
+    return (
+      <ProcurementDetails
+        key={`${req.id}-${procView.printOpen ? 'p' : ''}`}
+        lang={lang}
+        state={state}
+        position={position}
+        printOpenInitially={procView.printOpen}
+        onBack={back}
+        onRevise={() => setProcView({ kind: 'revise', id: req.id })}
+        onAward={() => setProcView({ kind: 'award', id: req.id })}
+        onReceive={(lineId) => openReceipt(req.id, lineId)}
+        onPrintRequest={(name) => onPrintRequest(req.id, name)}
+        onPrintOrder={() => onPrintOrder(req.id)}
+        onCloseOrder={(d, n) => onCloseOrder(req.id, d, n)}
+        onCancelOrder={() => onCancelOrder(req.id)}
+        onDelete={() => {
+          onDeleteRequest(req.id);
+          back();
+        }}
+        onSavePartner={onSavePartner}
+      />
+    );
+  }
 
   // =====================================================================
   // DETAILS: full history, filters, edit, export, print
@@ -973,8 +1302,8 @@ export function SupplyModule({
               <HeaderAction
                 icon={Plus}
                 tone="primary"
-                onClick={() => gate('record_supply', () => openNewEntry(focusPos.boqItem.id, focusPos.material.id))}
-                label={t(lang, 'recordDelivery')}
+                onClick={() => gate('record_supply', () => openReceipt(undefined, undefined, focusPos.material.id))}
+                label={L('تسجيل استلام', 'Record receipt')}
               />
             ) : (
               recordButton
@@ -1107,9 +1436,27 @@ export function SupplyModule({
                         <div className="text-slate-900 font-medium leading-snug" title={sm.delivery.supplierName}>
                           {sm.delivery.supplierName}
                         </div>
+                        {sm.delivery.orderId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSubViewChange('home');
+                              setActiveSection('orders');
+                              setProcView({ kind: 'details', id: sm.delivery.orderId! });
+                            }}
+                            className="no-print text-[11px] font-mono-num text-teal-800 hover:text-teal-950"
+                          >
+                            {(state.procurementRequests ?? []).find((r) => r.id === sm.delivery.orderId)?.order?.orderNo}
+                          </button>
+                        )}
                       </td>
                       <td className={`${TD} text-end font-mono-num whitespace-nowrap`}>
                         {formatNumber(sm.delivery.deliveredQty)} {sm.material?.unit}
+                        {(sm.delivery.rejectedQty ?? 0) > 0 && (
+                          <div className="text-[11px] text-red-700">
+                            {L(`مرفوض ${formatNumber(sm.delivery.rejectedQty!)}`, `${formatNumber(sm.delivery.rejectedQty!)} rejected`)}
+                          </div>
+                        )}
                       </td>
                       <td className={`${TD} text-end font-mono-num font-semibold text-slate-900 whitespace-nowrap`}>
                         {formatCurrency(sm.totalInclVat, currency)}
@@ -1199,7 +1546,7 @@ export function SupplyModule({
       <SectionHeader
         title={t(lang, 'supplyTitle')}
         meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
-        primary={activeSection === 'materials' ? recordButton : undefined}
+        primary={activeSection === 'orders' ? newRequestButton : activeSection === 'materials' ? recordButton : undefined}
         reports={
           (onCreateModuleReport || onOpenStudio) && (() => {
             const elig = computeReportEligibility(state);
@@ -1242,7 +1589,13 @@ export function SupplyModule({
           })()
         }
         tabs={[
-          { id: 'materials', label: L('توريد المواد', 'Materials Supply'), icon: Package, count: supplyMetrics.length },
+          {
+            id: 'orders',
+            label: L('الطلبات والأوامر', 'Requests & Orders'),
+            icon: ClipboardList,
+            count: procurementPositions.filter((p) => p.stage === 'rfq' || isOrderOpen(p)).length || procurementPositions.length,
+          },
+          { id: 'materials', label: L('استلام المواد', 'Materials Received'), icon: Package, count: supplyMetrics.length },
           {
             id: 'equipment',
             label: L('تأجير المعدات', 'Equipment Rentals'),
@@ -1251,10 +1604,20 @@ export function SupplyModule({
           },
         ]}
         activeTab={activeSection}
-        onTabChange={(id) => setActiveSection(id as 'materials' | 'equipment')}
+        onTabChange={(id) => setActiveSection(id as SupplySection)}
       />
 
-      {activeSection === 'equipment' ? (
+      {activeSection === 'orders' ? (
+        <ProcurementList
+          lang={lang}
+          state={state}
+          positions={procurementPositions}
+          onOpen={(id) => setProcView({ kind: 'details', id })}
+          onNew={() => gate('create_request', () => setProcView({ kind: 'new' }))}
+          onAward={(id) => setProcView({ kind: 'award', id })}
+          onReceive={(id) => openReceipt(id)}
+        />
+      ) : activeSection === 'equipment' ? (
         <EquipmentRentalsPanel
           state={state}
           lang={lang}
