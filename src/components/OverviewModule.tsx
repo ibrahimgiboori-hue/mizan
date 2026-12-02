@@ -239,10 +239,10 @@ export function OverviewModule({
           {
             label: budgetSummary.isProjectClosed
               ? lang === 'ar'
-                ? 'صافي الربح'
+                ? 'صافي الهامش'
                 : 'Final profit'
               : lang === 'ar'
-              ? 'صافي الربح التقديري'
+              ? 'صافي الهامش التقديري'
               : 'Estimated net profit',
             value: formatCurrency(expectedProfitExcl, currency),
             subValue:

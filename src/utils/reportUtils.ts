@@ -43,13 +43,13 @@ export function buildDynamicReportTitle(
     if (boq) {
       parts.push(
         lang === 'ar'
-          ? `جدول الكميات والربحية للبند: ${boq.itemCode}`
+          ? `جدول الكميات والهوامش للبند: ${boq.itemCode}`
           : `BOQ & Profitability - ${boq.itemCode}`
       );
     } else {
       parts.push(
         lang === 'ar'
-          ? 'جدول الكميات والربحية'
+          ? 'جدول الكميات والهوامش'
           : 'BOQ & Profitability'
       );
     }

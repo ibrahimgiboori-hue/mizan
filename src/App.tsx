@@ -911,7 +911,7 @@ function MainApp({
     const firstApproval = !projectState.projectInfo.budgetPolicy?.approvedAt;
     appendLog(
       'project',
-      `${firstApproval ? 'اعتماد' : 'تعديل'} ميزانية المشروع: ربح مستهدف ${policy.minProfitPct}%، مواد ${policy.materialsCapPct}%، مصنعية ${policy.laborCapPct}%، معدات ${policy.equipmentCapPct}%، عُهد ${policy.pettyCashCapPct}%`,
+      `${firstApproval ? 'اعتماد' : 'تعديل'} ميزانية المشروع: هامش مستهدف ${policy.minProfitPct}%، مواد ${policy.materialsCapPct}%، مصنعية ${policy.laborCapPct}%، معدات ${policy.equipmentCapPct}%، عُهد ${policy.pettyCashCapPct}%`,
       `${firstApproval ? 'Approved' : 'Updated'} project budget: profit ${policy.minProfitPct}%, materials ${policy.materialsCapPct}%, labor ${policy.laborCapPct}%, equipment ${policy.equipmentCapPct}%, petty cash ${policy.pettyCashCapPct}%`,
       projectState.projectInfo.quotationRef
     );

@@ -106,7 +106,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
                   `Over budget: ${formatNumber(used - budget)}`
                 )
               : L(
-                  `صافي الربح التقديري ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)`,
+                  `صافي الهامش التقديري ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)`,
                   `Estimated net profit ${formatNumber(cash.contractExclVat - budget)} (${marginPct}%)`
                 )}
           </div>
@@ -156,7 +156,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
                 />
                 <Line
                   color={C_PROFIT}
-                  label={L('ربح محقق قابل للتوزيع', 'Realized distributable profit')}
+                  label={L('هامش محقق قابل للتوزيع', 'Realized distributable profit')}
                   value={cash.profitAvailableExclVat}
                   tone="green"
                   strong

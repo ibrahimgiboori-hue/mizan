@@ -620,7 +620,7 @@ function itemEconomicsPreview(
         budgetWarnings.push(
           b1.isExceeded
             ? ar
-              ? `${name} تتجاوز ميزانيتها بـ ${money(over)}، ولا يغطيها وفر في البند الآخر؛ ينخفض الربح.`
+              ? `${name} تتجاوز ميزانيتها بـ ${money(over)}، ولا يغطيها وفر في البند الآخر؛ ينخفض الهامش.`
               : `${name} exceed their budget by ${money(over)} with no offset; profit drops.`
             : ar
             ? `${name} أعلى من ميزانيتها بـ ${money(over)}، ويغطيها وفر في ${key === 'materials' ? 'المصنعية' : 'المواد'}.`
@@ -643,7 +643,7 @@ function itemEconomicsPreview(
   } else if (belowTarget) {
     warnings.push(
       ar
-        ? `هامش البند ${afterPct.toFixed(0)}% أقل من الربح المستهدف ${round2(target)}%.`
+        ? `هامش البند ${afterPct.toFixed(0)}% أقل من الهامش المستهدف ${round2(target)}%.`
         : `Item margin ${afterPct.toFixed(0)}% is below the ${round2(target)}% target.`
     );
   }
@@ -672,7 +672,7 @@ function itemEconomicsPreview(
       },
       ...budgetLines,
       {
-        label: ar ? 'صافي الربح التقديري للمشروع' : 'Estimated project net profit',
+        label: ar ? 'صافي الهامش التقديري للمشروع' : 'Estimated project net profit',
         before: money(projBefore),
         after: money(projAfter),
         tone: projAfter < 0 ? 'red' : 'default',
@@ -815,7 +815,7 @@ export function computeBulkAssignImpactPreview(
     status: afterProfit < 0 ? 'critical' : 'safe',
     metrics: [
       {
-        label: ar ? 'صافي الربح التقديري للمشروع' : 'Estimated project net profit',
+        label: ar ? 'صافي الهامش التقديري للمشروع' : 'Estimated project net profit',
         before: formatNumber(before),
         after: formatNumber(afterProfit),
         tone: afterProfit < before - 0.005 ? 'amber' : 'default',

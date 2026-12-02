@@ -957,7 +957,7 @@ export function AccountsModule({
                   value: sp.costs,
                   cls: 'text-slate-900',
                 },
-                { label: L('ربح محقق قابل للتوزيع', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
+                { label: L('هامش محقق قابل للتوزيع', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
               ];
               return (
                 <div className="pt-3 mt-1 border-t-2 border-slate-200 space-y-2">
@@ -975,7 +975,7 @@ export function AccountsModule({
                           `Self-financing not yet recovered after this payment: ${formatCurrency(sp.after.selfFundedExclVat, currency)}.`
                         )
                       : L(
-                          `الرصيد بعد الدفعة: ربح قابل للتوزيع ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، ورصيد محجوز للالتزامات والتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. المبالغ قبل الضريبة.`,
+                          `الرصيد بعد الدفعة: هامش قابل للتوزيع ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، ورصيد محجوز للالتزامات والتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. المبالغ قبل الضريبة.`,
                           `Balance after this payment: distributable profit ${formatCurrency(sp.after.profitAvailableExclVat, currency)}, reserved for obligations and costs ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. Amounts before VAT.`
                         )}
                   </div>

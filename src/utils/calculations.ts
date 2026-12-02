@@ -1639,7 +1639,7 @@ export function computeProjectAlerts(
         category: 'budget',
         severity: 'critical',
         refCode: 'BUDGET',
-        titleAr: `تجاوز سقف التكاليف المستهدف (صافي الربح التقديري ${budget.projectedProfitPct}%)`,
+        titleAr: `تجاوز سقف التكاليف المستهدف (صافي الهامش التقديري ${budget.projectedProfitPct}%)`,
         titleEn: `Target Cost Ceiling Exceeded (Estimated net profit ${budget.projectedProfitPct}%)`,
         detailAr: `إجمالي التكاليف التقديرية ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) مقابل السقف ${round2(budget.policy.maxTotalCostPct)}% — الهامش المستهدف ${round2(budget.policy.minProfitPct)}%.`,
         detailEn: `Forecast total cost is ${budget.forecastCostPct}% (${formatCurrency(budget.forecastTotalCostExclVat, currency)}) vs. ceiling ${round2(budget.policy.maxTotalCostPct)}% — target margin is ${round2(budget.policy.minProfitPct)}%.`,

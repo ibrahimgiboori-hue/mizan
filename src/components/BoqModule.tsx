@@ -1959,7 +1959,7 @@ export function BoqModule({
                   {
                     id: 'boq-prof',
                     kind: 'report',
-                    label: lang === 'ar' ? 'تقرير جدول الكميات والربحية' : 'BOQ & Profitability Report',
+                    label: lang === 'ar' ? 'تقرير جدول الكميات والهوامش' : 'BOQ & Profitability Report',
                     disabled: !elig.moduleReports.boq_profitability.available,
                     onSelect: () => onCreateModuleReport('boq_profitability', 'boq'),
                   },

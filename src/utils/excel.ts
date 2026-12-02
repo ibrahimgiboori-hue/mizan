@@ -873,7 +873,7 @@ export function exportCustomReport(
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
     const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل الضريبة)' : 'Contract Value Incl. VAT';
     const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل الضريبة)' : 'Total Cost Incl. VAT';
-    const kProfit = lang === 'ar' ? 'مجمل الربح المخطط (قبل الضريبة)' : 'Planned gross profit (excl. VAT)';
+    const kProfit = lang === 'ar' ? 'الهامش الإجمالي المخطط (قبل الضريبة)' : 'Planned gross profit (excl. VAT)';
 
     const masterRows: Record<string, unknown>[] = boqMetrics.map((m) => ({
       [kCode]: m.boqItem.itemCode,
@@ -924,7 +924,7 @@ export function exportCustomReport(
     XLSX.utils.book_append_sheet(
       wb,
       executiveReportSheet(dynamicTitle, subtitle, masterRows, lang),
-      lang === 'ar' ? 'جدول_الكميات_والربحية' : 'BOQ_Profitability'
+      lang === 'ar' ? 'جدول_الكميات_والهوامش' : 'BOQ_Profitability'
     );
     if (recipeRows.length > 0) {
       XLSX.utils.book_append_sheet(

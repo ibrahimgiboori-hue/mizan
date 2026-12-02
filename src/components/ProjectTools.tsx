@@ -44,7 +44,7 @@ export function ProjectTools({
     const ok = await confirm({
       title: L('إغلاق المشروع وتحرير الفائض؟', 'Close Project & Release Savings?'),
       message: L(
-        `عند إغلاق المشروع سيُحرّر الفائض غير المصروف من مخصصات التكاليف (${formatCurrency(budget.reservedUnspentCostExclVat, currency)}) ويُضاف إلى صافي الربح النهائي.`,
+        `عند إغلاق المشروع سيُحرّر الفائض غير المصروف من مخصصات التكاليف (${formatCurrency(budget.reservedUnspentCostExclVat, currency)}) ويُضاف إلى صافي الهامش النهائي.`,
         `Closing the project releases unspent cost reserves (${formatCurrency(budget.reservedUnspentCostExclVat, currency)}) into final realized profit.`
       ),
     });

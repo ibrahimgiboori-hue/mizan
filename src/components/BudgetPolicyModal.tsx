@@ -213,7 +213,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
         )}
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
-          <Row label={L('الربح المستهدف', 'Target profit')} value={amount(profitPct)} percent={profitPct} onChange={setProfitPct} />
+          <Row label={L('الهامش المستهدف', 'Target profit')} value={amount(profitPct)} percent={profitPct} onChange={setProfitPct} />
           <Row label={L('سقف التكاليف', 'Cost ceiling')} value={amount(ceilingPct)} percent={ceilingPct} />
         </div>
 
@@ -258,7 +258,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="bg-white border border-slate-200 rounded-xl px-4">
             <div className="flex items-center justify-between gap-3 py-3 font-semibold">
               <div>
-                <div className="text-sm text-slate-900">{L('صافي الربح التقديري', 'Estimated net profit')}</div>
+                <div className="text-sm text-slate-900">{L('صافي الهامش التقديري', 'Estimated net profit')}</div>
               </div>
               <span className={`font-mono-num text-sm ${preview.isProfitBelowTarget ? 'text-red-700' : 'text-emerald-700'}`}>
                 {formatNumber(preview.projectedProfitExclVat)} · {preview.projectedProfitPct.toFixed(1)}%

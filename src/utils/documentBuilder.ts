@@ -1626,15 +1626,15 @@ function buildModuleReportDocumentRaw(
           {
             label: isAr
               ? budget.isProjectClosed
-                ? 'صافي الربح الفعلي'
-                : 'صافي الربح التقديري'
+                ? 'صافي الهامش الفعلي'
+                : 'صافي الهامش التقديري'
               : budget.isProjectClosed
               ? 'Final Realized Profit'
               : 'Estimated net profit',
             value: formatCurrency(budget.projectedProfitExclVat, currency),
             lines: [
               {
-                label: isAr ? 'نسبة صافي الربح' : 'Net margin %',
+                label: isAr ? 'نسبة صافي الهامش' : 'Net margin %',
                 value: `${budget.projectedProfitPct}%`,
               },
               ...(budget.isProjectClosed && budget.releasedSurplusExclVat > 0
@@ -1674,7 +1674,7 @@ function buildModuleReportDocumentRaw(
       createdAt: new Date().toISOString(),
       issueDate,
       lang,
-      title: isAr ? 'تقرير جدول الكميات وتحليل الربحية' : 'BOQ & Profitability Analysis Report',
+      title: isAr ? 'تقرير جدول الكميات وتحليل الهوامش' : 'BOQ & Profitability Analysis Report',
       subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
       currency,
       projectName,
@@ -1703,11 +1703,11 @@ function buildModuleReportDocumentRaw(
           tone: 'teal',
         },
         {
-          label: isAr ? 'مجمل الربح المخطط' : 'Planned gross profit',
+          label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross profit',
           value: formatCurrency(totalProfitExcl, currency),
           lines: [
             {
-              label: isAr ? 'نسبة مجمل الربح' : 'Gross margin %',
+              label: isAr ? 'نسبة الهامش الإجمالي' : 'Gross margin %',
               value: totalSellExcl > 0 ? `${round2((totalProfitExcl / totalSellExcl) * 100)}%` : '0%',
             },
           ],
@@ -1716,7 +1716,7 @@ function buildModuleReportDocumentRaw(
       ],
       tables: [
         {
-          title: isAr ? 'تحليل تكاليف وربحية البنود' : 'Itemized Cost & Profitability Schedule',
+          title: isAr ? 'تحليل تكاليف وهوامش البنود' : 'Itemized Cost & Profitability Schedule',
           columns: [
             { key: 'code', label: isAr ? 'البند' : 'Code', align: 'start' },
             { key: 'desc', label: isAr ? 'الوصف' : 'Description', align: 'start' },
@@ -1726,7 +1726,7 @@ function buildModuleReportDocumentRaw(
             { key: 'unitCost', label: isAr ? 'تكلفة الوحدة' : 'Unit Cost', align: 'end', format: 'currency' },
             { key: 'ratio', label: isAr ? 'التكلفة %' : 'Cost %', align: 'end', format: 'percent' },
             { key: 'totalSell', label: isAr ? 'إجمالي العقد' : 'Total Sell', align: 'end', format: 'currency' },
-            { key: 'profit', label: isAr ? 'مجمل الربح المخطط' : 'Planned gross profit', align: 'end', format: 'currency' },
+            { key: 'profit', label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross profit', align: 'end', format: 'currency' },
           ],
           rows: boqMetrics.map((m) => ({
             code: m.boqItem.itemCode,
@@ -1747,7 +1747,7 @@ function buildModuleReportDocumentRaw(
         },
       ],
       grandTotalValue: totalProfitExcl,
-      grandTotalLabel: isAr ? 'إجمالي مجمل الربح المخطط' : 'Total planned gross profit',
+      grandTotalLabel: isAr ? 'مجموع الهامش الإجمالي المخطط' : 'Total planned gross profit',
       signatures: defaultSignatures(lang),
     };
   }

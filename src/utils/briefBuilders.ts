@@ -234,7 +234,7 @@ export function buildBoqItemBrief(
         tone: valueTone,
       },
       {
-        label: isAr ? 'مجمل الربح المخطط' : 'Planned gross profit',
+        label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross profit',
         value: formatCurrency(metric.expectedProfitExclVat, currency),
         subValue: `${(100 - metric.costRatioPct).toFixed(1)}%`,
         tone: valueTone,
