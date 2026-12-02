@@ -57,6 +57,8 @@ export interface CompanyProfile {
   beneficiaryName: string;
   accountNumber?: string;
   iban: string;
+  /** Company logo as a data URL (shown in the sidebar and on documents). */
+  logoDataUrl?: string;
 }
 
 export interface SnapshotSummary {

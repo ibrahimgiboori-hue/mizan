@@ -29,7 +29,6 @@ export function QuickPartnerModal({
   const [mobile, setMobile] = useState('');
   const [crNumber, setCrNumber] = useState('');
   const [nationalId, setNationalId] = useState('');
-  const [vatRegistered, setVatRegistered] = useState(role === 'supplier');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +42,7 @@ export function QuickPartnerModal({
       mobile: mobile.trim() || undefined,
       nationalId: entityType === 'individual' ? nationalId.trim() || undefined : undefined,
       crNumber: entityType === 'company' ? crNumber.trim() || undefined : undefined,
-      vatRegistered,
+      vatRegistered: true,
     });
     toast(
       role === 'supplier'
@@ -70,10 +69,7 @@ export function QuickPartnerModal({
           <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
             <button
               type="button"
-              onClick={() => {
-                setEntityType('company');
-                setVatRegistered(true);
-              }}
+              onClick={() => setEntityType('company')}
               className={`py-1.5 text-xs font-semibold rounded-md ${
                 entityType === 'company' ? 'bg-white text-slate-900 border border-slate-200' : 'text-slate-600'
               }`}
@@ -82,10 +78,7 @@ export function QuickPartnerModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setEntityType('individual');
-                setVatRegistered(false);
-              }}
+              onClick={() => setEntityType('individual')}
               className={`py-1.5 text-xs font-semibold rounded-md ${
                 entityType === 'individual' ? 'bg-white text-slate-900 border border-slate-200' : 'text-slate-600'
               }`}
@@ -139,15 +132,6 @@ export function QuickPartnerModal({
           </div>
         </div>
 
-        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-1">
-          <input
-            type="checkbox"
-            checked={vatRegistered}
-            onChange={(e) => setVatRegistered(e.target.checked)}
-            className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-          />
-          <span>{L('مسجّل في ضريبة القيمة المضافة (15%)', 'VAT Registered (15%)')}</span>
-        </label>
 
         <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-2">
           <button

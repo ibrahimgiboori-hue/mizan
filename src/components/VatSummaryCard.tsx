@@ -82,7 +82,7 @@ export function VatSummaryCard({ lang, vat }: { lang: Language; vat: ProjectVatS
         <div className="divide-y divide-slate-100">
           <Line label={L('فواتير الموردين', 'Supplier invoices')} value={vat.inputOnSupplies} />
           {vat.inputOnRentals > 0.005 && <Line label={L('إيجار المعدات', 'Equipment rental')} value={vat.inputOnRentals} />}
-          <Line label={L('مستخلصات مقاولي الباطن المسجلين', 'Registered subcontractor certificates')} value={vat.inputOnSubcontractors} />
+          <Line label={L('مستخلصات مقاولي الباطن', 'Subcontractor certificates')} value={vat.inputOnSubcontractors} />
           {vat.inputOnExpenses > 0.005 && <Line label={L('إيصالات العُهد والمصروفات', 'Expense receipts')} value={vat.inputOnExpenses} />}
           <Line label={L('ضريبة المدخلات', 'Input VAT')} value={vat.inputVat} strong />
         </div>

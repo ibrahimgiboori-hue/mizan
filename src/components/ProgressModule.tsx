@@ -540,11 +540,6 @@ export function ProgressModule({
                 required
               />
             )}
-            {subcontractorName && getPartnerVatRate(state, 'subcontractor', subcontractorName) === 0 && (
-              <p className="mt-1 text-[11px] text-slate-600">
-                {L('مقاول فرد / غير مسجل في الضريبة — المستحق بدون 15%.', 'Individual / not VAT-registered — no 15% added.')}
-              </p>
-            )}
           </div>
               </>
             );

@@ -717,7 +717,7 @@ export function AccountsModule({
       crNumber: existing?.crNumber ?? '',
       contactPersonName: existing?.contactPersonName ?? '',
       contactPersonPhone: existing?.contactPersonPhone ?? '',
-      vatRegistered: existing?.vatRegistered ?? (existing?.entityType ?? 'company') !== 'individual',
+      vatRegistered: true,
     });
   };
 
@@ -1650,7 +1650,7 @@ export function AccountsModule({
               <button
                 type="button"
                 onClick={() =>
-                  setEditPartnerModal({ ...editPartnerModal, entityType: 'individual', vatRegistered: false })
+                  setEditPartnerModal({ ...editPartnerModal, entityType: 'individual' })
                 }
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
                   editPartnerModal.entityType === 'individual'
@@ -1664,7 +1664,7 @@ export function AccountsModule({
               <button
                 type="button"
                 onClick={() =>
-                  setEditPartnerModal({ ...editPartnerModal, entityType: 'company', vatRegistered: true })
+                  setEditPartnerModal({ ...editPartnerModal, entityType: 'company' })
                 }
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
                   editPartnerModal.entityType === 'company'
@@ -1677,18 +1677,6 @@ export function AccountsModule({
               </button>
             </div>
           </div>
-
-          <label className="flex items-start gap-2 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={editPartnerModal.vatRegistered}
-              onChange={(e) => setEditPartnerModal({ ...editPartnerModal, vatRegistered: e.target.checked })}
-              className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-            />
-            <span>
-              <span className="font-semibold">{L('مسجّل في ضريبة القيمة المضافة', 'VAT registered')}</span>
-            </span>
-          </label>
 
           {editPartnerModal.entityType === 'individual' ? (
             <div className="space-y-3">

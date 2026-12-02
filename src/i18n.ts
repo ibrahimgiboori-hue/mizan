@@ -2,7 +2,7 @@ import { Language } from './types';
 
 export const TRANSLATIONS = {
   ar: {
-    appName: 'ميزان',
+    appName: 'مشاريع أركان المكان',
     navOverview: 'لوحة التحكم',
     navBoq: 'جدول الكميات',
     navSupply: 'المواد والمعدات',
@@ -343,7 +343,7 @@ export const TRANSLATIONS = {
     noSupplyBoqItems: 'لا توجد بنود توريد مسجلة.',
   },
   en: {
-    appName: 'Mizan',
+    appName: 'Arkan Al Makan Projects',
     navOverview: 'Dashboard',
     navBoq: 'BOQ',
     navSupply: 'Materials & Equipment',

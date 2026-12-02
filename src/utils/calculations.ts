@@ -113,20 +113,16 @@ export function round2(val: number): number {
 }
 
 /**
- * VAT rate that actually applies to a partner. Individuals (and companies
- * marked as not VAT-registered) do not charge VAT, so their dues are not
- * grossed-up by 15%.
+ * VAT rate on a partner's amounts. Company policy: everything paid to
+ * subcontractors (individuals included), suppliers and equipment lessors is
+ * VAT-inclusive at the project rate, and its VAT counts as input VAT.
  */
 export function getPartnerVatRate(
   state: ProjectState,
-  role: PartnerRole,
-  name: string
+  _role: PartnerRole,
+  _name: string
 ): number {
-  const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
-  const profile = findPartnerProfile(state, role, name);
-  if (!profile) return vatRate;
-  const registered = profile.vatRegistered ?? profile.entityType !== 'individual';
-  return registered ? vatRate : 0;
+  return state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
 }
 
 export function isPartnerVatExempt(state: ProjectState, role: PartnerRole, name: string): boolean {
@@ -391,7 +387,7 @@ export function computeBoqItemMetrics(
   const totalSellInclVat = round2(totalSellExclVat * (1 + vatRate));
 
   const totalDirectCostExclVat = round2(item.contractQty * rawMaterialUnitCost + laborTotal);
-  // Cash outlay incl. VAT: each cost line carries its own partner's VAT (exempt partners add none).
+  // Cash outlay incl. VAT: each cost line carries its partner's VAT.
   const materialsInclVat = materials.reduce((sum, mat) => {
     if (isLaborOnly) return sum;
     const supplier = (mat.assignedSupplierName || item.primarySupplierName || '').trim();

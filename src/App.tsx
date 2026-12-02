@@ -28,6 +28,7 @@ import { AuditLogModule } from './components/AuditLogModule';
 import { BoqModule } from './components/BoqModule';
 import { BudgetPolicyModal } from './components/BudgetPolicyModal';
 import { ProjectTools } from './components/ProjectTools';
+import { BrandProvider, useBrand } from './components/ui/Brand';
 import { DocumentStudioModal } from './components/DocumentStudioModal';
 import { OverviewModule } from './components/OverviewModule';
 import { PettyCashModule } from './components/PettyCashModule';
@@ -2419,7 +2420,7 @@ function MainApp({
     lang === 'ar' ? projectState.projectInfo.projectNameAr : projectState.projectInfo.projectNameEn;
 
   useEffect(() => {
-    document.title = `${currentLabel} · ${projectName} | ميزان`;
+    document.title = `${currentLabel} · ${projectName} | ${t(lang, 'appName')}`;
   }, [currentLabel, projectName]);
 
   const subViewProps = (tab: ActiveTab) => ({
@@ -2447,6 +2448,7 @@ function MainApp({
   };
 
   return (
+    <BrandProvider logoDataUrl={ws.companyProfile?.logoDataUrl}>
     <WorkflowGateProvider state={projectState} lang={lang} onGoTo={handleExecuteAlertAction}>
     <div id="mizan-app-shell" className="min-h-screen flex bg-slate-50 text-slate-900">
       {mobileNavOpen && (
@@ -2464,11 +2466,9 @@ function MainApp({
       >
         <div>
           <div className="h-16 px-5 border-b border-slate-800/90 flex items-center justify-between">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-teal-700 border border-teal-600 flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 text-white" />
-              </div>
-              <span className="t-brand text-[21px] leading-none text-slate-50 truncate">{t(lang, 'appName')}</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <SidebarLogo />
+              <span className="t-brand text-[17px] leading-tight text-slate-50 truncate">{t(lang, 'appName')}</span>
             </div>
             <button
               onClick={() => setMobileNavOpen(false)}
@@ -3060,6 +3060,7 @@ function MainApp({
       {printingDoc && <LuxuryDocumentSheet doc={printingDoc} />}
     </div>
     </WorkflowGateProvider>
+    </BrandProvider>
   );
 }
 
@@ -3111,5 +3112,15 @@ function SaveIndicator({
         {saving ? (lang === 'ar' ? 'جارٍ الحفظ' : 'Saving') : lang === 'ar' ? 'محفوظ' : 'Saved'}
       </span>
     </span>
+  );
+}
+
+/** The company logo on a light tile, so any uploaded logo stays visible on the dark sidebar. */
+function SidebarLogo() {
+  const { markUrl } = useBrand();
+  return (
+    <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center p-1 shrink-0">
+      <img src={markUrl} alt="" className="max-w-full max-h-full object-contain" />
+    </div>
   );
 }

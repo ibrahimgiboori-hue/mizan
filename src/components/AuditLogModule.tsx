@@ -35,6 +35,7 @@ import {
 } from '../utils/calculations';
 import { sanitizeCompanyCode } from '../utils/serials';
 import { HeaderAction, INPUT_CLS, LABEL_CLS, SectionHeader } from './ui/ArchitecturalKit';
+import { readLogoFile, useBrand } from './ui/Brand';
 
 interface AuditLogModuleProps {
   state: ProjectState;
@@ -124,6 +125,39 @@ export function AuditLogModule({
     setCpIban(companyProfile.iban ?? '');
   }, [companyProfile]);
 
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const { logoUrl, isCustom: hasCustomLogo } = useBrand();
+  const saveLogo = (logoDataUrl: string | undefined) => {
+    onSaveCompanyProfile({
+      tradeNameAr: cpTradeAr.trim(),
+      tradeNameEn: cpTradeEn.trim(),
+      companyCode: sanitizeCompanyCode(cpCode),
+      crNumber: cpCr.trim(),
+      vatNumber: cpVat.trim(),
+      nationalAddress: cpAddress.trim(),
+      generalManager: cpGm.trim(),
+      bankName: cpBank.trim(),
+      beneficiaryName: cpBeneficiary.trim() || cpTradeAr.trim(),
+      accountNumber: cpAccount.trim(),
+      iban: cpIban.toUpperCase().replace(/\s+/g, ''),
+      logoDataUrl,
+    });
+  };
+  const handleLogoChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) {
+      toast(L('اختر صورة PNG أو JPG أو SVG.', 'Choose a PNG, JPG or SVG image.'), { type: 'error' });
+      return;
+    }
+    try {
+      saveLogo(await readLogoFile(file));
+    } catch {
+      toast(L('تعذّرت قراءة الصورة.', 'Could not read the image.'), { type: 'error' });
+    }
+  };
+
   const handleCompanySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedCode = sanitizeCompanyCode(cpCode);
@@ -140,6 +174,7 @@ export function AuditLogModule({
       beneficiaryName: cpBeneficiary.trim() || cpTradeAr.trim(),
       accountNumber: cpAccount.trim(),
       iban: cleanedIban,
+      logoDataUrl: companyProfile?.logoDataUrl,
     });
     setCpCode(cleanedCode);
     setCpIban(cleanedIban);
@@ -266,6 +301,34 @@ export function AuditLogModule({
         </div>
 
         <div className="p-5 space-y-5">
+          {/* Company logo */}
+          <div className="flex items-center gap-4 pb-5 border-b border-slate-100">
+            <div className="w-20 h-20 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-2 shrink-0">
+              <img src={logoUrl} alt="" className="max-w-full max-h-full object-contain" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-slate-700">{L('شعار الشركة', 'Company logo')}</div>
+              <div className="flex flex-wrap items-center gap-x-5">
+                <HeaderAction
+                  icon={Upload}
+                  tone="primary"
+                  onClick={() => logoInputRef.current?.click()}
+                  label={hasCustomLogo ? L('تغيير الشعار', 'Change logo') : L('رفع شعار', 'Upload logo')}
+                />
+                {hasCustomLogo && (
+                  <HeaderAction icon={RotateCcw} onClick={() => saveLogo(undefined)} label={L('الشعار الأصلي', 'Original logo')} />
+                )}
+              </div>
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={handleLogoChosen}
+                className="hidden"
+              />
+            </div>
+          </div>
+
           {/* Commercial Identity */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>

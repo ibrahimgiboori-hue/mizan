@@ -171,11 +171,11 @@ describe('round 2: overpayment, billing cap, VAT cost, custody, retention, cash'
     expect(computeProjectAlerts(withWork(1300), '2026-01-05').some((a) => a.id === 'over-contract-b1')).toBe(true);
   });
 
-  it('VAT-inclusive cost adds no VAT for an exempt subcontractor', () => {
+  it('an individual subcontractor is paid VAT-inclusive like a company', () => {
     const s = project();
-    s.partners = [{ id: 'x', role: 'subcontractor', entityType: 'individual', name: 'A' }];
-    // materials 30,000 × 1.15 + labor 20,000 × 1.00
-    expect(computeBoqItemMetrics(s.boqItems[0], s).totalDirectCostInclVat).toBe(54500);
+    s.partners = [{ id: 'x', role: 'subcontractor', entityType: 'individual', name: 'A', vatRegistered: false }];
+    // materials 30,000 × 1.15 + labor 20,000 × 1.15
+    expect(computeBoqItemMetrics(s.boqItems[0], s).totalDirectCostInclVat).toBe(57500);
   });
 
   it('custody overspend is owed to the supervisor', () => {
@@ -577,9 +577,11 @@ describe('VAT summary (invoice basis)', () => {
     ]);
   });
 
-  it('an individual subcontractor carries no input VAT', () => {
+  it('an individual subcontractor carries input VAT like a company', () => {
+    const company = computeProjectVatSummary(taxed(), '2026-06-30').inputOnSubcontractors;
     const s = taxed();
-    s.partners = [{ id: 'x', role: 'subcontractor', entityType: 'individual', name: 'A' }];
-    expect(computeProjectVatSummary(s, '2026-06-30').inputOnSubcontractors).toBe(0);
+    s.partners = [{ id: 'x', role: 'subcontractor', entityType: 'individual', name: 'A', vatRegistered: false }];
+    expect(company).toBeGreaterThan(0);
+    expect(computeProjectVatSummary(s, '2026-06-30').inputOnSubcontractors).toBe(company);
   });
 });

@@ -628,11 +628,6 @@ export function SupplyModule({
                 placeholder={t(lang, 'altSupplierLabel')}
               />
             )}
-            {supplierVat === 0 && (
-              <p className="text-[11px] text-slate-600">
-                {L('هذا المورد غير مسجل في الضريبة — لن تُضاف 15%.', 'Supplier not VAT-registered — no 15% added.')}
-              </p>
-            )}
           </div>
 
           {isEdit ? (
