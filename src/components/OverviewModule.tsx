@@ -215,7 +215,7 @@ export function OverviewModule({
       <LedgerStatStrip
         items={[
           {
-            label: lang === 'ar' ? 'التكاليف الفعلية حتى تاريخه' : 'Actual costs to date',
+            label: lang === 'ar' ? 'التكاليف الفعلية' : 'Actual costs to date',
             value: formatCurrency(budgetSummary.actualTotalCostExclVat, currency),
             subValue:
               budgetSummary.contractValueExclVat > 0

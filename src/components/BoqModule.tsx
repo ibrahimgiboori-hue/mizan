@@ -839,6 +839,11 @@ export function BoqModule({
 
           {budgetReady ? (
             <>
+          <div className="pt-2 border-t border-slate-200">
+            <h3 className="t-section">{lang === 'ar' ? 'تحليل سعر البند' : 'Rate analysis'}</h3>
+            <p className="mt-0.5 text-[11px] text-slate-500">{lang === 'ar' ? 'الأسعار شاملة الضريبة' : 'Prices include VAT'}</p>
+          </div>
+          <div className="t-sub">{lang === 'ar' ? 'المصنعية' : 'Labor'}</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -860,7 +865,7 @@ export function BoqModule({
                 <span>{t(lang, 'laborUnitRate')}</span>
                 {formAwaitingMaterials ? (
                   <span className="px-1.5 py-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded">
-                    {lang === 'ar' ? 'سعر مبدئي — المواد غير مسعّرة' : 'Provisional — materials not priced'}
+                    {lang === 'ar' ? 'سعر مبدئي' : 'Provisional — materials not priced'}
                   </span>
                 ) : formAutoRate ? (
                   <span className="px-1.5 py-0.5 text-[10px] font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded">
@@ -1049,23 +1054,6 @@ export function BoqModule({
             )}
           </div>
 
-          {state.projectInfo.projectMode !== 'Labor Only' && boqForm.scopeType !== 'Labor Only' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                {t(lang, 'primarySupplier')}
-              </label>
-              <PartnerPicker
-                state={state}
-                lang={lang}
-                role="supplier"
-                value={boqForm.primarySupplierName}
-                onChange={(val) =>
-                  setBoqForm({ ...boqForm, primarySupplierName: val })
-                }
-                onSavePartner={onSavePartner}
-              />
-            </div>
-          )}
 
           {formHasMaterials && (() => {
             const L3 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
@@ -1079,7 +1067,7 @@ export function BoqModule({
             return (
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="t-sub">{L3('مواد البند', 'Item materials')}</span>
+                  <span className="t-sub">{L3('المواد', 'Materials')}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1094,6 +1082,17 @@ export function BoqModule({
                     <span>{L3('إضافة مادة', 'Add material')}</span>
                   </button>
                 </div>
+                <div className="max-w-md">
+                  <label className="block text-[11px] text-slate-500 mb-0.5">{t(lang, 'primarySupplier')}</label>
+                  <PartnerPicker
+                    state={state}
+                    lang={lang}
+                    role="supplier"
+                    value={boqForm.primarySupplierName}
+                    onChange={(val) => setBoqForm({ ...boqForm, primarySupplierName: val })}
+                    onSavePartner={onSavePartner}
+                  />
+                </div>
                 <datalist id="mizan-known-materials">
                   {knownNames.map((n) => (
                     <option key={n} value={n} />
@@ -1107,8 +1106,8 @@ export function BoqModule({
                 {draftMats.length === 0 ? (
                   <p className="text-xs text-slate-500">
                     {L3(
-                      'البند «توريد وتركيب»: أضف مواده هنا، والمصنعية هي سعر المقاول أعلاه.',
-                      'A Supply & Install item: add its materials here; labor is the contractor rate above.'
+                      'أضف مواد البند: الاسم والوحدة والكمية وسعر الوحدة.',
+                      'Add the item materials: name, unit, quantity and unit price.'
                     )}
                   </p>
                 ) : (
@@ -1140,7 +1139,7 @@ export function BoqModule({
                             />
                           </div>
                           <div className="col-span-4 sm:col-span-2">
-                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الكمية لكامل البند', 'Qty for the item')}</label>
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الكمية', 'Qty for the item')}</label>
                             <NumberInput
                               value={d.totalQty}
                               onChange={(e) => patchMat(i, { totalQty: e.target.value })}
@@ -1148,7 +1147,7 @@ export function BoqModule({
                             />
                           </div>
                           <div className="col-span-4 sm:col-span-2">
-                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('سعر الوحدة شامل الضريبة', 'Unit price incl. VAT')}</label>
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('سعر الوحدة', 'Unit price incl. VAT')}</label>
                             <PriceInput
                               vatRate={vatRate}
                               valueExcl={d.priceExcl}
@@ -1178,7 +1177,7 @@ export function BoqModule({
                 {boqForm.sellRateExclVat > 0 && (unitMaterials > 0 || unitLabor > 0) && (
                   <div className="text-[11px] font-mono-num text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
                     <span>
-                      {L3('تكلفة الوحدة شامل الضريبة', 'Unit cost incl. VAT')}:{' '}
+                      {L3('تكلفة الوحدة', 'Unit cost incl. VAT')}:{' '}
                       {L3('مواد', 'materials')} {M(unitMaterials)} + {L3('مصنعية', 'labor')} {M(unitLabor)} ={' '}
                       <strong className="text-slate-900">{M(unitTotal)}</strong>
                     </span>
@@ -1453,7 +1452,7 @@ export function BoqModule({
 
           <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-600">
-              {lang === 'ar' ? 'إجمالي تكلفة المادة شامل الضريبة' : 'Total material cost incl. VAT'}:{' '}
+              {lang === 'ar' ? 'إجمالي المادة' : 'Total material cost incl. VAT'}:{' '}
               <strong className="font-mono-num text-slate-900">
                 {formatCurrency(totalMaterialCostIncl, currency)}
               </strong>
@@ -2161,31 +2160,31 @@ export function BoqModule({
           <LedgerStatStrip
             items={[
               {
-                label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
+                label: t(lang, 'contractRevenue'),
                 value: formatCurrency(totalSellIncl, currency),
-                subValue: `${allMetrics.length} ${lang === 'ar' ? 'بند في جدول الكميات' : 'BOQ items'}`,
+                subValue: `${allMetrics.length} ${lang === 'ar' ? 'بند' : 'BOQ items'}`,
               },
               {
-                label: lang === 'ar' ? 'قيمة العقد قبل الضريبة' : 'Contract before VAT',
+                label: lang === 'ar' ? 'قبل الضريبة' : 'Before VAT',
                 value: formatCurrency(totalSellExcl, currency),
                 subValue: `${lang === 'ar' ? 'الضريبة' : 'VAT'} ${formatCurrency(round2(totalSellIncl - totalSellExcl), currency)}`,
               },
               {
-                label: `${t(lang, 'estimatedDirectCost')} (${t(lang, 'inclVat')})`,
+                label: t(lang, 'estimatedDirectCost'),
                 value: formatCurrency(totalCostIncl, currency),
                 tone: costTone,
                 subValue:
                   totalSellExcl > 0
                     ? lang === 'ar'
-                      ? `${costPct}% · ميزانية المواد والمصنعية ${directBudgetPct}%`
+                      ? `${costPct}% · الميزانية ${directBudgetPct}%`
                       : `${costPct}% · materials and labor budget ${directBudgetPct}%`
                     : undefined,
               },
               {
-                label: `${t(lang, 'expectedProfit')} (${lang === 'ar' ? 'قبل الضريبة' : 'before VAT'})`,
+                label: t(lang, 'expectedProfit'),
                 value: formatCurrency(totalProfitExcl, currency),
                 tone: marginTone,
-                subValue: `${marginPct}% ${lang === 'ar' ? 'من قيمة العقد' : 'of contract value'}`,
+                subValue: `${marginPct}% · ${lang === 'ar' ? 'قبل الضريبة' : 'before VAT'}`,
               },
             ]}
           />
@@ -2208,7 +2207,7 @@ export function BoqModule({
               />
             </div>
             <span className="text-xs text-slate-500">
-              {lang === 'ar' ? 'الأسعار شاملة ضريبة القيمة المضافة' : 'Prices include VAT'}
+              {lang === 'ar' ? 'الأسعار شاملة الضريبة' : 'Prices include VAT'}
             </span>
           </div>
 
@@ -2348,7 +2347,7 @@ export function BoqModule({
                                         : 'Contractor rate is provisional until the materials are priced'
                                     }
                                   >
-                                    {lang === 'ar' ? 'سعر مبدئي — المواد غير مسعّرة' : 'Provisional — materials not priced'}
+                                    {lang === 'ar' ? 'سعر مبدئي' : 'Provisional — materials not priced'}
                                   </div>
                                 )}
                               </td>

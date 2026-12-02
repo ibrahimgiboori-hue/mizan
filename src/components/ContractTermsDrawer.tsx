@@ -96,7 +96,7 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
               <input {...num('advanceReceivedInclVat')} />
             </label>
             <label>
-              <span className={LABEL}>{L('نسبة الاسترداد من كل مستخلص %', 'Recovery per certificate %')}</span>
+              <span className={LABEL}>{L('نسبة الاسترداد %', 'Recovery per certificate %')}</span>
               <input {...num('advanceRecoveryPct', 100)} disabled={draft.advanceReceivedInclVat <= 0} />
             </label>
             {draft.advanceReceivedInclVat > 0 && (
@@ -134,7 +134,7 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
             onChange={(e) => setDraft((d) => ({ ...d, retentionReleased: e.target.checked }))}
             className="w-4 h-4 accent-teal-700"
           />
-          {L('تم الاستلام — المحتجزات أصبحت مستحقة', 'Handover done — retentions are now due')}
+          {L('تم الاستلام النهائي', 'Handover done — retentions are now due')}
         </label>
 
         <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">

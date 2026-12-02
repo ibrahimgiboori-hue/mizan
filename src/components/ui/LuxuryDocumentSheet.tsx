@@ -312,7 +312,7 @@ export function LuxuryDocumentSheet({ doc }: { doc: ReportDocumentData }) {
           <div className="avoid-break border-[1.5px] border-[#111111] bg-[#ffffff] rounded-md overflow-hidden text-xs">
             <div className="px-4 py-2 border-b border-[#111111] flex flex-wrap items-center justify-between gap-2 bg-[#ffffff]">
               <span className="font-bold text-[#111111]">
-                {isAr ? 'بيانات الدفع والتحويل البنكي' : 'Bank Transfer & Payment Details'}
+                {isAr ? 'بيانات التحويل البنكي' : 'Bank Transfer & Payment Details'}
               </span>
               {(doc.companyDetails?.crNumber || doc.companyDetails?.vatNumber) && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#333333] font-mono-num">

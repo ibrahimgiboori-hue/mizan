@@ -536,7 +536,7 @@ export function buildClientClaimDocument(
     letterClosing: opts.closingText?.trim() || defaultClosing,
     kpis: [
       {
-        label: isAr ? 'قيمة العقد شامل الضريبة' : 'Contract value incl. VAT',
+        label: isAr ? 'قيمة العقد' : 'Contract value incl. VAT',
         value: formatCurrency(totalContractIncl, currency),
         subValue: isAr ? `قبل الضريبة ${formatCurrency(totalContractExcl, currency)}` : `Excl. VAT ${formatCurrency(totalContractExcl, currency)}`,
       },
@@ -553,7 +553,7 @@ export function buildClientClaimDocument(
               ? 'المحصّل سابقاً'
               : 'Previously Collected'
             : isAr
-            ? 'قيمة المستخلص شامل الضريبة'
+            ? 'قيمة المستخلص'
             : 'Certificate value incl. VAT',
         value: formatCurrency(
           effectivePriorCollected > 0.01 ? effectivePriorCollected : grossClaimIncl,
@@ -735,8 +735,8 @@ export function buildRecoveryClaimDocument(
         { key: 'desc', label: isAr ? 'البيان / سبب المطالبة' : 'Claim Description', align: 'start' },
         { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
         { key: 'qty', label: isAr ? 'الكمية' : 'Qty', align: 'end', format: 'number' },
-        { key: 'unitPrice', label: opts.includeVat ? (isAr ? 'سعر الوحدة شامل الضريبة' : 'Rate incl. VAT') : isAr ? 'سعر الوحدة' : 'Unit Rate', align: 'end', format: 'currency' },
-        { key: 'lineTotal', label: opts.includeVat ? (isAr ? 'الإجمالي شامل الضريبة' : 'Amount incl. VAT') : isAr ? 'الإجمالي' : 'Amount', align: 'end', format: 'currency' },
+        { key: 'unitPrice', label: opts.includeVat ? (isAr ? 'سعر الوحدة' : 'Rate incl. VAT') : isAr ? 'سعر الوحدة' : 'Unit Rate', align: 'end', format: 'currency' },
+        { key: 'lineTotal', label: isAr ? 'الإجمالي' : 'Amount', align: 'end', format: 'currency' },
       ],
       rows,
       totalsRow: {
@@ -1300,7 +1300,7 @@ export function buildSupplierStatementDocument(
         { key: 'days', label: isAr ? 'الأيام' : 'Days', align: 'end', format: 'number' },
         { key: 'dailyRate', label: isAr ? 'الأجر اليومي' : 'Daily rate', align: 'end', format: 'currency' },
         { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
-        { key: 'incl', label: isAr ? 'شامل الضريبة' : 'Incl. VAT', align: 'end', format: 'currency' },
+        { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
         { key: 'paid', label: isAr ? 'المدفوع' : 'Paid', align: 'end', format: 'currency' },
         { key: 'rem', label: isAr ? 'المتبقي' : 'Balance', align: 'end', format: 'currency' },
       ],
@@ -2044,7 +2044,7 @@ function buildModuleReportDocumentRaw(
       createdAt: new Date().toISOString(),
       issueDate,
       lang,
-      title: isAr ? 'تقرير الإنجاز ومستحقات المقاولين' : 'Site Progress & Subcontractor Payables Report',
+      title: isAr ? 'تقرير الإنجاز' : 'Site Progress & Subcontractor Payables Report',
       subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
       currency,
       projectName,

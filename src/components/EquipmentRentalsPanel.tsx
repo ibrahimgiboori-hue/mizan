@@ -265,8 +265,8 @@ export function EquipmentRentalsPanel({
         isEdit={editingId !== 'new'}
         title={
           editingId !== 'new'
-            ? L('تعديل عقد تأجير معدة', 'Edit Equipment Rental')
-            : L('تسجيل تأجير معدة جديدة', 'New Equipment Rental')
+            ? L('تعديل التأجير', 'Edit Equipment Rental')
+            : L('تأجير معدة', 'New Equipment Rental')
         }
         onBack={() => setEditingId(null)}
         preview={<ImpactPreviewCard preview={rentalPreview} lang={lang} />}
@@ -293,7 +293,7 @@ export function EquipmentRentalsPanel({
                 onChange={setLessorName}
                 onSavePartner={onSavePartner}
                 lang={lang}
-                placeholder={L('اختر أو أضف شركة التأجير / المؤجّر', 'Select or add lessor')}
+                placeholder={L('اختر المؤجّر', 'Select or add lessor')}
               />
             </div>
           </div>
@@ -329,8 +329,8 @@ export function EquipmentRentalsPanel({
             <div>
               <label className={LABEL_CLS}>
                 {rateType === 'monthly'
-                  ? L('الإيجار الشهري شامل الضريبة *', 'Monthly rate incl. VAT *')
-                  : L('الإيجار اليومي شامل الضريبة *', 'Daily rate incl. VAT *')}
+                  ? L('الإيجار الشهري *', 'Monthly rate incl. VAT *')
+                  : L('الإيجار اليومي *', 'Daily rate incl. VAT *')}
               </label>
               <NumberInput
                 inputMode="decimal"
@@ -347,7 +347,7 @@ export function EquipmentRentalsPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className={LABEL_CLS}>{L('تاريخ استلام المعدة *', 'Start Date *')}</label>
+              <label className={LABEL_CLS}>{L('تاريخ الاستلام *', 'Start Date *')}</label>
               <input
                 type="date"
                 value={startDate}
@@ -357,7 +357,7 @@ export function EquipmentRentalsPanel({
             </div>
             <div>
               <label className={LABEL_CLS}>
-                {L('تاريخ الإرجاع (اتركه فارغاً إذا مستمرة)', 'Return Date (blank if still on site)')}
+                {L('تاريخ الإرجاع', 'Return Date (blank if still on site)')}
               </label>
               <input
                 type="date"
@@ -471,7 +471,7 @@ export function EquipmentRentalsPanel({
                   <th className={`${TH} text-start`}>{L('المعدة والمؤجّر', 'Equipment & Lessor')}</th>
                   <th className={`${TH} text-start`}>{L('الفترة', 'Period')}</th>
                   <th className={`${TH} text-end`}>{L('الأيام', 'Days')}</th>
-                  <th className={`${TH} text-end`}>{L('أجر اليوم شامل الضريبة', 'Daily rate incl. VAT')}</th>
+                  <th className={`${TH} text-end`}>{L('أجر اليوم', 'Daily rate incl. VAT')}</th>
                   <th className={`${TH} text-end`}>{L('المتراكم', 'Accrued')}</th>
                   <th className={`${TH} text-end`}>{L('المتبقي', 'Balance Due')}</th>
                   <th className={`${TH} text-end no-print`}>{t(lang, 'actions')}</th>
@@ -619,20 +619,20 @@ export function EquipmentRentalsPanel({
       <SlideDrawer
         open={!!payingMetric}
         onClose={() => setPayingMetric(null)}
-        title={L('سداد دفعة إيجار معدة', 'Record Equipment Payment')}
+        title={L('سداد إيجار', 'Record Equipment Payment')}
         subtitle={payingMetric ? `${payingMetric.rental.equipmentName} · ${payingMetric.rental.lessorName}` : undefined}
         size="md"
       >
         {payingMetric && (
           <form onSubmit={handleConfirmPayment} className="p-6 space-y-4" noValidate>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs flex items-center justify-between">
-              <span className="text-slate-600">{L('المتبقي المستحق حتى اليوم', 'Balance due to date')}</span>
+              <span className="text-slate-600">{L('المتبقي حتى اليوم', 'Balance due to date')}</span>
               <span className="font-mono-num font-bold text-red-700">
                 {formatCurrency(payingMetric.remainingBalanceInclVat, currency)}
               </span>
             </div>
             <div>
-              <label className={LABEL_CLS}>{L('مبلغ الدفعة (شامل الضريبة)', 'Amount (Incl. VAT)')}</label>
+              <label className={LABEL_CLS}>{L('مبلغ الدفعة', 'Amount (Incl. VAT)')}</label>
               <NumberInput
                 inputMode="decimal"
                 step="any"

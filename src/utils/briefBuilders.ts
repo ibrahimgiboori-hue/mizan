@@ -158,11 +158,11 @@ export function buildBoqItemBrief(
         ]
       : []),
     {
-      label: isAr ? 'كمية العقد × سعر المالك شامل الضريبة' : 'Contract qty × owner rate incl. VAT',
+      label: isAr ? 'الكمية × سعر المالك' : 'Contract qty × owner rate incl. VAT',
       value: `${formatNumber(item.contractQty)} ${item.unit} × ${formatUnitPrice(item.sellRateExclVat, vatRateB)} = ${formatCurrency(metric.totalSellInclVat, currency)}`,
     },
     {
-      label: isAr ? 'تكلفة الوحدة شامل الضريبة (مواد + مصنعية)' : 'Unit cost incl. VAT (mat + labor)',
+      label: isAr ? 'تكلفة الوحدة' : 'Unit cost incl. VAT (mat + labor)',
       value: isLaborOnly
         ? `${formatNumber(round2(getEffectiveLaborUnitRate(item) * (1 + vatRateB)))} (${metric.costRatioPct.toFixed(1)}%)`
         : `${formatNumber(round2(metric.materialUnitCost * (1 + vatRateB)))} + ${formatNumber(round2(getEffectiveLaborUnitRate(item) * (1 + vatRateB)))} = ${formatNumber(round2(metric.totalDirectUnitCost * (1 + vatRateB)))} (${metric.costRatioPct.toFixed(1)}%)`,
@@ -184,11 +184,11 @@ export function buildBoqItemBrief(
         ]
       : []),
     {
-      label: isAr ? 'مستحق المقاول عن الإنجاز' : 'Contractor Earned',
+      label: isAr ? 'مستحق المقاول' : 'Contractor Earned',
       value: formatCurrency(contractorEarnedInclVat, currency),
     },
     {
-      label: isAr ? 'المدفوع للمقاول على البند' : 'Paid to Contractor',
+      label: isAr ? 'المدفوع للمقاول' : 'Paid to Contractor',
       value: formatCurrency(contractorPaidInclVat, currency),
       tone: 'emerald' as BriefValueTone,
     },
@@ -249,7 +249,7 @@ export function buildBoqItemBrief(
         rows: profileRows,
       },
       {
-        title: isAr ? 'الموقف التنفيذي والمالي الحالي' : 'Live Execution & Financial Status',
+        title: isAr ? 'الموقف الحالي' : 'Live Execution & Financial Status',
         rows: liveRows,
       },
     ],
@@ -321,14 +321,14 @@ export function buildSupplyDeliveryBrief(
             value: `${formatNumber(sm.delivery.deliveredQty)} ${mat?.unit || ''}`,
           },
           {
-            label: isAr ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT',
+            label: isAr ? 'سعر الوحدة' : 'Unit price incl. VAT',
             value: formatUnitPrice(sm.delivery.actualUnitPriceExclVat, state.projectInfo.vatRate ?? 0.15),
             tone: priceTone,
           },
           ...(mat
             ? [
                 {
-                  label: isAr ? 'السعر المعتمد شامل الضريبة' : 'Approved price incl. VAT',
+                  label: isAr ? 'السعر المعتمد' : 'Approved price incl. VAT',
                   value: formatUnitPrice(mat.approvedUnitPriceExclVat, state.projectInfo.vatRate ?? 0.15),
                 },
               ]
@@ -407,7 +407,7 @@ export function buildEquipmentRentalBrief(
             value: `${r.startDate} → ${r.returnDate || (isAr ? 'حتى اليوم' : 'Present')}`,
           },
           {
-            label: isAr ? 'سعر التأجير شامل الضريبة' : 'Rate incl. VAT',
+            label: isAr ? 'سعر التأجير' : 'Rate incl. VAT',
             value: `${formatUnitPrice(r.rateExclVat, state.projectInfo.vatRate ?? 0.15)} / ${
               r.rateType === 'monthly' ? (isAr ? 'شهر' : 'mo') : isAr ? 'يوم' : 'day'
             }`,
@@ -484,7 +484,7 @@ export function buildProgressBrief(
             value: formatCurrency(laborRate, currency),
           },
           {
-            label: isAr ? 'إجمالي المنفذ على البند' : 'Cumulative Executed',
+            label: isAr ? 'المنفذ' : 'Cumulative Executed',
             value: `${formatNumber(totalExecutedOnItem)} / ${formatNumber(boq?.contractQty ?? 0)} ${boq?.unit || ''}`,
           },
           ...(pm.notes ? [{ label: isAr ? 'ملاحظات' : 'Notes', value: pm.notes }] : []),
@@ -522,7 +522,7 @@ export function buildCustodyBrief(
     projectName: projectHeaderName(state, lang),
     asOfDate: todayLocal(),
     progressPct: utilPct,
-    progressLabel: isAr ? 'نسبة الصرف من العهدة' : 'Custody Utilization',
+    progressLabel: isAr ? 'نسبة الصرف' : 'Custody Utilization',
     kpis: [
       {
         label: isAr ? 'قيمة العهدة' : 'Issued',
@@ -672,12 +672,12 @@ export function buildPartnerAccountBrief(
     ],
     sections: [
       {
-        title: isAr ? 'ملخص حساب المورد / المؤجّر' : 'Supplier / Lessor Summary',
+        title: isAr ? 'حساب المورد' : 'Supplier / Lessor Summary',
         rows: [
           { label: isAr ? 'التوريدات' : 'Deliveries', value: String(deliveries.length) },
           { label: isAr ? 'عقود المعدات' : 'Equipment Rentals', value: String(rentals.length) },
           {
-            label: isAr ? 'فواتير غير مسددة بالكامل' : 'Open Invoices',
+            label: isAr ? 'فواتير غير مسددة' : 'Open Invoices',
             value: String(openInvoicesCount),
           },
         ],

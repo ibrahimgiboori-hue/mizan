@@ -766,7 +766,7 @@ export function AccountsModule({
           [lang === 'ar' ? 'البيان' : 'Description']: `${pm.phaseName} (${formatNumber(
             pm.newlyExecutedQty
           )} ${boq?.unit ?? ''})`,
-          [lang === 'ar' ? 'له / مستحق (شامل 15%)' : 'Earned Incl. VAT']: incl,
+          [lang === 'ar' ? 'مستحق له' : 'Earned Incl. VAT']: incl,
           [lang === 'ar' ? 'مدفوع (شامل 15%)' : 'Paid Incl. VAT']: 0,
         };
       }),
@@ -775,14 +775,14 @@ export function AccountsModule({
         const boqLabel = boq
           ? `${lang === 'ar' ? boq.descriptionAr : boq.descriptionEn} (${boq.itemCode})`
           : lang === 'ar'
-          ? 'دفعة عامة (على الحساب)'
+          ? 'دفعة على الحساب'
           : 'General (On Account)';
         return {
           [lang === 'ar' ? 'التاريخ' : 'Date']: p.date,
           [lang === 'ar' ? 'النوع' : 'Type']: lang === 'ar' ? 'دفعة سداد' : 'Payment',
           [lang === 'ar' ? 'البند' : 'BOQ Item']: boqLabel,
           [lang === 'ar' ? 'البيان' : 'Description']: p.note || '—',
-          [lang === 'ar' ? 'له / مستحق (شامل 15%)' : 'Earned Incl. VAT']: 0,
+          [lang === 'ar' ? 'مستحق له' : 'Earned Incl. VAT']: 0,
           [lang === 'ar' ? 'مدفوع (شامل 15%)' : 'Paid Incl. VAT']: p.amountInclVat,
         };
       }),
@@ -902,8 +902,8 @@ export function AccountsModule({
         lang={lang}
         title={
           isEdit
-            ? L('تعديل دفعة محصّلة من المالك', 'Edit Client Collection')
-            : L('تسجيل دفعة محصّلة من المالك', 'Record Client Collection')
+            ? L('تعديل التحصيل', 'Edit Client Collection')
+            : L('تسجيل تحصيل', 'Record Client Collection')
         }
         subtitle={state.projectInfo.clientName || undefined}
         isEdit={isEdit}
@@ -919,7 +919,7 @@ export function AccountsModule({
               {L('ملخص التحصيل', 'Collection Summary')}
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">{L('قيمة الأعمال المنجزة (شامل الضريبة)', 'Value of Work Executed (Incl. VAT)')}</span>
+              <span className="text-slate-600">{L('قيمة الأعمال المنجزة', 'Value of Work Executed (Incl. VAT)')}</span>
               <span className="font-mono-num font-semibold text-slate-900">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.grossInclVat : clientSummary.totalGrossInclVat,
@@ -937,7 +937,7 @@ export function AccountsModule({
               </span>
             </div>
             <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-              <span className="font-semibold text-slate-900">{L('الرصيد المستحق على المالك', 'Receivable Balance')}</span>
+              <span className="font-semibold text-slate-900">{L('المستحق على المالك', 'Receivable Balance')}</span>
               <span className="font-mono-num font-bold text-emerald-700">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat,
@@ -949,7 +949,7 @@ export function AccountsModule({
               // Allocation of this payment: output VAT, self-financing recovery, costs and obligations, profit
               const sp = splitOwnerReceipt(state, clientReceiptAmount);
               const rows: Array<{ label: string; value: number; cls: string; note?: string }> = [
-                { label: L('ضريبة القيمة المضافة (ضريبة مخرجات)', 'VAT (output tax)'), value: sp.vat, cls: 'text-slate-600' },
+                { label: L('ضريبة المخرجات', 'VAT (output tax)'), value: sp.vat, cls: 'text-slate-600' },
                 ...(sp.repaysPocket > 0.005
                   ? [{ label: L('استرداد التمويل الذاتي', 'Self-financing recovered'), value: sp.repaysPocket, cls: 'text-slate-900' }]
                   : []),
@@ -958,7 +958,7 @@ export function AccountsModule({
                   value: sp.costs,
                   cls: 'text-slate-900',
                 },
-                { label: L('هامش محقق قابل للتوزيع', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
+                { label: L('هامش قابل للتوزيع', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
               ];
               return (
                 <div className="pt-3 mt-1 border-t-2 border-slate-200 space-y-2">
@@ -1002,7 +1002,7 @@ export function AccountsModule({
                 className={INPUT_CLS}
               >
                 <option value="">
-                  {L('تحصيل عام (تراكمي على المشروع)', 'General Collection (Cumulative)')}
+                  {L('تحصيل عام', 'General Collection (Cumulative)')}
                 </option>
                 {selectableClientPhases.map((p) => (
                   <option key={p.phaseName} value={p.phaseName}>
@@ -1027,7 +1027,7 @@ export function AccountsModule({
 
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <label className={LABEL_CLS}>{L('المبلغ المحصّل (شامل الضريبة)', 'Collected Amount (Incl. VAT)')}</label>
+              <label className={LABEL_CLS}>{L('المبلغ المحصّل', 'Collected Amount (Incl. VAT)')}</label>
               {(chosenPhaseInfo ? chosenPhaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat) > 0.01 && (
                 <button
                   type="button"
@@ -1058,7 +1058,7 @@ export function AccountsModule({
           </div>
 
           <div>
-            <label className={LABEL_CLS}>{L('مرجع الحوالة / ملاحظة', 'Transfer Ref / Note')}</label>
+            <label className={LABEL_CLS}>{L('المرجع', 'Transfer Ref / Note')}</label>
             <input
               type="text"
               value={clientReceiptNote}
@@ -1186,7 +1186,7 @@ export function AccountsModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 <option value="">
-                  {L('كل المستخلصات (دفعة عامة)', 'All certificates (general)')}
+                  {L('كل المستخلصات', 'All certificates (general)')}
                 </option>
                 {selectableContractorPhases.map((ph) => (
                   <option key={ph.phaseName} value={ph.phaseName}>
@@ -1206,7 +1206,7 @@ export function AccountsModule({
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
               <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between gap-2">
                 <div className="t-sub">
-                  {L('مطابقة بنود المقاول المستحقة', 'Contractor Pending BOQ Items')}
+                  {L('بنود المقاول', 'Contractor Pending BOQ Items')}
                 </div>
                 {subPayBoqId && (
                   <button
@@ -1214,7 +1214,7 @@ export function AccountsModule({
                     onClick={() => setSubPayBoqId('')}
                     className="text-[11px] font-semibold text-teal-700 hover:underline whitespace-nowrap"
                   >
-                    {L('دفعة عامة (كل البنود)', 'General (All Items)')}
+                    {L('كل البنود', 'General (All Items)')}
                   </button>
                 )}
               </div>
@@ -1297,7 +1297,7 @@ export function AccountsModule({
                 <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2">
                   <span>
                     {L(
-                      'دفعات عامة سابقة على الحساب:',
+                      'دفعات سابقة على الحساب:',
                       'Previous general payments on account:'
                     )}
                   </span>
@@ -1332,10 +1332,10 @@ export function AccountsModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 <option value="">
-                  {L('كل البنود (دفعة عامة على الحساب)', 'All items (General payment on account)')}
+                  {L('كل البنود', 'All items (General payment on account)')}
                 </option>
                 {selectableAssignedItems.length > 0 && (
-                  <optgroup label={L('بنود مستحقة لهذا المقاول', 'Pending contractor items')}>
+                  <optgroup label={L('بنود المقاول', 'Pending contractor items')}>
                     {selectableAssignedItems.map((row) => (
                       <option key={row.boqItemId} value={row.boqItemId}>
                         {row.description || row.itemCode} — {L('منجز', 'Earned')}:{' '}
@@ -1347,7 +1347,7 @@ export function AccountsModule({
                   </optgroup>
                 )}
                 {isEdit && otherProjectBoqItems.length > 0 && (
-                  <optgroup label={L('بنود أخرى في المشروع', 'Other project BOQ items')}>
+                  <optgroup label={L('بنود أخرى', 'Other project BOQ items')}>
                     {otherProjectBoqItems.map((b) => (
                       <option key={b.id} value={b.id}>
                         {(lang === 'ar' ? b.descriptionAr : b.descriptionEn) || b.itemCode} ({b.itemCode})
@@ -1555,7 +1555,7 @@ export function AccountsModule({
         preview={
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-3 bg-slate-100/60 border-b border-slate-200 text-xs font-bold text-slate-700">
-              {L('توزيع الدفعة على الفواتير المفتوحة (الأقدم أولاً)', 'Allocation over open invoices (oldest first)')}
+              {L('توزيع الدفعة على الفواتير', 'Allocation over open invoices (oldest first)')}
             </div>
             <ul className="divide-y divide-slate-100 text-xs">
               {plan.map(({ sm, part }) => (
@@ -1582,7 +1582,7 @@ export function AccountsModule({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={LABEL_CLS}>{L('المبلغ (شامل الضريبة)', 'Amount (incl. VAT)')}</label>
+              <label className={LABEL_CLS}>{L('المبلغ', 'Amount')}</label>
               <div className="flex gap-1.5">
                 <NumberInput
                   inputMode="decimal"
@@ -1814,7 +1814,7 @@ export function AccountsModule({
                     ? [
                         {
                           id: 'contractor-letter',
-                          label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
+                          label: L('إشعار استحقاق مقاول', 'Contractor Payable Notice'),
                           kind: 'letter' as const,
                           disabled: !elig.contractorStatement.available,
                           onSelect: () =>
@@ -1826,7 +1826,7 @@ export function AccountsModule({
                         },
                         {
                           id: 'supplier-letter',
-                          label: L('إشعار استحقاق وكشف حساب مورد', 'Supplier Payable Notice'),
+                          label: L('إشعار استحقاق مورد', 'Supplier Payable Notice'),
                           kind: 'letter' as const,
                           disabled: !elig.supplierStatement.available,
                           onSelect: () =>
@@ -1886,7 +1886,7 @@ export function AccountsModule({
             {
               label: t(lang, 'earnedValueIncl'),
               value: formatCurrency(subTotals.earnedIncl, currency),
-              subValue: `${lang === 'ar' ? 'مستحق من الإنجاز الفعلي' : 'Earned from logged progress'}`,
+              subValue: `${lang === 'ar' ? 'مستحق من الإنجاز' : 'Earned from logged progress'}`,
             },
             {
               label: t(lang, 'paidToContractor'),
@@ -1941,7 +1941,7 @@ export function AccountsModule({
         <LedgerStatStrip
           items={[
             {
-              label: L('قيمة الأعمال المنجزة (شامل الضريبة)', 'Value of Work Executed (Incl. VAT)'),
+              label: L('قيمة الأعمال المنجزة', 'Value of Work Executed (Incl. VAT)'),
               value: formatCurrency(clientSummary.totalGrossInclVat, currency),
               subValue: state.projectInfo.clientName || undefined,
             },
@@ -2165,7 +2165,7 @@ export function AccountsModule({
                     title={
                       activeSubcontractor.netBalanceDueInclVat > 0.01
                         ? undefined
-                        : L('لا توجد مستحقات حالياً', 'No payable balance due')
+                        : L('لا مستحقات', 'No payable balance due')
                     }
                     onClick={() => {
                       if (activeSubcontractor.netBalanceDueInclVat <= 0.01) {
@@ -2185,7 +2185,7 @@ export function AccountsModule({
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>{L('إشعار استحقاق وكشف حساب', 'Payable Notice')}</span>
+                    <span>{L('إشعار استحقاق', 'Payable Notice')}</span>
                   </button>
                 )}
                 <button
@@ -2241,7 +2241,7 @@ export function AccountsModule({
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
                   <h4 className="t-sub">
-                    {L('حالة استحقاق المستخلصات والدفعات', 'Phase Payables & Installments')}
+                    {L('استحقاق المستخلصات', 'Phase Payables & Installments')}
                   </h4>
                   <span className="text-xs font-mono-num text-slate-500">
                     {cSettlement.eligiblePhases.length} / {cSettlement.phases.length}{' '}
@@ -2457,7 +2457,7 @@ export function AccountsModule({
                       kind: 'payment' as const,
                       itemTitle: boq
                         ? (lang === 'ar' ? boq.descriptionAr : boq.descriptionEn) || boq.itemCode
-                        : L('دفعة عامة (على الحساب)', 'General (On Account)'),
+                        : L('دفعة على الحساب', 'General (On Account)'),
                       itemCode: boq?.itemCode,
                       desc: p.note || (lang === 'ar' ? 'دفعة للمقاول' : 'Contractor Payment'),
                       earnedIncl: 0,
@@ -2691,7 +2691,7 @@ export function AccountsModule({
                     title={
                       activeSupplier.netBalanceDueInclVat > 0.01
                         ? undefined
-                        : L('لا توجد مستحقات حالياً', 'No payable balance due')
+                        : L('لا مستحقات', 'No payable balance due')
                     }
                     onClick={() => {
                       if (activeSupplier.netBalanceDueInclVat <= 0.01) {
@@ -2711,7 +2711,7 @@ export function AccountsModule({
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>{L('إشعار استحقاق وكشف حساب', 'Payable Notice')}</span>
+                    <span>{L('إشعار استحقاق', 'Payable Notice')}</span>
                   </button>
                 )}
                 <button
@@ -2958,7 +2958,7 @@ export function AccountsModule({
                             <div>{rm.rental.equipmentName}</div>
                             <div className="text-[11px] font-normal text-slate-500">
                               {rm.isActive
-                                ? L('بالموقع حالياً (العداد نشط)', 'On site (active)')
+                                ? L('بالموقع', 'On site (active)')
                                 : L('مُعادة للمؤجّر', 'Returned')}
                             </div>
                           </td>
@@ -2999,7 +2999,7 @@ export function AccountsModule({
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <h4 className="t-sub">
-                {L('مراحل المستخلصات وحالة التحصيل من المالك', 'Client Claim Phases & Collection Status')}
+                {L('المستخلصات والتحصيل', 'Client Claim Phases & Collection Status')}
               </h4>
               {clientSummary.totalRemainingInclVat > 0.01 && (
                 <button
@@ -3008,7 +3008,7 @@ export function AccountsModule({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{L('تسجيل دفعة محصّلة من المالك', 'Record Client Collection')}</span>
+                  <span>{L('تسجيل تحصيل', 'Record Client Collection')}</span>
                 </button>
               )}
             </div>
@@ -3035,7 +3035,7 @@ export function AccountsModule({
                   {clientSummary.phases.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-xs text-slate-500">
-                        {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                        {L('لا توجد بيانات', 'No data currently available')}
                       </td>
                     </tr>
                   ) : (
@@ -3132,7 +3132,7 @@ export function AccountsModule({
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200">
               <h4 className="t-sub">
-                {L('سجل الدفعات المحصّلة من المالك', 'Client Receipts Ledger')}
+                {L('سجل التحصيلات', 'Client Receipts Ledger')}
               </h4>
             </div>
             <div className="overflow-x-auto">
@@ -3151,7 +3151,7 @@ export function AccountsModule({
                   {clientReceipts.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
-                        {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                        {L('لا توجد بيانات', 'No data currently available')}
                       </td>
                     </tr>
                   ) : (

@@ -120,7 +120,7 @@ export function CashFlowChart({ lang, flow }: { lang: Language; flow: ProjectCas
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="t-section">{L('التدفق النقدي الشهري', 'Monthly cash flow')}</h2>
-          <div className="text-[11px] text-slate-500">{L('شاملة ضريبة القيمة المضافة', 'Incl. VAT')}</div>
+          <div className="text-[11px] text-slate-500">{L('شاملة الضريبة', 'Incl. VAT')}</div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5"><Box color={C_IN} />{L('المقبوضات', 'Cash in')}</span>

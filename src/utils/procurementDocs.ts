@@ -47,8 +47,8 @@ function lineColumns(lang: Language, priceCols: boolean, priceFormat: 'currency'
     { key: 'qty', label: ar ? 'الكمية' : 'Qty', align: 'end' as const, format: 'number' as const },
     ...(priceCols
       ? [
-          { key: 'price', label: ar ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT', align: 'end' as const, format: priceFormat },
-          { key: 'total', label: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', align: 'end' as const, format: priceFormat },
+          { key: 'price', label: ar ? 'سعر الوحدة' : 'Unit price incl. VAT', align: 'end' as const, format: priceFormat },
+          { key: 'total', label: ar ? 'الإجمالي' : 'Total', align: 'end' as const, format: priceFormat },
         ]
       : []),
   ];
@@ -93,7 +93,7 @@ export function buildProcurementRequestDocument(
     request.revision > 0 ? (ar ? ` · التعديل ${request.revision}` : ` · Revision ${request.revision}`) : '';
 
   const table: ReportDocumentTable = {
-    title: ar ? 'المواد المطلوبة' : 'Materials requested',
+    title: withPrices ? (ar ? 'المواد المطلوبة (الأسعار شاملة الضريبة)' : 'Materials requested (prices incl. VAT)') : ar ? 'المواد المطلوبة (الأسعار شاملة الضريبة)' : 'Materials requested (quote prices incl. VAT)',
     columns: lineColumns(lang, true, withPrices ? 'currency' : 'text'),
     rows: lineRows(state, request.lines, withPrices, !withPrices),
     totalsRow: withPrices ? { material: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', total: value.incl } : undefined,
@@ -192,7 +192,7 @@ export function buildSupplyOrderDocument(state: ProjectState, lang: Language, re
     kpis: valueKpis(lang, value, base.currency),
     tables: [
       {
-        title: ar ? 'المواد المطلوب توريدها' : 'Materials to supply',
+        title: ar ? 'المواد المطلوب توريدها (الأسعار شاملة الضريبة)' : 'Materials to supply (prices incl. VAT)',
         columns: lineColumns(lang, true, 'currency'),
         rows: lineRows(state, order.lines, true, false),
         totalsRow: { material: ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT', total: incl },

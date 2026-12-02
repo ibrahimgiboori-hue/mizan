@@ -441,7 +441,7 @@ export function SupplyModule({
             tone: (afterPos ?? beforePos).isOverQty ? 'red' : 'default',
           },
           {
-            label: L('الفواتير (شامل الضريبة)', 'Invoiced (incl. VAT)'),
+            label: L('الفواتير', 'Invoiced'),
             now: formatNumber(beforePos.invoicedInclVat),
             after: afterPos ? formatNumber(afterPos.invoicedInclVat) : undefined,
           },
@@ -487,8 +487,8 @@ export function SupplyModule({
       if (activeMat.approvedUnitPriceExclVat > 0 && priceNum > activeMat.approvedUnitPriceExclVat + 0.005) {
         supplyWarnings.push(
           L(
-            `سعر الوحدة ${formatUnitPrice(priceNum, projectVat)} أعلى من المعتمد ${formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)} (شامل الضريبة).`,
-            `Unit price ${formatUnitPrice(priceNum, projectVat)} is above the approved ${formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)} (incl. VAT).`
+            `سعر الوحدة ${formatUnitPrice(priceNum, projectVat)} أعلى من المعتمد ${formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)}.`,
+            `Unit price ${formatUnitPrice(priceNum, projectVat)} is above the approved ${formatUnitPrice(activeMat.approvedUnitPriceExclVat, projectVat)}.`
           )
         );
       }
@@ -723,7 +723,7 @@ export function SupplyModule({
                   {L('المورد', 'Supplier')}: <span className="font-semibold text-slate-900">{order.supplierName}</span>
                 </span>
                 <span>
-                  {L('سعر الوحدة شامل الضريبة', 'Unit price incl. VAT')}:{' '}
+                  {L('سعر الوحدة', 'Unit price incl. VAT')}:{' '}
                   <span className="font-mono-num font-semibold text-slate-900">{formatUnitPrice(priceNum, projectVat)}</span>
                 </span>
                 {orderLinePos && (
@@ -1110,7 +1110,7 @@ export function SupplyModule({
 
           <div className="pt-4 border-t border-slate-200 space-y-2.5">
             <div className="text-xs font-semibold text-slate-600">
-              {L('الدفعات المسجلة على هذه الفاتورة', 'Payments on this invoice')} ({ledgerMetric.delivery.payments.length})
+              {L('دفعات الفاتورة', 'Payments on this invoice')} ({ledgerMetric.delivery.payments.length})
             </div>
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
               {ledgerMetric.delivery.payments.length === 0 ? (
@@ -1375,7 +1375,7 @@ export function SupplyModule({
                   ),
                   tone: focusPos.isOverQty ? 'red' : 'default',
                 },
-                { label: L('الفواتير (شامل الضريبة)', 'Invoiced (incl. VAT)'), now: formatNumber(focusPos.invoicedInclVat) },
+                { label: L('الفواتير', 'Invoiced'), now: formatNumber(focusPos.invoicedInclVat) },
                 { label: L('المدفوع', 'Paid'), now: formatNumber(focusPos.paidInclVat), tone: 'emerald' },
                 {
                   label: L('المستحق للمورد', 'Owed to supplier'),
@@ -1383,7 +1383,7 @@ export function SupplyModule({
                   tone: focusPos.remainingInclVat > 0.01 ? 'red' : 'emerald',
                 },
                 {
-                  label: L('من ميزانية المادة (قبل الضريبة)', 'Of material budget (excl. VAT)'),
+                  label: L('من ميزانية المادة', 'Of material budget (excl. VAT)'),
                   now:
                     focusPos.budgetExclVat > 0
                       ? L(
@@ -1566,7 +1566,7 @@ export function SupplyModule({
                         {
                           id: 'sup-ledger',
                           kind: 'report' as const,
-                          label: L('تقرير المواد والمعدات والسداد', 'Materials & Equipment Report'),
+                          label: L('تقرير المواد والمعدات', 'Materials & Equipment Report'),
                           disabled: !elig.moduleReports.supply_ledger.available,
                           onSelect: () => onCreateModuleReport('supply_ledger', 'supply'),
                         },
@@ -1584,7 +1584,7 @@ export function SupplyModule({
                         {
                           id: 'sup-stmt',
                           kind: 'letter' as const,
-                          label: L('إشعار استحقاق وكشف حساب مورد / مؤجّر', 'Supplier / Lessor Payable Notice'),
+                          label: L('إشعار استحقاق مورد', 'Supplier / Lessor Payable Notice'),
                           disabled: !elig.supplierStatement.available,
                           onSelect: () => onOpenStudio({ kind: 'supplier_statement', sourceTab: 'supply' }),
                         },

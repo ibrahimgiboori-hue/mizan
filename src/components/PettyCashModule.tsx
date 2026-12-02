@@ -450,7 +450,7 @@ export function PettyCashModule({
                   onClick={() => setSupervisorsDrawerOpen(true)}
                   className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
                 >
-                  + {L('إدارة / إضافة مشرف', 'Manage / Add')}
+                  + {L('المشرفون', 'Manage / Add')}
                 </button>
               </div>
               {activeSupervisors.length > 0 ? (
@@ -477,7 +477,7 @@ export function PettyCashModule({
                   type="text"
                   value={supervisorName}
                   onChange={(e) => setSupervisorName(e.target.value)}
-                  placeholder={L('اكتب اسم المشرف أو أضفه من إدارة المشرفين', 'Type or add supervisor')}
+                  placeholder={L('اسم المشرف', 'Type or add supervisor')}
                   className={INPUT_CLS}
                 />
               )}
@@ -577,9 +577,9 @@ export function PettyCashModule({
     // Every amount is typed as paid (incl. VAT), or as a receipt that carries no VAT.
     // Older receipts entered "before VAT" keep their mode when edited.
     const vatOptions: Array<{ id: ExpenseVatMode; ar: string; en: string }> = [
-      { id: 'incl', ar: 'المبلغ شامل الضريبة', en: 'Amount incl. VAT' },
+      { id: 'incl', ar: 'شامل الضريبة', en: 'Amount incl. VAT' },
       ...(expVatMode === 'excl' ? [{ id: 'excl' as ExpenseVatMode, ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' }] : []),
-      { id: 'none', ar: 'بدون ضريبة (فاتورة غير خاضعة)', en: 'No VAT (non-taxable receipt)' },
+      { id: 'none', ar: 'غير خاضعة للضريبة', en: 'No VAT (non-taxable receipt)' },
     ];
 
     return (
@@ -936,7 +936,7 @@ export function PettyCashModule({
 
         <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث في البيان أو التصنيف أو رقم الإيصال', 'Search description, category, receipt')} />
+            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث', 'Search description, category, receipt')} />
             <select value={custodyFilter} onChange={(e) => setCustodyFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg">
               <option value="">{L('كل العهد', 'All custodies')}</option>
               {state.pettyCashCustodies.map((c) => (

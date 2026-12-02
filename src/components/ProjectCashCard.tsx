@@ -78,7 +78,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="t-section">{L('المركز النقدي للمشروع', 'Project cash position')}</h2>
-        <span className="text-[11px] text-slate-500">{L('المبالغ قبل ضريبة القيمة المضافة', 'Amounts before VAT')}</span>
+        <span className="text-[11px] text-slate-500">{L('المبالغ قبل الضريبة', 'Amounts before VAT')}</span>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -114,7 +114,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
 
         {/* 2. Owner's money: costs, keep, profit — or own pocket */}
         <div className="space-y-2">
-          <div className="t-sub">{L('توزيع المتحصلات من المالك', 'Allocation of owner collections')}</div>
+          <div className="t-sub">{L('توزيع تحصيلات المالك', 'Allocation of owner collections')}</div>
           <div className="relative h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
             {segs
               .filter((s) => s.w > 0.005)
@@ -141,7 +141,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               <>
                 <Line
                   color={C_KEEP}
-                  label={L('رصيد محجوز للالتزامات والتكاليف', 'Reserved for obligations and costs')}
+                  label={L('محجوز للالتزامات', 'Reserved for obligations and costs')}
                   note={(() => {
                     const parts: string[] = [];
                     if (cash.duesExclVat > 0.005)
@@ -156,7 +156,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
                 />
                 <Line
                   color={C_PROFIT}
-                  label={L('هامش محقق قابل للتوزيع', 'Realized distributable profit')}
+                  label={L('هامش قابل للتوزيع', 'Realized distributable profit')}
                   value={cash.profitAvailableExclVat}
                   tone="green"
                   strong
@@ -166,20 +166,20 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
           </div>
           {(cash.receivableExclVat > 0.005 || cash.retentionReceivableExclVat > 0.005 || cash.retentionPayableExclVat > 0.005) && (
             <div className="pt-2">
-              <div className="text-[11px] font-semibold text-slate-600">{L('أرصدة لم تتحول إلى نقد بعد', 'Balances not yet in cash')}</div>
+              <div className="text-[11px] font-semibold text-slate-600">{L('أرصدة غير نقدية', 'Balances not yet in cash')}</div>
               <div className="divide-y divide-slate-100">
                 {cash.receivableExclVat > 0.005 && (
-                  <Line label={L('مستخلصات معتمدة لم تُحصَّل', 'Certified, not yet collected')} value={cash.receivableExclVat} />
+                  <Line label={L('مستخلصات غير محصّلة', 'Certified, not yet collected')} value={cash.receivableExclVat} />
                 )}
                 {cash.retentionReceivableExclVat > 0.005 && (
                   <Line
-                    label={L('محتجزات ضمان لدى المالك', 'Retention held by the owner')}
+                    label={L('محتجزات لدى المالك', 'Retention held by the owner')}
                     value={cash.retentionReceivableExclVat}
                   />
                 )}
                 {cash.retentionPayableExclVat > 0.005 && (
                   <Line
-                    label={L('محتجزات ضمان لمقاولي الباطن', 'Retention held for subcontractors')}
+                    label={L('محتجزات المقاولين', 'Retention held for subcontractors')}
                     value={-cash.retentionPayableExclVat}
                   />
                 )}

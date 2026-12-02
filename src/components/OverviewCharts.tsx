@@ -58,7 +58,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="t-section">{ar ? 'التكاليف الفعلية مقابل الموازنة' : 'Actual costs vs. budget'}</h2>
+        <h2 className="t-section">{ar ? 'التكاليف مقابل الميزانية' : 'Actual costs vs. budget'}</h2>
         <Legend
           items={[
             { label: ar ? 'فعلي' : 'Actual', swatch: <Box color={SPENT} /> },
