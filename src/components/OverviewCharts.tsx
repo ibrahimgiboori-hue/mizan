@@ -3,11 +3,11 @@ import { Language, ProjectAlert, ProjectBudgetControlSummary, ProjectState } fro
 import { computeAllBoqMetrics, computeMaterialPositions, formatNumber } from '../utils/calculations';
 
 /** Validated light-mode pair (teal / orange): CVD ΔE 12.5, normal ΔE 27.2, both ≥ 3:1 on white. */
-const PROGRESS = '#0b8f86';
-const SUPPLY = '#e2601f';
-const SPENT = '#0b8f86';
-const EXPECTED = '#9fd6d1';
-const OVER = '#c62828';
+const PROGRESS = '#8c3434';
+const SUPPLY = '#2f6f9f';
+const SPENT = '#4a4f54';
+const EXPECTED = '#cfd4d8';
+const OVER = '#c4261b';
 
 const BUCKET_LABEL: Record<string, [string, string]> = {
   materials: ['المواد', 'Materials'],
@@ -58,7 +58,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">{ar ? 'التكاليف الفعلية مقابل الموازنة' : 'Actual costs vs. budget'}</h2>
+        <h2 className="t-section">{ar ? 'التكاليف الفعلية مقابل الموازنة' : 'Actual costs vs. budget'}</h2>
         <Legend
           items={[
             { label: ar ? 'فعلي' : 'Actual', swatch: <Box color={SPENT} /> },
@@ -90,7 +90,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
               <div className="relative h-3 bg-slate-100 rounded-full">
                 <div
                   className="absolute inset-y-0 start-0 rounded-full"
-                  style={{ width: `${(Math.max(r.forecast, r.actual) / scale) * 100}%`, background: r.exceeded ? '#f3b4b4' : EXPECTED }}
+                  style={{ width: `${(Math.max(r.forecast, r.actual) / scale) * 100}%`, background: r.exceeded ? '#f3b8b1' : EXPECTED }}
                 />
                 <div
                   className="absolute inset-y-0 start-0 rounded-full"
@@ -161,7 +161,7 @@ export function ProgressSupplyChart({
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
-          <h2 className="text-sm font-bold text-slate-900">{ar ? 'الإنجاز والتوريد' : 'Progress & supply'}</h2>
+          <h2 className="t-section">{ar ? 'الإنجاز والتوريد' : 'Progress & supply'}</h2>
           {lateProgress + lateSupply > 0 ? (
             <div className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
               <Clock className="w-3.5 h-3.5" />

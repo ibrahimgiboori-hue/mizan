@@ -562,7 +562,7 @@ export function DocumentStudioModal({
         {/* Top Action Bar */}
         <div className="px-5 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">{modalTitle}</h2>
+            <h2 className="t-section truncate">{modalTitle}</h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">

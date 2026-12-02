@@ -3,11 +3,11 @@ import { Language } from '../types';
 import { formatNumber } from '../utils/calculations';
 import { ProjectCashAllocation } from '../utils/settlementLedger';
 
-const C_PAID = '#475569';
-const C_KEEP = '#cbd5e1';
-const C_PROFIT = '#059669';
-const C_POCKET = '#c62828';
-const C_COST = '#0b8f86';
+const C_PAID = '#4a4f54';
+const C_KEEP = '#cfd4d8';
+const C_PROFIT = '#157347';
+const C_POCKET = '#c4261b';
+const C_COST = '#4a4f54';
 
 const Box = ({ color }: { color: string }) => (
   <span className="inline-block w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: color }} />
@@ -77,14 +77,14 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">{L('المركز النقدي للمشروع', 'Project cash position')}</h2>
+        <h2 className="t-section">{L('المركز النقدي للمشروع', 'Project cash position')}</h2>
         <span className="text-[11px] text-slate-500">{L('المبالغ قبل ضريبة القيمة المضافة', 'Amounts before VAT')}</span>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* 1. Cost budget fills up with every cost; expected profit stays put inside it */}
         <div className="space-y-2.5">
-          <div className="text-xs font-bold text-slate-800">{L('الموازنة التقديرية للتكاليف', 'Estimated cost budget')}</div>
+          <div className="t-sub">{L('الموازنة التقديرية للتكاليف', 'Estimated cost budget')}</div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-slate-600">
               {L(`التكاليف الفعلية ${formatNumber(used)} من التكاليف التقديرية ${formatNumber(budget)}`, `Actual costs ${formatNumber(used)} of estimated ${formatNumber(budget)}`)}
@@ -114,7 +114,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
 
         {/* 2. Owner's money: costs, keep, profit — or own pocket */}
         <div className="space-y-2">
-          <div className="text-xs font-bold text-slate-800">{L('توزيع المتحصلات من المالك', 'Allocation of owner collections')}</div>
+          <div className="t-sub">{L('توزيع المتحصلات من المالك', 'Allocation of owner collections')}</div>
           <div className="relative h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
             {segs
               .filter((s) => s.w > 0.005)

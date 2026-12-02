@@ -914,7 +914,7 @@ export function AccountsModule({
         onDismissSavedNotice={() => setSavedNotice(null)}
         preview={
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 text-xs">
-            <div className="font-bold text-slate-900">
+            <div className="t-sub">
               {L('ملخص التحصيل', 'Collection Summary')}
             </div>
             <div className="flex items-center justify-between">
@@ -937,7 +937,7 @@ export function AccountsModule({
             </div>
             <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
               <span className="font-semibold text-slate-900">{L('الرصيد المستحق على المالك', 'Receivable Balance')}</span>
-              <span className="font-mono-num font-bold text-teal-800">
+              <span className="font-mono-num font-bold text-emerald-700">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.remainingInclVat : clientSummary.totalRemainingInclVat,
                   currency
@@ -961,7 +961,7 @@ export function AccountsModule({
               ];
               return (
                 <div className="pt-3 mt-1 border-t-2 border-slate-200 space-y-2">
-                  <div className="font-bold text-slate-900">{L('توزيع الدفعة', 'Payment allocation')}</div>
+                  <div className="t-sub">{L('توزيع الدفعة', 'Payment allocation')}</div>
                   {rows.map((r) => (
                     <div key={r.label} className="flex items-center justify-between">
                       <span className={r.cls === 'text-slate-600' ? 'text-slate-600' : `font-semibold ${r.cls}`}>{r.label}</span>
@@ -1205,7 +1205,7 @@ export function AccountsModule({
           {selectableAssignedItems.length > 0 && (
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
               <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between gap-2">
-                <div className="text-xs font-bold text-slate-900">
+                <div className="t-sub">
                   {L('مطابقة بنود المقاول المستحقة', 'Contractor Pending BOQ Items')}
                 </div>
                 {subPayBoqId && (
@@ -2181,7 +2181,7 @@ export function AccountsModule({
                 </button>
                 <div>
                   <div className="text-xs text-slate-500">{t(lang, 'statementDetails')}</div>
-                  <h3 className="text-base font-bold text-slate-900">{activeSubcontractor.name}</h3>
+                  <h3 className="t-section">{activeSubcontractor.name}</h3>
                   {(() => {
                     const summary = formatPartnerSummary(
                       findPartnerProfile(state, 'subcontractor', activeSubcontractor.name),
@@ -2300,7 +2300,7 @@ export function AccountsModule({
             return (
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-bold text-slate-900">
+                  <h4 className="t-sub">
                     {L('حالة استحقاق المراحل والدفعات', 'Phase Payables & Installments')}
                   </h4>
                   <span className="text-xs font-mono-num text-slate-500">
@@ -2416,7 +2416,7 @@ export function AccountsModule({
           {/* Assigned BOQ Items Breakdown */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200">
-              <h4 className="text-sm font-bold text-slate-900">{t(lang, 'navBoq')}</h4>
+              <h4 className="t-sub">{t(lang, 'navBoq')}</h4>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
@@ -2470,7 +2470,7 @@ export function AccountsModule({
           {/* Chronological Ledger: Progress Measurements & Payments */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200">
-              <h4 className="text-sm font-bold text-slate-900">{t(lang, 'transactionsHistory')}</h4>
+              <h4 className="t-sub">{t(lang, 'transactionsHistory')}</h4>
             </div>
             <div className="overflow-x-auto">
               {(() => {
@@ -2707,7 +2707,7 @@ export function AccountsModule({
                 </button>
                 <div>
                   <div className="text-xs text-slate-500">{t(lang, 'statementDetails')}</div>
-                  <h3 className="text-base font-bold text-slate-900">{activeSupplier.name}</h3>
+                  <h3 className="t-section">{activeSupplier.name}</h3>
                   {(() => {
                     const summary = formatPartnerSummary(
                       findPartnerProfile(state, 'supplier', activeSupplier.name),
@@ -2819,7 +2819,7 @@ export function AccountsModule({
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200">
-              <h4 className="text-sm font-bold text-slate-900">{t(lang, 'transactionsHistory')}</h4>
+              <h4 className="t-sub">{t(lang, 'transactionsHistory')}</h4>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
@@ -2984,7 +2984,7 @@ export function AccountsModule({
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Wrench className="w-4 h-4 text-teal-700" />
-                    <h4 className="text-sm font-bold text-slate-900">
+                    <h4 className="t-sub">
                       {L('تأجير المعدات', 'Equipment Rentals')}
                     </h4>
                   </div>
@@ -3058,7 +3058,7 @@ export function AccountsModule({
           {/* Phases Settlement Status */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <h4 className="text-sm font-bold text-slate-900">
+              <h4 className="t-sub">
                 {L('مراحل المستخلصات وحالة التحصيل من المالك', 'Client Claim Phases & Collection Status')}
               </h4>
               {clientSummary.totalRemainingInclVat > 0.01 && (
@@ -3191,7 +3191,7 @@ export function AccountsModule({
           {/* Recorded Client Receipts Ledger */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200">
-              <h4 className="text-sm font-bold text-slate-900">
+              <h4 className="t-sub">
                 {L('سجل الدفعات المحصّلة من المالك', 'Client Receipts Ledger')}
               </h4>
             </div>

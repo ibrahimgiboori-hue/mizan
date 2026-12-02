@@ -1451,7 +1451,7 @@ function VarianceTable({
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-5 py-3.5 bg-slate-100/60 border-b border-slate-200">
-        <h2 className="text-sm font-bold text-slate-900">{t(lang, 'varianceMonitorTitle')}</h2>
+        <h2 className="t-section">{t(lang, 'varianceMonitorTitle')}</h2>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-start border-collapse">

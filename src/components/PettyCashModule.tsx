@@ -950,7 +950,7 @@ export function PettyCashModule({
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-slate-900">
+            <span className="t-sub">
               {L('المصروفات', 'Expenses')} ({filtered.length})
             </span>
             <span className="text-xs text-slate-600">

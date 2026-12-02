@@ -85,7 +85,7 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
         )}
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-bold text-slate-900 mb-2">{L('العميل', 'Client')}</legend>
+          <legend className="t-sub mb-2">{L('العميل', 'Client')}</legend>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label>
               <span className={LABEL}>{L('محتجزات الضمان %', 'Retention %')}</span>
@@ -120,7 +120,7 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-bold text-slate-900 mb-2">{L('مقاولو الباطن', 'Subcontractors')}</legend>
+          <legend className="t-sub mb-2">{L('مقاولو الباطن', 'Subcontractors')}</legend>
           <label className="block sm:w-1/3">
             <span className={LABEL}>{L('محتجزات الضمان %', 'Retention %')}</span>
             <input {...num('subcontractorRetentionPct', 100)} />

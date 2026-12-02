@@ -5,12 +5,12 @@ import { formatNumber } from '../utils/calculations';
 import { ProjectCashFlow } from '../utils/settlementLedger';
 
 /** Validated together (light surface): CVD ΔE ≥ 10, normal-vision ΔE ≥ 25, contrast ≥ 3:1. */
-const C_IN = '#0b8f86';
-const C_OUT = '#e2601f';
-const C_BAL = '#6a4ce2';
+const C_IN = '#2f6f9f';
+const C_OUT = '#8c3434';
+const C_BAL = '#a87511';
 const NEG_ZONE = '#fdecec';
-const GRID = '#e2e8f0';
-const AXIS_TEXT = '#64748b';
+const GRID = '#e1e4e8';
+const AXIS_TEXT = '#5f6468';
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -119,7 +119,7 @@ export function CashFlowChart({ lang, flow }: { lang: Language; flow: ProjectCas
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">{L('التدفق النقدي الشهري', 'Monthly cash flow')}</h2>
+          <h2 className="t-section">{L('التدفق النقدي الشهري', 'Monthly cash flow')}</h2>
           <div className="text-[11px] text-slate-500">{L('شاملة ضريبة القيمة المضافة', 'Incl. VAT')}</div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -217,7 +217,7 @@ export function CashFlowChart({ lang, flow }: { lang: Language; flow: ProjectCas
                   y={geo.y(geo.ticks[0]) - 6}
                   textAnchor="start"
                   fontSize="11"
-                  fill="#b91c1c"
+                  fill="#c4261b"
                   fontWeight="600"
                 >
                   {L('⚠ تمويل ذاتي', '⚠ Self-financing')}
@@ -227,7 +227,7 @@ export function CashFlowChart({ lang, flow }: { lang: Language; flow: ProjectCas
             {/* grid + y labels */}
             {geo.ticks.map((t) => (
               <g key={t}>
-                <line x1={geo.plotL} x2={geo.plotR} y1={geo.y(t)} y2={geo.y(t)} stroke={t === 0 ? '#94a3b8' : GRID} strokeWidth={1} />
+                <line x1={geo.plotL} x2={geo.plotR} y1={geo.y(t)} y2={geo.y(t)} stroke={t === 0 ? '#8a9095' : GRID} strokeWidth={1} />
                 <text
                   x={ar ? W - 4 : geo.plotL - 8}
                   y={geo.y(t) + 4}
@@ -241,7 +241,7 @@ export function CashFlowChart({ lang, flow }: { lang: Language; flow: ProjectCas
             ))}
             {/* hover band */}
             {hover !== null && (
-              <rect x={geo.bands[hover].left} y={PAD_T} width={geo.bands[hover].right - geo.bands[hover].left} height={H - PAD_T - PAD_B} fill="#f1f5f9" />
+              <rect x={geo.bands[hover].left} y={PAD_T} width={geo.bands[hover].right - geo.bands[hover].left} height={H - PAD_T - PAD_B} fill="#ebeef0" />
             )}
             {/* bars: cash in and cash out side by side, 2px apart */}
             {flow.months.map((m, i) => {
@@ -268,7 +268,7 @@ export function CashFlowChart({ lang, flow }: { lang: Language; flow: ProjectCas
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="600"
-                  fill="#334155"
+                  fill="#33373b"
                 >
                   {L(`أدنى رصيد ${compact(flow.lowest.amountInclVat)}`, `Lowest ${compact(flow.lowest.amountInclVat)}`)}
                 </text>

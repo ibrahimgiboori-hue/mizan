@@ -262,7 +262,7 @@ export function ReportsModule({
                               <span
                                 className={
                                   dir === 'receivable'
-                                    ? 'font-semibold text-teal-800'
+                                    ? 'font-semibold text-emerald-700'
                                     : dir === 'payable'
                                     ? 'font-semibold text-slate-700'
                                     : ''

@@ -1,45 +1,45 @@
 @import "tailwindcss";
 
 @theme {
-  /* Architectural Warm Stone & Limestone Eye-Comfort Palette (Zero Pure White) */
-  --color-white: #f4f2ec;
-  --color-slate-50: #e9e6de;
-  --color-slate-100: #dfdbd0;
-  --color-slate-200: #cfcac0;
-  --color-slate-300: #bab4a6;
-  --color-slate-400: #878378;
-  --color-slate-500: #5c5a52;
-  --color-slate-600: #45443e;
-  --color-slate-700: #2f2f2b;
-  --color-slate-800: #222422;
-  --color-slate-900: #171918;
-  --color-slate-950: #101211;
+  /* Arkan Al Makan identity: graphite #5F6468 neutrals, burgundy #8C3434 accent */
+  --color-white: #fbfcfd;
+  --color-slate-50: #ebeef0;
+  --color-slate-100: #e1e4e8;
+  --color-slate-200: #cfd4d8;
+  --color-slate-300: #b5bbc0;
+  --color-slate-400: #8a9095;
+  --color-slate-500: #5f6468;
+  --color-slate-600: #4a4f54;
+  --color-slate-700: #33373b;
+  --color-slate-800: #24272b;
+  --color-slate-900: #181b1e;
+  --color-slate-950: #0f1214;
 
-  /* Structural Mineral Teal Accent (WCAG AA+ on Warm Limestone) */
-  --color-teal-50: #e5f0ee;
-  --color-teal-100: #cbe1dd;
-  --color-teal-200: #9ec8c1;
-  --color-teal-300: #5ea99f;
-  --color-teal-400: #388e84;
-  --color-teal-500: #1d7a72;
-  --color-teal-600: #0f7069;
-  --color-teal-700: #0e6660;
-  --color-teal-800: #0a4f4a;
-  --color-teal-900: #083d39;
-  --color-teal-950: #052624;
+  /* Brand burgundy (the "teal" token name is kept so every component follows) */
+  --color-teal-50: #faf1f0;
+  --color-teal-100: #f4e2e0;
+  --color-teal-200: #e9c6c3;
+  --color-teal-300: #d79c98;
+  --color-teal-400: #c17672;
+  --color-teal-500: #b05a57;
+  --color-teal-600: #a44443;
+  --color-teal-700: #8c3434;
+  --color-teal-800: #712828;
+  --color-teal-900: #551d1d;
+  --color-teal-950: #351010;
 
-  /* Warm-Calibrated Semantic Tints */
-  --color-emerald-50: #e6f1ea;
+  /* Semantic tints */
+  --color-emerald-50: #e7f2eb;
   --color-emerald-200: #b2d4bf;
   --color-emerald-700: #157347;
   --color-emerald-800: #115c39;
 
-  --color-amber-50: #f6edd7;
+  --color-amber-50: #f7eedb;
   --color-amber-200: #e0c48b;
   --color-amber-700: #a15209;
   --color-amber-800: #854207;
 
-  --color-orange-50: #f6e9dc;
+  --color-orange-50: #f7ebdf;
   --color-orange-200: #e2bc98;
   --color-orange-700: #b54708;
   --color-orange-800: #93370d;
@@ -50,23 +50,26 @@
   --color-violet-700: #6b21a8;
   --color-violet-800: #581c87;
 
-  --color-red-50: #f6e5e3;
-  --color-red-200: #e1b1ab;
-  --color-red-700: #b42318;
-  --color-red-800: #912018;
+  /* Errors stay a brighter scarlet so they never read as the brand burgundy */
+  --color-red-50: #fdecea;
+  --color-red-200: #f3b8b1;
+  --color-red-700: #c4261b;
+  --color-red-800: #9c1f16;
 }
 
 @layer base {
   :root {
     --font-ar: 'IBM Plex Sans Arabic', sans-serif;
     --font-en: 'Plus Jakarta Sans', sans-serif;
-    --font-mono: 'IBM Plex Mono', monospace;
+    --font-display: 'El Messiri', 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', serif;
+    --brand: #8c3434;
+    --graphite: #5f6468;
   }
 
   html {
     color-scheme: light;
-    background-color: #e9e6de;
-    color: #171918;
+    background-color: #ebeef0;
+    color: #181b1e;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -85,6 +88,41 @@
 
   h1, h2, h3, h4 {
     text-wrap: balance;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: normal;
+  }
+
+  /* Typographic scale: headings are always larger than their text */
+  .t-page {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.35;
+    font-weight: 700;
+    color: #181b1e;
+  }
+  @media (min-width: 640px) {
+    .t-page {
+      font-size: 1.75rem;
+    }
+  }
+  .t-section {
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    line-height: 1.4;
+    font-weight: 700;
+    color: #8c3434;
+  }
+  .t-sub {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    line-height: 1.45;
+    font-weight: 700;
+    color: #24272b;
+  }
+  .t-brand {
+    font-family: var(--font-display);
+    font-weight: 700;
   }
 
   button,
@@ -96,7 +134,7 @@
   input,
   select,
   textarea {
-    background-color: #f4f2ec;
+    background-color: #fbfcfd;
     transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
       box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
       background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -105,24 +143,22 @@
   input:hover:not(:disabled),
   select:hover:not(:disabled),
   textarea:hover:not(:disabled) {
-    border-color: #878378;
+    border-color: #8a9095;
   }
 
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
   button:focus-visible {
-    outline: 2px solid #0e6660;
+    outline: 2px solid #8c3434;
     outline-offset: 2px;
   }
 
-  /* Numbers use the mono face; any Arabic letters inside fall back to the
-     Arabic font. No letter-spacing: it breaks Arabic letter joining. */
+  /* Numbers: the body face with equal-width (tabular) digits so columns align. */
   .font-mono-num {
-    /* Latin digits → Plex Mono; Arabic letters → Plex Sans Arabic (never a
-       generic monospace font, which renders Arabic disconnected). */
-    font-family: 'IBM Plex Mono', 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
+    font-family: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
     letter-spacing: normal;
   }
 
@@ -185,23 +221,23 @@ html[dir="rtl"] .drawer-panel {
   animation: drawerSlideFromEndRtl 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Warm Architectural Scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #dfdbd0;
+  background: #e1e4e8;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #bab4a6;
+  background: #b5bbc0;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #878378;
+  background: #8a9095;
 }
 
 @media (prefers-reduced-motion: reduce) {

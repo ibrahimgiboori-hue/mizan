@@ -2463,10 +2463,10 @@ function MainApp({
         <div>
           <div className="h-16 px-5 border-b border-slate-800/90 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-teal-700/20 border border-teal-600/40 flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 text-teal-400" />
+              <div className="w-8 h-8 rounded-lg bg-teal-700 border border-teal-600 flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4 text-white" />
               </div>
-              <span className="text-[15px] font-bold tracking-tight text-slate-50 truncate">{t(lang, 'appName')}</span>
+              <span className="t-brand text-[21px] leading-none text-slate-50 truncate">{t(lang, 'appName')}</span>
             </div>
             <button
               onClick={() => setMobileNavOpen(false)}
@@ -2593,7 +2593,7 @@ function MainApp({
               <Menu className="w-4 h-4" />
             </button>
             <div className="min-w-0 leading-tight">
-              <div className="font-bold text-slate-900 text-sm truncate">{currentLabel}</div>
+              <div className="t-sub text-[17px] truncate">{currentLabel}</div>
               <div className="text-[11px] text-slate-500 truncate">{projectName}</div>
             </div>
           </div>

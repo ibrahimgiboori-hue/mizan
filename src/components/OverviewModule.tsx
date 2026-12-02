@@ -181,7 +181,7 @@ export function OverviewModule({
   if (onCreateFirstProject) {
     return (
       <div className="max-w-xl mx-auto mt-16 bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
-        <h1 className="text-xl font-bold text-slate-900">{lang === 'ar' ? 'ابدأ بإنشاء مشروعك الأول' : 'Create your first project'}</h1>
+        <h1 className="t-page">{lang === 'ar' ? 'ابدأ بإنشاء مشروعك الأول' : 'Create your first project'}</h1>
         <button
           type="button"
           onClick={onCreateFirstProject}
@@ -362,7 +362,7 @@ export function OverviewModule({
         {/* Actionable Alerts Command Queue */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
           <div className="px-5 py-4 bg-slate-100/60 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="t-section">
               {t(lang, 'alertsCenterTitle')}
             </h2>
             {allAlerts.length > 0 && (

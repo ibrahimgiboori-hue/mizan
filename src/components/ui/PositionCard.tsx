@@ -42,7 +42,7 @@ export function PositionCard({
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-200 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm font-bold text-slate-900 leading-snug">{title}</div>
+          <div className="t-sub">{title}</div>
           {subtitle && <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</div>}
         </div>
         {onDetails && (

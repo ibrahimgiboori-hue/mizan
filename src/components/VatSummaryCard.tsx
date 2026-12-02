@@ -35,7 +35,7 @@ export function VatSummaryCard({ lang, vat }: { lang: Language; vat: ProjectVatS
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">{L('الملخص الضريبي — ضريبة القيمة المضافة', 'VAT summary')}</h2>
+          <h2 className="t-section">{L('الملخص الضريبي — ضريبة القيمة المضافة', 'VAT summary')}</h2>
           <div className="text-[11px] text-slate-500">
             {L('على أساس الاستحقاق', 'Accrual basis')}
           </div>

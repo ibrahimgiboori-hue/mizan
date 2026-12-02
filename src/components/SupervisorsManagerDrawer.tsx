@@ -480,7 +480,7 @@ export function SupervisorsManagerDrawer({
                 onSubmit={handleAdd}
                 className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3"
               >
-                <div className="text-xs font-bold text-slate-900">
+                <div className="t-sub">
                   {L('بيانات المشرف الجديد', 'New Supervisor Details')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

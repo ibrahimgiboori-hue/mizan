@@ -38,7 +38,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     return (
       <div dir="rtl" className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
         <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-          <h1 className="text-lg font-bold text-slate-900">حدث خطأ غير متوقع في الشاشة</h1>
+          <h1 className="t-page">حدث خطأ غير متوقع في الشاشة</h1>
           <p className="text-sm text-slate-600 leading-relaxed">
             بياناتك محفوظة ولم تتأثر. ننصح بتنزيل نسخة احتياطية الآن ثم إعادة تحميل البرنامج.
           </p>

@@ -266,7 +266,7 @@ export function AuditLogModule({
         <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-teal-700" />
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="t-section">
               {L('بيانات الشركة وبيانات التحويل البنكي', 'Company Identity & Bank Payment Details')}
             </h3>
           </div>
@@ -419,7 +419,7 @@ export function AuditLogModule({
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
             <FlaskConical className="w-4 h-4 text-teal-700" />
-            <h3 className="text-sm font-bold text-slate-900">{L('المشروع التجريبي', 'Demo project')}</h3>
+            <h3 className="t-section">{L('المشروع التجريبي', 'Demo project')}</h3>
           </div>
           <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <p className="text-sm text-slate-700 leading-relaxed max-w-3xl">
@@ -455,7 +455,7 @@ export function AuditLogModule({
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-teal-700" />
-          <h3 className="text-sm font-bold text-slate-900">{L('النسخ الاحتياطي', 'Backup & Storage')}</h3>
+          <h3 className="t-section">{L('النسخ الاحتياطي', 'Backup & Storage')}</h3>
         </div>
         <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2 text-sm text-slate-700">
@@ -522,7 +522,7 @@ export function AuditLogModule({
       {/* Saved Snapshots Manager */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="t-section">
             {t(lang, 'snapshotsSectionTitle')} ({snapshots.length})
           </h3>
         </div>
@@ -637,7 +637,7 @@ export function AuditLogModule({
         {comparedSnapshot && (
           <div className="p-5 bg-slate-50 border-t border-slate-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="text-xs font-bold text-slate-800">
+              <div className="t-sub">
                 {t(lang, 'compareWithLive')}: {comparedSnapshot.name}
               </div>
               <button
@@ -723,7 +723,7 @@ export function AuditLogModule({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-teal-700" />
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="t-section">
                 {t(lang, 'activityLogSectionTitle')} ({filteredLogs.length})
               </h3>
             </div>

@@ -52,7 +52,7 @@ export function SlideDrawer({
       >
         <div className="px-6 py-4 bg-slate-100/70 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-slate-900 tracking-tight truncate">
+            <h3 className="t-section truncate">
               {title}
             </h3>
             {subtitle && (
@@ -91,7 +91,7 @@ export function SectionHeader({ title, subtitle, meta, actions }: SectionHeaderP
             {meta}
           </div>
         )}
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+        <h1 className="t-page">
           {title}
         </h1>
         {subtitle && <p className="text-xs sm:text-sm text-slate-500 max-w-3xl">{subtitle}</p>}
@@ -119,7 +119,7 @@ interface LedgerStatStripProps {
 
 const TONE_TEXT: Record<NonNullable<LedgerStatItem['tone']>, string> = {
   default: 'text-slate-900',
-  teal: 'text-teal-700',
+  teal: 'text-slate-900',
   emerald: 'text-emerald-700',
   amber: 'text-violet-700',
   violet: 'text-violet-700',
@@ -225,7 +225,7 @@ export function FocusedEntryView({
             <span>{resolvedBackLabel}</span>
           </button>
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">
+            <h1 className="t-page truncate">
               {title}
             </h1>
             {subtitle && (
@@ -316,7 +316,7 @@ export function PriorSummaryCard({
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 bg-slate-100/60 border-b border-slate-200 flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-slate-700">{title}</span>
+        <span className="t-sub">{title}</span>
         {onViewDetails && !isEmpty && (
           <button
             type="button"
@@ -386,7 +386,7 @@ export function DetailsViewHeader({
           <span>{backLabel ?? (lang === 'ar' ? 'رجوع' : 'Back')}</span>
         </button>
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
+          <h1 className="t-page">{title}</h1>
           {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
       </div>

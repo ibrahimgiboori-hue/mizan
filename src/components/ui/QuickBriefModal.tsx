@@ -91,7 +91,7 @@ export const QuickBriefModal: React.FC<QuickBriefModalProps> = ({
                   {data.code}
                 </span>
               )}
-              <h3 className="text-base font-bold text-slate-900 leading-snug">
+              <h3 className="t-section">
                 {data.title}
               </h3>
             </div>

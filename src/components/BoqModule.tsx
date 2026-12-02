@@ -851,7 +851,7 @@ export function BoqModule({
           {/* Multi-Contractor Split Section */}
           <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-800">
+              <span className="t-sub">
                 {t(lang, 'splitLaborTitle')}
               </span>
               <button
@@ -1347,7 +1347,7 @@ export function BoqModule({
           {/* Subcontractor Labor Assignment */}
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-slate-800">
+              <div className="t-sub">
                 {t(lang, 'assignLaborSection')}
               </div>
               {assignTargetIds.length === 1 && (
@@ -1729,7 +1729,7 @@ export function BoqModule({
 
           {/* Supplier Material Assignment */}
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
-            <div className="text-xs font-bold text-slate-800">
+            <div className="t-sub">
               {t(lang, 'assignMaterialsSection')}
             </div>
 

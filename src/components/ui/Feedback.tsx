@@ -188,7 +188,7 @@ function ConfirmDialog({
             </div>
           )}
           <div className="min-w-0 space-y-1.5">
-            <h3 className="text-base font-bold text-slate-900">{title}</h3>
+            <h3 className="t-section">{title}</h3>
             {message && <div className="text-sm text-slate-600 leading-relaxed">{message}</div>}
           </div>
         </div>
