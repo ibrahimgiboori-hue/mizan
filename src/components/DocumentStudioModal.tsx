@@ -44,6 +44,7 @@ import { INPUT_CLS, LABEL_CLS } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { LuxuryDocumentSheet } from './ui/LuxuryDocumentSheet';
 import { NumberInput } from './ui/NumberInput';
+import { getLetterheadMode, setLetterheadMode as storeLetterheadMode } from '../utils/printLayout';
 
 interface DocumentStudioModalProps {
   request: DocumentStudioRequest | null;
@@ -115,22 +116,12 @@ export function DocumentStudioModal({
   const [bankSavedFlash, setBankSavedFlash] = useState(false);
 
   // Pre-printed stationery / letterhead print mode (persisted in localStorage)
-  const [letterheadMode, setLetterheadMode] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('mizan_letterhead_mode') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [letterheadMode, setLetterheadModeState] = useState<boolean>(() => getLetterheadMode());
 
   const toggleLetterheadMode = () => {
-    setLetterheadMode((prev) => {
+    setLetterheadModeState((prev) => {
       const next = !prev;
-      try {
-        window.localStorage.setItem('mizan_letterhead_mode', next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
+      storeLetterheadMode(next);
       return next;
     });
   };
@@ -577,7 +568,7 @@ export function DocumentStudioModal({
               }`}
             >
               {letterheadMode && <Check className="w-3.5 h-3.5" />}
-              <span>{L('ورق رسمي (بدون ترويسة)', 'Letterhead Mode')}</span>
+              <span>{L('ورق المطبوعات', 'Letterhead paper')}</span>
             </button>
             {isComposer && liveDocument && !isZeroFinancialDoc && (
               <button

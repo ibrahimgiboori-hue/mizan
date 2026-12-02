@@ -115,6 +115,7 @@ import {
   requestPersistentStorage,
   saveWorkspace,
 } from './utils/storage';
+import { getLetterheadMode, printWithPageMargins, storeLetterheadMargins } from './utils/printLayout';
 
 const STORAGE_LANG_KEY = 'ark_construction_lang_v1';
 const MAX_AUTO_SNAPSHOTS = 10;
@@ -701,12 +702,7 @@ function MainApp({
 
   const handlePrintDocument = useCallback(
     (doc: ReportDocumentData) => {
-      let savedLetterhead = false;
-      try {
-        savedLetterhead = window.localStorage.getItem('mizan_letterhead_mode') === '1';
-      } catch {
-        savedLetterhead = false;
-      }
+      const savedLetterhead = getLetterheadMode();
       const needsBank =
         doc.financialDirection === 'receivable' ||
         doc.kind === 'client_claim' ||
@@ -724,9 +720,10 @@ function MainApp({
         needsBank && !doc.companyDetails?.crNumber
           ? extractCompanyDetails(projectState, doc.lang)
           : doc.companyDetails;
+      const letterhead = doc.letterheadMode ?? savedLetterhead;
       setPrintingDoc({
         ...doc,
-        letterheadMode: doc.letterheadMode ?? savedLetterhead,
+        letterheadMode: letterhead,
         companyDetails: hydratedCompany,
         paymentBankDetails: hydratedBank,
       });
@@ -738,11 +735,16 @@ function MainApp({
       };
       window.addEventListener('afterprint', cleanup);
       window.setTimeout(() => {
-        window.print();
+        printWithPageMargins(letterhead);
       }, 120);
     },
     [projectState]
   );
+
+  // Keep the letterhead safe area where every print and export can read it.
+  useEffect(() => {
+    storeLetterheadMargins({ topMm: ws.companyProfile?.letterheadTopMm, bottomMm: ws.companyProfile?.letterheadBottomMm });
+  }, [ws.companyProfile?.letterheadTopMm, ws.companyProfile?.letterheadBottomMm]);
 
   const handleUpdateCompanyName = (nameAr: string, nameEn: string) => {
     setProjectState((prev) => ({

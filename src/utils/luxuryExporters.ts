@@ -1,6 +1,7 @@
 import { ReportDocumentData, ReportTableColumn } from '../types';
 import { formatCurrency, formatNumber } from './calculations';
 import { downloadBlob } from './storage';
+import { getLetterheadMode, pageMarginsMm } from './printLayout';
 
 /**
  * Pure monochrome ink-saving palette for laser printing & pre-printed company letterhead.
@@ -52,12 +53,7 @@ function crLabelOf(crNumber: string | undefined, isAr: boolean): string {
 }
 
 function resolveLetterheadMode(doc: ReportDocumentData): boolean {
-  if (doc.letterheadMode !== undefined) return doc.letterheadMode;
-  try {
-    return typeof window !== 'undefined' && window.localStorage.getItem('mizan_letterhead_mode') === '1';
-  } catch {
-    return false;
-  }
+  return doc.letterheadMode ?? getLetterheadMode();
 }
 
 // =============================================================================
@@ -92,8 +88,8 @@ export async function exportDocumentToLuxuryExcel(doc: ReportDocumentData): Prom
         margins: {
           left: 0.4,
           right: 0.4,
-          top: isLetterhead ? 1.25 : 0.5,
-          bottom: 0.5,
+          top: isLetterhead ? pageMarginsMm(true).top / 25.4 : 0.5,
+          bottom: isLetterhead ? pageMarginsMm(true).bottom / 25.4 : 0.5,
           header: 0.25,
           footer: 0.25,
         },
@@ -1311,8 +1307,8 @@ export async function exportDocumentToLuxuryWord(doc: ReportDocumentData): Promi
         properties: {
           page: {
             margin: {
-              top: isLetterhead ? 1800 : 850,
-              bottom: isLetterhead ? 1100 : 850,
+              top: isLetterhead ? Math.round(pageMarginsMm(true).top * 56.7) : 850,
+              bottom: isLetterhead ? Math.round(pageMarginsMm(true).bottom * 56.7) : 850,
               left: 850,
               right: 850,
             },

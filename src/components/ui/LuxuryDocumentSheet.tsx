@@ -1,7 +1,6 @@
 import React from 'react';
 import { ReportDocumentData, ReportTableColumn } from '../../types';
 import { formatCurrency, formatNumber } from '../../utils/calculations';
-import { useBrand } from './Brand';
 
 function formatCell(
   val: string | number | undefined,
@@ -31,7 +30,6 @@ function formatIban(raw?: string): string {
  * Zero colored backgrounds, zero heavy ink fills — pure typographic structure & crisp rules.
  */
 export function LuxuryDocumentSheet({ doc }: { doc: ReportDocumentData }) {
-  const { logoUrl } = useBrand();
   const isAr = doc.lang === 'ar';
   const isLetterhead = Boolean(doc.letterheadMode);
 
@@ -64,7 +62,7 @@ export function LuxuryDocumentSheet({ doc }: { doc: ReportDocumentData }) {
     >
       <div
         className={`px-7 pb-7 space-y-5 ${
-          isLetterhead ? 'pt-16 print:pt-[32mm]' : 'pt-7 print:pt-4'
+          isLetterhead ? 'pt-16 print:pt-0' : 'pt-7 print:pt-4'
         }`}
       >
         {/* 1. Clean Monochrome Header (Zero Ink Fill — Letterhead Friendly) */}
@@ -72,7 +70,6 @@ export function LuxuryDocumentSheet({ doc }: { doc: ReportDocumentData }) {
           <div className="space-y-1 min-w-0">
             {!isLetterhead && (
               <>
-                <img src={logoUrl} alt="" className="h-16 w-auto object-contain mb-2" />
                 <div className="text-xs font-bold text-[#111111] tracking-wide">
                   {doc.senderName}
                 </div>

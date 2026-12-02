@@ -27,7 +27,8 @@ export function mergeWithDefaultCompanyProfile(
   existing?: Partial<CompanyProfile> | null
 ): CompanyProfile {
   const cur = existing ?? {};
-  const pick = (k: keyof CompanyProfile): string => {
+  type TextKey = Exclude<keyof CompanyProfile, 'logoDataUrl' | 'letterheadTopMm' | 'letterheadBottomMm'>;
+  const pick = (k: TextKey): string => {
     const v = cur[k];
     return typeof v === 'string' && v.trim() !== '' ? v.trim() : DEFAULT_COMPANY_PROFILE[k] ?? '';
   };
@@ -43,6 +44,9 @@ export function mergeWithDefaultCompanyProfile(
     beneficiaryName: pick('beneficiaryName'),
     accountNumber: pick('accountNumber'),
     iban: pick('iban'),
+    logoDataUrl: typeof cur.logoDataUrl === 'string' && cur.logoDataUrl.startsWith('data:image/') ? cur.logoDataUrl : undefined,
+    letterheadTopMm: typeof cur.letterheadTopMm === 'number' ? cur.letterheadTopMm : undefined,
+    letterheadBottomMm: typeof cur.letterheadBottomMm === 'number' ? cur.letterheadBottomMm : undefined,
   };
 }
 

@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  Printer,
   Upload,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -36,6 +37,8 @@ import {
 import { sanitizeCompanyCode } from '../utils/serials';
 import { HeaderAction, INPUT_CLS, LABEL_CLS, SectionHeader } from './ui/ArchitecturalKit';
 import { readLogoFile, useBrand } from './ui/Brand';
+import { DEFAULT_LETTERHEAD_MARGINS, normalizeLetterheadMargins } from '../utils/printLayout';
+import { NumberInput } from './ui/NumberInput';
 
 interface AuditLogModuleProps {
   state: ProjectState;
@@ -108,6 +111,8 @@ export function AuditLogModule({
   const [cpBeneficiary, setCpBeneficiary] = useState(companyProfile?.beneficiaryName ?? '');
   const [cpAccount, setCpAccount] = useState(companyProfile?.accountNumber ?? '');
   const [cpIban, setCpIban] = useState(companyProfile?.iban ?? '');
+  const [cpLhTop, setCpLhTop] = useState<number>(companyProfile?.letterheadTopMm ?? DEFAULT_LETTERHEAD_MARGINS.topMm);
+  const [cpLhBottom, setCpLhBottom] = useState<number>(companyProfile?.letterheadBottomMm ?? DEFAULT_LETTERHEAD_MARGINS.bottomMm);
   const [cpSavedFlash, setCpSavedFlash] = useState(false);
 
   useEffect(() => {
@@ -123,8 +128,14 @@ export function AuditLogModule({
     setCpBeneficiary(companyProfile.beneficiaryName ?? '');
     setCpAccount(companyProfile.accountNumber ?? '');
     setCpIban(companyProfile.iban ?? '');
+    setCpLhTop(companyProfile.letterheadTopMm ?? DEFAULT_LETTERHEAD_MARGINS.topMm);
+    setCpLhBottom(companyProfile.letterheadBottomMm ?? DEFAULT_LETTERHEAD_MARGINS.bottomMm);
   }, [companyProfile]);
 
+  const normalizeMarginsForSave = () => {
+    const m = normalizeLetterheadMargins({ topMm: cpLhTop, bottomMm: cpLhBottom });
+    return { letterheadTopMm: m.topMm, letterheadBottomMm: m.bottomMm };
+  };
   const logoInputRef = useRef<HTMLInputElement>(null);
   const { logoUrl, isCustom: hasCustomLogo } = useBrand();
   const saveLogo = (logoDataUrl: string | undefined) => {
@@ -141,6 +152,7 @@ export function AuditLogModule({
       accountNumber: cpAccount.trim(),
       iban: cpIban.toUpperCase().replace(/\s+/g, ''),
       logoDataUrl,
+      ...normalizeMarginsForSave(),
     });
   };
   const handleLogoChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -175,6 +187,7 @@ export function AuditLogModule({
       accountNumber: cpAccount.trim(),
       iban: cleanedIban,
       logoDataUrl: companyProfile?.logoDataUrl,
+      ...normalizeMarginsForSave(),
     });
     setCpCode(cleanedCode);
     setCpIban(cleanedIban);
@@ -405,6 +418,24 @@ export function AuditLogModule({
                 placeholder={L('المدينة، الحي، الشارع، الرمز البريدي', 'City, District, Street, Postal Code')}
                 className={INPUT_CLS}
               />
+            </div>
+          </div>
+
+          {/* Pre-printed letterhead safe area */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+              <Printer className="w-3.5 h-3.5 text-teal-700" />
+              <span>{L('ورق المطبوعات', 'Letterhead paper')}</span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <label className={LABEL_CLS}>{L('مساحة الترويسة أعلى الصفحة (مم)', 'Header space at top (mm)')}</label>
+                <NumberInput value={cpLhTop} onChange={(e) => setCpLhTop(Number(e.target.value) || 0)} className={`${INPUT_CLS} font-mono-num`} />
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{L('مساحة التذييل أسفل الصفحة (مم)', 'Footer space at bottom (mm)')}</label>
+                <NumberInput value={cpLhBottom} onChange={(e) => setCpLhBottom(Number(e.target.value) || 0)} className={`${INPUT_CLS} font-mono-num`} />
+              </div>
             </div>
           </div>
 

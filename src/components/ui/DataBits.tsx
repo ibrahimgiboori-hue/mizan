@@ -2,6 +2,7 @@ import { FileSpreadsheet, Pencil, Printer, Search, Trash2 } from 'lucide-react';
 import React from 'react';
 import { Language } from '../../types';
 import { QuickRange, quickRange } from '../../utils/date';
+import { printWithPageMargins } from '../../utils/printLayout';
 
 export function SearchBox({
   value,
@@ -127,7 +128,7 @@ export function ExportPrintButtons({
       )}
       <button
         type="button"
-        onClick={() => window.print()}
+        onClick={() => printWithPageMargins()}
         className="no-print inline-flex items-center gap-1.5 h-8 text-[13px] font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
       >
         <Printer className="w-3.5 h-3.5 shrink-0" />

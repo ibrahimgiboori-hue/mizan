@@ -57,8 +57,11 @@ export interface CompanyProfile {
   beneficiaryName: string;
   accountNumber?: string;
   iban: string;
-  /** Company logo as a data URL (shown in the sidebar and on documents). */
+  /** Company logo as a data URL (shown in the sidebar). */
   logoDataUrl?: string;
+  /** Blank safe area of the pre-printed letterhead, in mm (top and bottom of every page). */
+  letterheadTopMm?: number;
+  letterheadBottomMm?: number;
 }
 
 export interface SnapshotSummary {
