@@ -4,9 +4,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
-  Lock,
-  LockOpen,
-  Percent,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
@@ -26,10 +23,8 @@ import { VatSummaryCard } from './VatSummaryCard';
 import { CashFlowChart } from './CashFlowChart';
 import { BudgetLimitsChart, ProgressSupplyChart } from './OverviewCharts';
 import { ProjectCashCard } from './ProjectCashCard';
-import { ContractTermsDrawer } from './ContractTermsDrawer';
 import { LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
-import { useFeedback } from './ui/Feedback';
-import { NextStepBar, useWorkflowGate } from './ui/WorkflowGate';
+import { NextStepBar } from './ui/WorkflowGate';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 
@@ -59,11 +54,8 @@ export function OverviewModule({
   onCreateFirstProject,
   onOpenDemo,
 }: OverviewModuleProps) {
-  const { confirm } = useFeedback();
-  const gate = useWorkflowGate();
   const currency = state.projectInfo.currency || 'SAR';
   const boqMetrics = computeAllBoqMetrics(state);
-  const [termsOpen, setTermsOpen] = useState(false);
   const budgetSummary = useMemo(() => computeBudgetControlSummary(state), [state]);
   const cashAllocation = useMemo(() => computeProjectCashAllocation(state), [state]);
   const cashFlow = useMemo(() => computeProjectCashFlow(state), [state]);
@@ -113,40 +105,6 @@ export function OverviewModule({
 
   const expectedProfitExcl = budgetSummary.projectedProfitExclVat;
   const profitMarginPct = budgetSummary.projectedProfitPct;
-
-  const handleToggleProjectStatus = async () => {
-    if (!onUpdateProjectInfo) return;
-    if (budgetSummary.isProjectClosed) {
-      const ok = await confirm({
-        title: lang === 'ar' ? 'إعادة فتح المشروع؟' : 'Reopen Project?',
-        message:
-          lang === 'ar'
-            ? 'سيعود المشروع لحالة قيد التنفيذ وتُحجز مخصصات التكاليف المتبقية من جديد.'
-            : 'The project will return to active status and unspent cost budgets will be reserved again.',
-      });
-      if (ok) {
-        onUpdateProjectInfo({ ...state.projectInfo, projectStatus: 'active' });
-      }
-    } else {
-      gate('close_project', () => void confirmClose());
-    }
-  };
-
-  const confirmClose = async () => {
-    if (!onUpdateProjectInfo) return;
-    {
-      const ok = await confirm({
-        title: lang === 'ar' ? 'إغلاق المشروع وتحرير الفائض؟' : 'Close Project & Release Savings?',
-        message:
-          lang === 'ar'
-            ? `عند إغلاق المشروع سيُحرّر الفائض غير المصروف من مخصصات التكاليف (${formatCurrency(budgetSummary.reservedUnspentCostExclVat, currency)}) ويُضاف إلى صافي الربح النهائي.`
-            : `Closing the project releases unspent cost reserves (${formatCurrency(budgetSummary.reservedUnspentCostExclVat, currency)}) into final realized profit.`,
-      });
-      if (ok) {
-        onUpdateProjectInfo({ ...state.projectInfo, projectStatus: 'completed' });
-      }
-    }
-  };
 
   const categoryLabel = (cat: ProjectAlertCategory): string => {
     switch (cat) {
@@ -224,79 +182,35 @@ export function OverviewModule({
               </>
             )}
             <span aria-hidden="true">·</span>
-            <span>{t(lang, 'vatNotice')}</span>
+            <span className="font-mono-num">
+              {t(lang, 'startDate')}: {state.projectInfo.startDate || '—'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-num">
+              {boqMetrics.length} {lang === 'ar' ? 'بند' : 'BOQ items'}
+            </span>
           </>
         }
-        actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 text-xs text-slate-500 font-mono-num">
-              <span>
-                {t(lang, 'startDate')}:{' '}
-                <strong className="text-slate-800">{state.projectInfo.startDate || '—'}</strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {boqMetrics.length} {lang === 'ar' ? 'بند' : 'BOQ'}
-              </span>
-            </div>
-            {onOpenBudgetPolicy && (
-              <button
-                type="button"
-                onClick={onOpenBudgetPolicy}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap"
-              >
-                <Percent className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'ميزانية المشروع' : 'Project budget'}</span>
-              </button>
-            )}
-            {onUpdateProjectInfo && (
-              <button
-                type="button"
-                onClick={() => setTermsOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
-              >
-                <span>{lang === 'ar' ? 'شروط العقد' : 'Contract Terms'}</span>
-              </button>
-            )}
-            {onUpdateProjectInfo && (
-              <button
-                type="button"
-                onClick={handleToggleProjectStatus}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
-              >
-                {budgetSummary.isProjectClosed ? (
-                  <>
-                    <LockOpen className="w-3.5 h-3.5 text-teal-700" />
-                    <span>{lang === 'ar' ? 'إعادة فتح المشروع' : 'Reopen project'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'إغلاق المشروع' : 'Close project'}</span>
-                  </>
-                )}
-              </button>
-            )}
-            <ModuleReportsMenu
-              lang={lang}
-              items={[
-                {
-                  id: 'exec-rpt',
-                  kind: 'report',
-                  label: lang === 'ar' ? 'التقرير التنفيذي للمشروع' : 'Executive Project Report',
-                  disabled: !reportEligibility.moduleReports.executive_summary.available,
-                  onSelect: () => onCreateModuleReport('executive_summary', 'overview'),
-                },
-                {
-                  id: 'owner-claim',
-                  kind: 'letter',
-                  label: lang === 'ar' ? 'خطاب مستخلص للمالك' : 'Client Payment Certificate',
-                  disabled: !reportEligibility.clientClaim.available,
-                  onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'overview' }),
-                },
-              ]}
-            />
-          </div>
+        reports={
+        <ModuleReportsMenu
+          lang={lang}
+          items={[
+            {
+              id: 'exec-rpt',
+              kind: 'report',
+              label: lang === 'ar' ? 'التقرير التنفيذي للمشروع' : 'Executive Project Report',
+              disabled: !reportEligibility.moduleReports.executive_summary.available,
+              onSelect: () => onCreateModuleReport('executive_summary', 'overview'),
+            },
+            {
+              id: 'owner-claim',
+              kind: 'letter',
+              label: lang === 'ar' ? 'خطاب مستخلص للمالك' : 'Client Payment Certificate',
+              disabled: !reportEligibility.clientClaim.available,
+              onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'overview' }),
+            },
+          ]}
+        />
         }
       />
 
@@ -511,15 +425,6 @@ export function OverviewModule({
       </div>
 
       <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
-      {onUpdateProjectInfo && (
-        <ContractTermsDrawer
-          open={termsOpen}
-          state={state}
-          lang={lang}
-          onClose={() => setTermsOpen(false)}
-          onSave={onUpdateProjectInfo}
-        />
-      )}
     </div>
   );
 }

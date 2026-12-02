@@ -119,18 +119,18 @@ export function ExportPrintButtons({
         <button
           type="button"
           onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg"
+          className="no-print inline-flex items-center gap-1.5 h-8 text-[13px] font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
         >
-          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
           <span>{exportLabel ?? (lang === 'ar' ? 'تصدير تقرير Excel' : 'Export Excel report')}</span>
         </button>
       )}
       <button
         type="button"
         onClick={() => window.print()}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+        className="no-print inline-flex items-center gap-1.5 h-8 text-[13px] font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
       >
-        <Printer className="w-3.5 h-3.5" />
+        <Printer className="w-3.5 h-3.5 shrink-0" />
         <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
       </button>
     </>

@@ -75,31 +75,136 @@ export function SlideDrawer({
   );
 }
 
+export interface PageTab {
+  id: string;
+  label: string;
+  count?: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}
+
 interface SectionHeaderProps {
   title: string;
   subtitle?: string;
   meta?: React.ReactNode;
+  /** Secondary page actions (HeaderAction), shown before the fixed slots. */
   actions?: React.ReactNode;
+  /** The page's main action. Always in the same slot, next to reports. */
+  primary?: React.ReactNode;
+  /** The reports and letters menu. Always at the far end of the header. */
+  reports?: React.ReactNode;
+  tabs?: PageTab[];
+  activeTab?: string;
+  onTabChange?: (id: string) => void;
 }
 
-export function SectionHeader({ title, subtitle, meta, actions }: SectionHeaderProps) {
+/**
+ * One header for every screen: the same height, the same meta line, the
+ * actions in fixed slots (secondary, primary, reports) and a tab row that is
+ * always present, so moving between screens never shifts anything.
+ */
+export function SectionHeader({
+  title,
+  subtitle,
+  meta,
+  actions,
+  primary,
+  reports,
+  tabs,
+  activeTab,
+  onTabChange,
+}: SectionHeaderProps) {
   return (
-    <div className="pb-4 border-b border-slate-200 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-      <div className="space-y-1 min-w-0">
-        {meta && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+    <div>
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 md:gap-6 md:h-[76px]">
+        <div className="min-w-0 flex-1">
+          <div className="h-5 flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap overflow-hidden">
             {meta}
+            {meta && subtitle && <span aria-hidden="true">·</span>}
+            {subtitle && <span className="truncate">{subtitle}</span>}
           </div>
-        )}
-        <h1 className="t-page">
-          {title}
-        </h1>
-        {subtitle && <p className="text-xs sm:text-sm text-slate-500 max-w-3xl">{subtitle}</p>}
+          <h1 className="t-page truncate" title={title}>
+            {title}
+          </h1>
+        </div>
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-x-5 gap-y-2 shrink-0 md:h-10">
+          {actions}
+          <div className="min-w-[104px] flex items-center">{primary}</div>
+          <div className="min-w-[120px] flex items-center">{reports}</div>
+        </div>
       </div>
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
-      )}
+      <div className="h-11 border-b border-slate-200 flex items-end gap-7 overflow-x-auto">
+        {tabs?.map((tab) => {
+          const active = tab.id === activeTab;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange?.(tab.id)}
+              aria-pressed={active}
+              className={`relative h-full inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap transition-colors ${
+                active ? 'text-teal-700 font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+              }`}
+            >
+              {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className={`font-mono-num text-[11px] ${active ? 'text-teal-700' : 'text-slate-400'}`}>{tab.count}</span>
+              )}
+              {active && <span className="absolute inset-x-0 -bottom-px h-0.5 bg-teal-700 rounded-full" />}
+            </button>
+          );
+        })}
+      </div>
     </div>
+  );
+}
+
+interface HeaderActionProps {
+  icon: React.ComponentType<{ className?: string }>;
+  label: React.ReactNode;
+  onClick?: () => void;
+  tone?: 'default' | 'primary' | 'danger';
+  disabled?: boolean;
+  title?: string;
+  type?: 'button' | 'submit';
+}
+
+/** The project reference and client, for the header meta line. */
+export function ProjectMeta({ quotationRef, clientName }: { quotationRef?: string; clientName?: string }) {
+  return (
+    <>
+      <span className="font-mono-num font-semibold text-teal-700">{quotationRef}</span>
+      {clientName && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>{clientName}</span>
+        </>
+      )}
+    </>
+  );
+}
+
+/** A borderless action: one small icon and its label, the same size everywhere. */
+export function HeaderAction({ icon: Icon, label, onClick, tone = 'default', disabled, title, type = 'button' }: HeaderActionProps) {
+  const toneCls = disabled
+    ? 'text-slate-400 cursor-not-allowed'
+    : tone === 'primary'
+    ? 'text-teal-700 hover:text-teal-900 font-semibold'
+    : tone === 'danger'
+    ? 'text-red-700 hover:text-red-800 font-medium'
+    : 'text-slate-600 hover:text-slate-900 font-medium';
+  return (
+    <button
+      type={type}
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled || undefined}
+      title={title}
+      className={`inline-flex items-center gap-1.5 h-8 text-[13px] whitespace-nowrap transition-colors ${toneCls}`}
+    >
+      <Icon className="w-3.5 h-3.5 shrink-0" />
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -127,52 +232,31 @@ const TONE_TEXT: Record<NonNullable<LedgerStatItem['tone']>, string> = {
 };
 
 export function LedgerStatStrip({ items, footer }: LedgerStatStripProps) {
-  const colsClass =
-    items.length === 3
-      ? 'grid-cols-1 md:grid-cols-3'
-      : items.length === 2
-      ? 'grid-cols-1 sm:grid-cols-2'
-      : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
-
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div
-        className={`grid ${colsClass} divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200`}
-      >
+    <div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-5">
         {items.map((item, idx) => (
-          <div key={idx} className="p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">{item.label}</span>
+          <div key={idx} className="min-w-0 flex flex-col">
+            <div className="flex items-center justify-between gap-2 h-5">
+              <span className="text-xs font-semibold text-slate-500 truncate">{item.label}</span>
               {item.trailing}
             </div>
-            <div
-              className={`mt-2 text-xl font-bold font-mono-num tracking-tight ${
-                TONE_TEXT[item.tone ?? 'default']
-              }`}
-            >
+            <div className={`mt-1.5 text-[22px] leading-tight font-bold font-mono-num truncate ${TONE_TEXT[item.tone ?? 'default']}`}>
               {item.value}
             </div>
             {item.progressPct !== undefined && (
-              <div className="mt-2.5 w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+              <div className="mt-2 w-full bg-slate-200 h-1 rounded-full overflow-hidden">
                 <div
                   className="bg-teal-700 h-full transition-all"
                   style={{ width: `${Math.min(100, Math.max(0, item.progressPct))}%` }}
                 />
               </div>
             )}
-            {item.subValue && (
-              <div className="mt-1.5 text-xs text-slate-500 font-mono-num">
-                {item.subValue}
-              </div>
-            )}
+            {item.subValue && <div className="mt-1 text-xs text-slate-500 font-mono-num truncate">{item.subValue}</div>}
           </div>
         ))}
       </div>
-      {footer && (
-        <div className="px-5 py-3 bg-slate-100/60 border-t border-slate-200">
-          {footer}
-        </div>
-      )}
+      {footer && <div className="mt-4">{footer}</div>}
     </div>
   );
 }
@@ -206,34 +290,17 @@ export function FocusedEntryView({
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, []);
-  const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
   const resolvedBackLabel =
     backLabel ||
     (lang === 'ar' ? 'رجوع' : 'Back');
 
   return (
     <div className="space-y-6">
-      {/* Calm Focused Header with Explicit Return to Read-Only Ledger */}
-      <div className="pb-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="mt-0.5 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            <BackIcon className="w-3.5 h-3.5" />
-            <span>{resolvedBackLabel}</span>
-          </button>
-          <div className="min-w-0">
-            <h1 className="t-page truncate">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="text-xs text-slate-500 mt-0.5 truncate">{subtitle}</p>
-            )}
-          </div>
-        </div>
-      </div>
+      <SectionHeader
+        title={title}
+        meta={<BackLink lang={lang} label={resolvedBackLabel} onBack={onBack} />}
+        subtitle={subtitle}
+      />
 
       {/* Quiet Confirmation Strip for Sequential Data Entry */}
       {savedNotice && (
@@ -363,6 +430,7 @@ interface DetailsViewHeaderProps {
   onBack: () => void;
   backLabel?: string;
   actions?: React.ReactNode;
+  primary?: React.ReactNode;
 }
 
 export function DetailsViewHeader({
@@ -372,26 +440,31 @@ export function DetailsViewHeader({
   onBack,
   backLabel,
   actions,
+  primary,
 }: DetailsViewHeaderProps) {
+  return (
+    <SectionHeader
+      title={title}
+      meta={<BackLink lang={lang} label={backLabel} onBack={onBack} />}
+      subtitle={subtitle}
+      actions={actions}
+      primary={primary}
+    />
+  );
+}
+
+/** "Back" as a small link on the header's meta line, so the title never moves. */
+export function BackLink({ lang, label, onBack }: { lang: Language; label?: string; onBack: () => void }) {
   const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
   return (
-    <div className="pb-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div className="flex items-start gap-3 min-w-0">
-        <button
-          type="button"
-          onClick={onBack}
-          className="no-print mt-0.5 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap shrink-0"
-        >
-          <BackIcon className="w-3.5 h-3.5" />
-          <span>{backLabel ?? (lang === 'ar' ? 'رجوع' : 'Back')}</span>
-        </button>
-        <div className="min-w-0">
-          <h1 className="t-page">{title}</h1>
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
-        </div>
-      </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
-    </div>
+    <button
+      type="button"
+      onClick={onBack}
+      className="no-print inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 whitespace-nowrap"
+    >
+      <BackIcon className="w-3.5 h-3.5" />
+      <span>{label ?? (lang === 'ar' ? 'رجوع' : 'Back')}</span>
+    </button>
   );
 }
 

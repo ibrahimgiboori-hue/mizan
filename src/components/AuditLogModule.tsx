@@ -34,7 +34,7 @@ import {
   round2,
 } from '../utils/calculations';
 import { sanitizeCompanyCode } from '../utils/serials';
-import { INPUT_CLS, LABEL_CLS, SectionHeader } from './ui/ArchitecturalKit';
+import { HeaderAction, INPUT_CLS, LABEL_CLS, SectionHeader } from './ui/ArchitecturalKit';
 
 interface AuditLogModuleProps {
   state: ProjectState;
@@ -229,33 +229,19 @@ export function AuditLogModule({
         actions={
           <>
             {canDeleteProject && onDeleteCurrentProject && (
-              <button
-                onClick={onDeleteCurrentProject}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{t(lang, 'deleteCurrentProject')}</span>
-              </button>
+              <HeaderAction icon={Trash2} tone="danger" onClick={onDeleteCurrentProject} label={t(lang, 'deleteCurrentProject')} />
             )}
             {onWipeAll && (
-              <button
+              <HeaderAction
+                icon={RotateCcw}
+                tone="danger"
                 onClick={onWipeAll}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'مسح كل البيانات والبدء من الصفر' : 'Erase all data & start over'}</span>
-              </button>
+                label={lang === 'ar' ? 'مسح كل البيانات والبدء من الصفر' : 'Erase all data & start over'}
+              />
             )}
-
-            <button
-              onClick={onOpenSaveSnapshot}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Camera className="w-4 h-4" />
-              <span>{t(lang, 'saveSnapshotBtn')}</span>
-            </button>
           </>
         }
+        primary={<HeaderAction icon={Camera} tone="primary" onClick={onOpenSaveSnapshot} label={t(lang, 'saveSnapshotBtn')} />}
       />
 
       {/* Company Commercial Profile & Bank Transfer Details */}
@@ -265,7 +251,7 @@ export function AuditLogModule({
       >
         <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-teal-700" />
+            <Building2 className="w-3.5 h-3.5 text-teal-700" />
             <h3 className="t-section">
               {L('بيانات الشركة وبيانات التحويل البنكي', 'Company Identity & Bank Payment Details')}
             </h3>
@@ -362,7 +348,7 @@ export function AuditLogModule({
           {/* Bank / Payment Details */}
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-              <Landmark className="w-4 h-4 text-teal-700" />
+              <Landmark className="w-3.5 h-3.5 text-teal-700" />
               <span>{L('بيانات الدفع والتحويل البنكي', 'Bank Transfer & Payment Details')}</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -418,7 +404,7 @@ export function AuditLogModule({
       {onOpenDemo && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-            <FlaskConical className="w-4 h-4 text-teal-700" />
+            <FlaskConical className="w-3.5 h-3.5 text-teal-700" />
             <h3 className="t-section">{L('المشروع التجريبي', 'Demo project')}</h3>
           </div>
           <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -454,7 +440,7 @@ export function AuditLogModule({
       {/* Backup & storage health */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-teal-700" />
+          <ShieldCheck className="w-3.5 h-3.5 text-teal-700" />
           <h3 className="t-section">{L('النسخ الاحتياطي', 'Backup & Storage')}</h3>
         </div>
         <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -722,7 +708,7 @@ export function AuditLogModule({
         <div className="p-5 border-b border-slate-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center gap-2">
-              <History className="w-4 h-4 text-teal-700" />
+              <History className="w-3.5 h-3.5 text-teal-700" />
               <h3 className="t-section">
                 {t(lang, 'activityLogSectionTitle')} ({filteredLogs.length})
               </h3>

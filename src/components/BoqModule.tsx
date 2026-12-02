@@ -49,7 +49,7 @@ import { getBoqUnitOptions, getMaterialUnitOptions } from '../utils/categories';
 import { findPartnerProfile, getKnownPartnerNames } from '../utils/partners';
 import { buildBoqItemBrief } from '../utils/briefBuilders';
 import { PartnerPicker } from './PartnerPicker';
-import { FocusedEntryView, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
+import { FocusedEntryView, HeaderAction, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
 import { isBudgetReady } from '../utils/workflowRules';
@@ -118,9 +118,6 @@ export function BoqModule({
   const isDeleteBlocked = useDeleteGuard();
   const gate = useWorkflowGate();
   const budgetReady = isBudgetReady(state);
-  const [infoForm, setInfoForm] = useState<ProjectInfo>(state.projectInfo);
-  const [infoSavedNotice, setInfoSavedNotice] = useState(false);
-  const [showProjectSettings, setShowProjectSettings] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -179,9 +176,6 @@ export function BoqModule({
     assignedSupplierName: '',
   });
 
-  React.useEffect(() => {
-    setInfoForm(state.projectInfo);
-  }, [state.projectInfo]);
 
   const currency = state.projectInfo.currency || 'SAR';
   const allMetrics = computeAllBoqMetrics(state);
@@ -403,13 +397,6 @@ export function BoqModule({
     });
     setAssignModalOpen(false);
     setSelectedIds([]);
-  };
-
-  const handleSaveInfo = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateProjectInfo(infoForm);
-    setInfoSavedNotice(true);
-    setTimeout(() => setInfoSavedNotice(false), 2000);
   };
 
   const openAddBoq = () => {
@@ -1950,191 +1937,44 @@ export function BoqModule({
           </>
         }
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => setShowProjectSettings((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Settings2 className="w-3.5 h-3.5" />
-              <span>
-                {showProjectSettings
-                  ? t(lang, 'hideProjectDetailsBtn')
-                  : t(lang, 'editProjectDetailsBtn')}
-              </span>
-            </button>
-            {onOpenBudgetPolicy && (
-              <button
-                type="button"
-                onClick={onOpenBudgetPolicy}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-800 bg-white border border-teal-200 hover:bg-teal-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <Percent className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'ميزانية المشروع' : 'Project budget'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>
-                {selectedIds.length > 0
-                  ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
-                  : t(lang, 'assignQuickBtn')}
-              </span>
-            </button>
-            {onCreateModuleReport && (() => {
-              const elig = computeReportEligibility(state);
-              return (
-                <ModuleReportsMenu
-                  lang={lang}
-                  items={[
-                    {
-                      id: 'boq-prof',
-                      kind: 'report',
-                      label: lang === 'ar' ? 'تقرير جدول الكميات والربحية' : 'BOQ & Profitability Report',
-                      disabled: !elig.moduleReports.boq_profitability.available,
-                      onSelect: () => onCreateModuleReport('boq_profitability', 'boq'),
-                    },
-                    {
-                      id: 'mat-plan',
-                      kind: 'report',
-                      label: lang === 'ar' ? 'جدول احتياجات المواد' : 'Materials Requirement Plan',
-                      disabled: !elig.moduleReports.materials_plan.available,
-                      onSelect: () => onCreateModuleReport('materials_plan', 'boq'),
-                    },
-                  ]}
-                />
-              );
-            })()}
-            <button
-              onClick={openAddBoq}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t(lang, 'addBoqItem')}</span>
-            </button>
-          </>
+          <HeaderAction
+            icon={UserCheck}
+            onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
+            label={
+              selectedIds.length > 0
+                ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
+                : t(lang, 'assignQuickBtn')
+            }
+          />
+        }
+        primary={<HeaderAction icon={Plus} tone="primary" onClick={openAddBoq} label={t(lang, 'addBoqItem')} />}
+        reports={
+          onCreateModuleReport && (() => {
+            const elig = computeReportEligibility(state);
+            return (
+              <ModuleReportsMenu
+                lang={lang}
+                items={[
+                  {
+                    id: 'boq-prof',
+                    kind: 'report',
+                    label: lang === 'ar' ? 'تقرير جدول الكميات والربحية' : 'BOQ & Profitability Report',
+                    disabled: !elig.moduleReports.boq_profitability.available,
+                    onSelect: () => onCreateModuleReport('boq_profitability', 'boq'),
+                  },
+                  {
+                    id: 'mat-plan',
+                    kind: 'report',
+                    label: lang === 'ar' ? 'جدول احتياجات المواد' : 'Materials Requirement Plan',
+                    disabled: !elig.moduleReports.materials_plan.available,
+                    onSelect: () => onCreateModuleReport('materials_plan', 'boq'),
+                  },
+                ]}
+              />
+            );
+          })()
         }
       />
-
-      {/* Collapsible Project Settings Dossier */}
-      {showProjectSettings && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <form onSubmit={handleSaveInfo} className="p-5 border-t border-slate-200 bg-slate-50/60">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'quotationRef')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.quotationRef}
-                  onChange={(e) => setInfoForm({ ...infoForm, quotationRef: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 font-mono-num"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'projectNameAr')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.projectNameAr}
-                  onChange={(e) => setInfoForm({ ...infoForm, projectNameAr: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'projectNameEn')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.projectNameEn}
-                  onChange={(e) => setInfoForm({ ...infoForm, projectNameEn: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'projectMode')}
-                </label>
-                <select
-                  value={infoForm.projectMode === 'Labor Only' ? 'Labor Only' : 'Supply & Install'}
-                  onChange={(e) =>
-                    setInfoForm({ ...infoForm, projectMode: e.target.value as ProjectMode })
-                  }
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                >
-                  <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
-                  <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'clientName')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.clientName}
-                  onChange={(e) => setInfoForm({ ...infoForm, clientName: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'location')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.location}
-                  onChange={(e) => setInfoForm({ ...infoForm, location: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'siteSupervisor')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.siteSupervisor}
-                  onChange={(e) => setInfoForm({ ...infoForm, siteSupervisor: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {t(lang, 'currency')}
-                </label>
-                <input
-                  type="text"
-                  value={infoForm.currency}
-                  onChange={(e) => setInfoForm({ ...infoForm, currency: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600 font-mono-num"
-                />
-              </div>
-            </div>
-            <div className="mt-4 flex items-center justify-end gap-3">
-              {infoSavedNotice && (
-                <span className="text-xs font-medium text-emerald-700">
-                  {lang === 'ar' ? 'تم الحفظ' : 'Saved'}
-                </span>
-              )}
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{t(lang, 'saveProjectInfo')}</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
 
       {/* Unified BOQ Financial Strip */}
       {(() => {
@@ -2160,10 +2000,18 @@ export function BoqModule({
                 subValue: `${lang === 'ar' ? 'شامل ضريبة 15%' : 'Incl. 15% VAT'}`,
               },
               {
+                label: lang === 'ar' ? 'التكلفة التقديرية (قبل الضريبة)' : 'Estimated cost (excl. VAT)',
+                value: formatCurrency(totalCostExcl, currency),
+                subValue:
+                  totalSellExcl > 0
+                    ? `${round2((totalCostExcl / totalSellExcl) * 100)}% ${lang === 'ar' ? 'من قيمة العقد' : 'of contract value'}`
+                    : undefined,
+              },
+              {
                 label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
                 value: formatCurrency(totalProfitExcl, currency),
                 tone: marginTone,
-                subValue: `${t(lang, 'totalDirectUnitCost')}: ${formatCurrency(totalCostExcl, currency)}`,
+                subValue: `${marginPct}% · ${lang === 'ar' ? 'المستهدف' : 'target'} ${minProfitPct}%`,
               },
             ]}
           />

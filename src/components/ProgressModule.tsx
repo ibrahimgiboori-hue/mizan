@@ -31,10 +31,12 @@ import { PartnerPicker } from './PartnerPicker';
 import { QuickPartnerModal } from './QuickPartnerModal';
 import {
   DetailsViewHeader,
+  HeaderAction,
   FocusedEntryView,
   INPUT_CLS,
   LABEL_CLS,
   LedgerStatStrip,
+  ProjectMeta,
   SectionHeader,
   ViewDetailsButton,
 } from './ui/ArchitecturalKit';
@@ -632,13 +634,12 @@ export function ProgressModule({
   }
 
   const logButton = (
-    <button
+    <HeaderAction
+      icon={Plus}
+      tone="primary"
       onClick={() => gate('log_progress', () => openNewEntry())}
-      className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-    >
-      <Plus className="w-4 h-4" />
-      <span>{t(lang, 'logMeasurement')}</span>
-    </button>
+      label={t(lang, 'logMeasurement')}
+    />
   );
 
   // =====================================================================
@@ -699,22 +700,18 @@ export function ProgressModule({
             setContractorFilter('');
             onSubViewChange('home');
           }}
-          actions={
-            <>
-              <ExportPrintButtons lang={lang} onExport={handleExport} />
-              {focusItem ? (
-                <button
-                  type="button"
-                  onClick={() => gate('log_progress', () => openNewEntry(focusItem.boqItem.id))}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{t(lang, 'logMeasurement')}</span>
-                </button>
-              ) : (
-                logButton
-              )}
-            </>
+          actions={<ExportPrintButtons lang={lang} onExport={handleExport} />}
+          primary={
+            focusItem ? (
+              <HeaderAction
+                icon={Plus}
+                tone="primary"
+                onClick={() => gate('log_progress', () => openNewEntry(focusItem.boqItem.id))}
+                label={t(lang, 'logMeasurement')}
+              />
+            ) : (
+              logButton
+            )
           }
         />
 
@@ -914,72 +911,63 @@ export function ProgressModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'progressTitle')}
+        meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
         actions={
-          <>
-            {onOpenStudio && (
-              <button
-                type="button"
-                title={
-                  reportElig.clientClaim.available
-                    ? undefined
-                    : L('لا توجد بيانات متاحة حالياً', 'No data currently available')
-                }
-                onClick={() => {
-                  if (!reportElig.clientClaim.available) {
-                    toast(L('لا توجد بيانات متاحة حالياً.', 'No data currently available.'), { type: 'info' });
-                    return;
-                  }
-                  onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' });
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                  reportElig.clientClaim.available
-                    ? 'text-teal-900 bg-teal-50 border border-teal-200 hover:bg-teal-100'
-                    : 'text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>{L('مطالبة مالية للمالك', 'Client Financial Claim')}</span>
-              </button>
-            )}
-            {(onCreateModuleReport || onOpenStudio) && (
-              <ModuleReportsMenu
-                lang={lang}
-                items={[
-                  ...(onOpenStudio
-                    ? [
-                        {
-                          id: 'prog-claim',
-                          kind: 'letter' as const,
-                          label: L('مطالبة مالية للمالك (مرحلي / تراكمي)', 'Client Financial Claim (IPC)'),
-                          disabled: !reportElig.clientClaim.available,
-                          onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' }),
-                        },
-                        {
-                          id: 'prog-sub-stmt',
-                          kind: 'letter' as const,
-                          label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
-                          disabled: !reportElig.contractorStatement.available,
-                          onSelect: () => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' }),
-                        },
-                      ]
-                    : []),
-                  ...(onCreateModuleReport
-                    ? [
-                        {
-                          id: 'prog-rpt',
-                          kind: 'report' as const,
-                          label: L('تقرير الإنجاز ومستحقات المقاولين', 'Progress & Payables Report'),
-                          disabled: !reportElig.moduleReports.progress_report.available,
-                          onSelect: () => onCreateModuleReport('progress_report', 'progress'),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            )}
-            {logButton}
-          </>
+          onOpenStudio && (
+            <HeaderAction
+              icon={FileText}
+              disabled={!reportElig.clientClaim.available}
+              title={reportElig.clientClaim.available ? undefined : L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+              onClick={() => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' })}
+              label={L('مطالبة مالية للمالك', 'Client Financial Claim')}
+            />
+          )
         }
+        primary={logButton}
+        reports={
+        (onCreateModuleReport || onOpenStudio) && (
+            <ModuleReportsMenu
+              lang={lang}
+              items={[
+                ...(onOpenStudio
+                  ? [
+                      {
+                        id: 'prog-claim',
+                        kind: 'letter' as const,
+                        label: L('مطالبة مالية للمالك (مرحلي / تراكمي)', 'Client Financial Claim (IPC)'),
+                        disabled: !reportElig.clientClaim.available,
+                        onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' }),
+                      },
+                      {
+                        id: 'prog-sub-stmt',
+                        kind: 'letter' as const,
+                        label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
+                        disabled: !reportElig.contractorStatement.available,
+                        onSelect: () => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' }),
+                      },
+                    ]
+                  : []),
+                ...(onCreateModuleReport
+                  ? [
+                      {
+                        id: 'prog-rpt',
+                        kind: 'report' as const,
+                        label: L('تقرير الإنجاز ومستحقات المقاولين', 'Progress & Payables Report'),
+                        disabled: !reportElig.moduleReports.progress_report.available,
+                        onSelect: () => onCreateModuleReport('progress_report', 'progress'),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )
+        }
+        tabs={[
+          { id: 'items', label: L('حسب البند', 'By item'), count: itemPositions.length },
+          { id: 'contractors', label: L('حسب المقاول', 'By contractor'), count: contractorPositions.length },
+        ]}
+        activeTab={homeTab}
+        onTabChange={(id) => setHomeTab(id as 'items' | 'contractors')}
       />
 
       <QuickPartnerModal
@@ -1015,27 +1003,6 @@ export function ProgressModule({
           },
         ]}
       />
-
-      <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl">
-        {(
-          [
-            ['items', L('حسب البند', 'By item'), itemPositions.length],
-            ['contractors', L('حسب المقاول', 'By contractor'), contractorPositions.length],
-          ] as const
-        ).map(([id, label, count]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setHomeTab(id)}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
-              homeTab === id ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {label}
-            <span className="font-mono-num text-[11px] text-slate-500">({count})</span>
-          </button>
-        ))}
-      </div>
 
       {homeTab === 'items' ? (
         <ItemsProgressTable lang={lang} positions={itemPositions} lateItems={lateItems} onOpen={openItemPage} />

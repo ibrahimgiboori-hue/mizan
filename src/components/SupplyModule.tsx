@@ -34,9 +34,11 @@ import { QuickPartnerModal } from './QuickPartnerModal';
 import {
   DetailsViewHeader,
   FocusedEntryView,
+  HeaderAction,
   INPUT_CLS,
   LABEL_CLS,
   LedgerStatStrip,
+  ProjectMeta,
   SectionHeader,
   ViewDetailsButton,
 } from './ui/ArchitecturalKit';
@@ -918,13 +920,12 @@ export function SupplyModule({
   }
 
   const recordButton = (
-    <button
+    <HeaderAction
+      icon={Plus}
+      tone="primary"
       onClick={() => gate('record_supply', () => openNewEntry())}
-      className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-    >
-      <Plus className="w-4 h-4" />
-      <span>{t(lang, 'recordDelivery')}</span>
-    </button>
+      label={t(lang, 'recordDelivery')}
+    />
   );
 
   // =====================================================================
@@ -974,22 +975,18 @@ export function SupplyModule({
             setMaterialFilter('');
             onSubViewChange('home');
           }}
-          actions={
-            <>
-              <ExportPrintButtons lang={lang} onExport={handleExport} />
-              {focusPos ? (
-                <button
-                  type="button"
-                  onClick={() => gate('record_supply', () => openNewEntry(focusPos.boqItem.id, focusPos.material.id))}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{t(lang, 'recordDelivery')}</span>
-                </button>
-              ) : (
-                recordButton
-              )}
-            </>
+          actions={<ExportPrintButtons lang={lang} onExport={handleExport} />}
+          primary={
+            focusPos ? (
+              <HeaderAction
+                icon={Plus}
+                tone="primary"
+                onClick={() => gate('record_supply', () => openNewEntry(focusPos.boqItem.id, focusPos.material.id))}
+                label={t(lang, 'recordDelivery')}
+              />
+            ) : (
+              recordButton
+            )
           }
         />
 
@@ -1209,84 +1206,61 @@ export function SupplyModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'supplyTitle')}
-        actions={
-          <>
-            {(onCreateModuleReport || onOpenStudio) && (() => {
-              const elig = computeReportEligibility(state);
-              return (
-                <ModuleReportsMenu
-                  lang={lang}
-                  items={[
-                    ...(onCreateModuleReport
-                      ? [
-                          {
-                            id: 'sup-ledger',
-                            kind: 'report' as const,
-                            label: L('تقرير المواد والمعدات والسداد', 'Materials & Equipment Report'),
-                            disabled: !elig.moduleReports.supply_ledger.available,
-                            onSelect: () => onCreateModuleReport('supply_ledger', 'supply'),
-                          },
-                          {
-                            id: 'sup-var',
-                            kind: 'report' as const,
-                            label: L('تقرير فروقات الاستهلاك', 'Consumption Variance Report'),
-                            disabled: !elig.moduleReports.supply_variance.available,
-                            onSelect: () => onCreateModuleReport('supply_variance', 'supply'),
-                          },
-                        ]
-                      : []),
-                    ...(onOpenStudio
-                      ? [
-                          {
-                            id: 'sup-stmt',
-                            kind: 'letter' as const,
-                            label: L('إشعار استحقاق وكشف حساب مورد / مؤجّر', 'Supplier / Lessor Payable Notice'),
-                            disabled: !elig.supplierStatement.available,
-                            onSelect: () => onOpenStudio({ kind: 'supplier_statement', sourceTab: 'supply' }),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              );
-            })()}
-            {activeSection === 'materials' && recordButton}
-          </>
+        meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
+        primary={activeSection === 'materials' ? recordButton : undefined}
+        reports={
+          (onCreateModuleReport || onOpenStudio) && (() => {
+            const elig = computeReportEligibility(state);
+            return (
+              <ModuleReportsMenu
+                lang={lang}
+                items={[
+                  ...(onCreateModuleReport
+                    ? [
+                        {
+                          id: 'sup-ledger',
+                          kind: 'report' as const,
+                          label: L('تقرير المواد والمعدات والسداد', 'Materials & Equipment Report'),
+                          disabled: !elig.moduleReports.supply_ledger.available,
+                          onSelect: () => onCreateModuleReport('supply_ledger', 'supply'),
+                        },
+                        {
+                          id: 'sup-var',
+                          kind: 'report' as const,
+                          label: L('تقرير فروقات الاستهلاك', 'Consumption Variance Report'),
+                          disabled: !elig.moduleReports.supply_variance.available,
+                          onSelect: () => onCreateModuleReport('supply_variance', 'supply'),
+                        },
+                      ]
+                    : []),
+                  ...(onOpenStudio
+                    ? [
+                        {
+                          id: 'sup-stmt',
+                          kind: 'letter' as const,
+                          label: L('إشعار استحقاق وكشف حساب مورد / مؤجّر', 'Supplier / Lessor Payable Notice'),
+                          disabled: !elig.supplierStatement.available,
+                          onSelect: () => onOpenStudio({ kind: 'supplier_statement', sourceTab: 'supply' }),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            );
+          })()
         }
+        tabs={[
+          { id: 'materials', label: L('توريد المواد', 'Materials Supply'), icon: Package, count: supplyMetrics.length },
+          {
+            id: 'equipment',
+            label: L('تأجير المعدات', 'Equipment Rentals'),
+            icon: Wrench,
+            count: `${rentalMetrics.length}${activeRentalsCount > 0 ? ` · ${activeRentalsCount} ${L('بالموقع', 'on site')}` : ''}`,
+          },
+        ]}
+        activeTab={activeSection}
+        onTabChange={(id) => setActiveSection(id as 'materials' | 'equipment')}
       />
-
-      {/* Clean 2-tab switch: Materials Supply vs. Equipment Rentals */}
-      <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl">
-        <button
-          type="button"
-          onClick={() => setActiveSection('materials')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
-            activeSection === 'materials'
-              ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Package className="w-3.5 h-3.5" />
-          <span>{L('توريد المواد', 'Materials Supply')}</span>
-          <span className="font-mono-num text-[11px] text-slate-500">({supplyMetrics.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('equipment')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
-            activeSection === 'equipment'
-              ? 'bg-white text-teal-800 shadow-sm border border-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Wrench className="w-3.5 h-3.5" />
-          <span>{L('تأجير المعدات', 'Equipment Rentals')}</span>
-          <span className="font-mono-num text-[11px] text-teal-700">
-            ({rentalMetrics.length}
-            {activeRentalsCount > 0 ? ` · ${activeRentalsCount} ${L('بالموقع', 'on site')}` : ''})
-          </span>
-        </button>
-      </div>
 
       {activeSection === 'equipment' ? (
         <EquipmentRentalsPanel

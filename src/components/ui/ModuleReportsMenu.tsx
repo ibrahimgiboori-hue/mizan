@@ -45,11 +45,12 @@ export function ModuleReportsMenu({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 h-8 text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
       >
-        <FileText className="w-3.5 h-3.5 text-teal-800" />
+        <FileText className="w-3.5 h-3.5 shrink-0" />
         <span>{label ?? (lang === 'ar' ? 'تقارير وخطابات' : 'Reports & Letters')}</span>
-        <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (

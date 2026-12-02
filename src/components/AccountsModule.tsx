@@ -1807,136 +1807,91 @@ export function AccountsModule({
             </span>
           </>
         }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {(onCreateModuleReport || onOpenStudio) && (() => {
-              const elig = computeReportEligibility(state);
-              return (
-                <ModuleReportsMenu
-                  lang={lang}
-                  items={[
-                    ...(onCreateModuleReport
-                      ? [
-                          {
-                            id: 'accounts-summary',
-                            label: L('ملخص الحسابات والذمم', 'Accounts & Balances Summary'),
-                            kind: 'report' as const,
-                            disabled: !elig.moduleReports.accounts_summary.available,
-                            onSelect: () => onCreateModuleReport('accounts_summary', 'accounts'),
-                          },
-                        ]
-                      : []),
-                    ...(onOpenStudio
-                      ? [
-                          {
-                            id: 'contractor-letter',
-                            label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
-                            kind: 'letter' as const,
-                            disabled: !elig.contractorStatement.available,
-                            onSelect: () =>
-                              onOpenStudio({
-                                kind: 'contractor_statement',
-                                presetParty: activeSubcontractor?.name,
-                                sourceTab: 'accounts',
-                              }),
-                          },
-                          {
-                            id: 'supplier-letter',
-                            label: L('إشعار استحقاق وكشف حساب مورد', 'Supplier Payable Notice'),
-                            kind: 'letter' as const,
-                            disabled: !elig.supplierStatement.available,
-                            onSelect: () =>
-                              onOpenStudio({
-                                kind: 'supplier_statement',
-                                presetParty: activeSupplier?.name,
-                                sourceTab: 'accounts',
-                              }),
-                          },
-                          {
-                            id: 'contractor-recovery',
-                            label: L('مطالبة استرداد من مقاول', 'Recovery Claim to Contractor'),
-                            kind: 'letter' as const,
-                            disabled: !elig.contractorRecoveryClaim.available,
-                            onSelect: () =>
-                              onOpenStudio({
-                                kind: 'contractor_recovery_claim',
-                                presetParty: activeSubcontractor?.name,
-                                sourceTab: 'accounts',
-                              }),
-                          },
-                          {
-                            id: 'supplier-recovery',
-                            label: L('مطالبة استرداد من مورد', 'Recovery Claim to Supplier'),
-                            kind: 'letter' as const,
-                            disabled: !elig.supplierRecoveryClaim.available,
-                            onSelect: () =>
-                              onOpenStudio({
-                                kind: 'supplier_recovery_claim',
-                                presetParty: activeSupplier?.name,
-                                sourceTab: 'accounts',
-                              }),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              );
-            })()}
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountType('subcontractors');
-                  setSelectedPartyName(null);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  accountType === 'subcontractors'
-                    ? 'bg-white text-slate-900 border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <HardHat className="w-3.5 h-3.5" />
-                <span>
-                  {t(lang, 'subcontractorsTab')} ({subcontractorAccounts.length})
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountType('suppliers');
-                  setSelectedPartyName(null);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  accountType === 'suppliers'
-                    ? 'bg-white text-slate-900 border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <PackageCheck className="w-3.5 h-3.5" />
-                <span>
-                  {t(lang, 'suppliersTab')} ({supplierAccounts.length})
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountType('client');
-                  setSelectedPartyName(null);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  accountType === 'client'
-                    ? 'bg-white text-slate-900 border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>
-                  {L('المالك (التحصيلات)', 'Client Collections')} ({clientReceipts.length})
-                </span>
-              </button>
-            </div>
-          </div>
+        reports={
+        (onCreateModuleReport || onOpenStudio) && (() => {
+            const elig = computeReportEligibility(state);
+            return (
+              <ModuleReportsMenu
+                lang={lang}
+                items={[
+                  ...(onCreateModuleReport
+                    ? [
+                        {
+                          id: 'accounts-summary',
+                          label: L('ملخص الحسابات والذمم', 'Accounts & Balances Summary'),
+                          kind: 'report' as const,
+                          disabled: !elig.moduleReports.accounts_summary.available,
+                          onSelect: () => onCreateModuleReport('accounts_summary', 'accounts'),
+                        },
+                      ]
+                    : []),
+                  ...(onOpenStudio
+                    ? [
+                        {
+                          id: 'contractor-letter',
+                          label: L('إشعار استحقاق وكشف حساب مقاول', 'Contractor Payable Notice'),
+                          kind: 'letter' as const,
+                          disabled: !elig.contractorStatement.available,
+                          onSelect: () =>
+                            onOpenStudio({
+                              kind: 'contractor_statement',
+                              presetParty: activeSubcontractor?.name,
+                              sourceTab: 'accounts',
+                            }),
+                        },
+                        {
+                          id: 'supplier-letter',
+                          label: L('إشعار استحقاق وكشف حساب مورد', 'Supplier Payable Notice'),
+                          kind: 'letter' as const,
+                          disabled: !elig.supplierStatement.available,
+                          onSelect: () =>
+                            onOpenStudio({
+                              kind: 'supplier_statement',
+                              presetParty: activeSupplier?.name,
+                              sourceTab: 'accounts',
+                            }),
+                        },
+                        {
+                          id: 'contractor-recovery',
+                          label: L('مطالبة استرداد من مقاول', 'Recovery Claim to Contractor'),
+                          kind: 'letter' as const,
+                          disabled: !elig.contractorRecoveryClaim.available,
+                          onSelect: () =>
+                            onOpenStudio({
+                              kind: 'contractor_recovery_claim',
+                              presetParty: activeSubcontractor?.name,
+                              sourceTab: 'accounts',
+                            }),
+                        },
+                        {
+                          id: 'supplier-recovery',
+                          label: L('مطالبة استرداد من مورد', 'Recovery Claim to Supplier'),
+                          kind: 'letter' as const,
+                          disabled: !elig.supplierRecoveryClaim.available,
+                          onSelect: () =>
+                            onOpenStudio({
+                              kind: 'supplier_recovery_claim',
+                              presetParty: activeSupplier?.name,
+                              sourceTab: 'accounts',
+                            }),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            );
+          })()
         }
+        tabs={[
+          { id: 'subcontractors', label: t(lang, 'subcontractorsTab'), icon: HardHat, count: subcontractorAccounts.length },
+          { id: 'suppliers', label: t(lang, 'suppliersTab'), icon: PackageCheck, count: supplierAccounts.length },
+          { id: 'client', label: L('المالك (التحصيلات)', 'Client Collections'), icon: Building2, count: clientReceipts.length },
+        ]}
+        activeTab={accountType}
+        onTabChange={(id) => {
+          setAccountType(id as 'subcontractors' | 'suppliers' | 'client');
+          setSelectedPartyName(null);
+        }}
       />
 
       {/* Unified Summary KPI Strip */}
@@ -2983,7 +2938,7 @@ export function AccountsModule({
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Wrench className="w-4 h-4 text-teal-700" />
+                    <Wrench className="w-3.5 h-3.5 text-teal-700" />
                     <h4 className="t-sub">
                       {L('تأجير المعدات', 'Equipment Rentals')}
                     </h4>

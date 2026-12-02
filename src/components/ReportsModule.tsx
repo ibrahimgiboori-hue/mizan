@@ -131,6 +131,14 @@ export function ReportsModule({
             </span>
           </>
         }
+        tabs={[
+          { id: 'all', label: L('الكل', 'All') },
+          { id: 'receivable', label: L('مطالبات (لنا)', 'Claims (In)') },
+          { id: 'payable', label: L('استحقاقات (علينا)', 'Payables (Out)') },
+          { id: 'internal', label: L('تقارير داخلية', 'Internal') },
+        ]}
+        activeTab={archiveDirection}
+        onTabChange={(id) => setArchiveDirection(id as typeof archiveDirection)}
       />
 
       {/* ==================== TAB 1: GENERATED REPORTS ARCHIVE ==================== */}
@@ -159,29 +167,6 @@ export function ReportsModule({
                   </option>
                 ))}
               </select>
-              <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
-                {(
-                  [
-                    { id: 'all', label: L('الكل', 'All') },
-                    { id: 'receivable', label: L('مطالبات (لنا)', 'Claims (In)') },
-                    { id: 'payable', label: L('استحقاقات (علينا)', 'Payables (Out)') },
-                    { id: 'internal', label: L('تقارير داخلية', 'Internal') },
-                  ] as const
-                ).map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setArchiveDirection(c.id)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md whitespace-nowrap ${
-                      archiveDirection === c.id
-                        ? 'bg-white text-slate-900 border border-slate-200'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
               {(archiveSearch || archiveSource !== 'all' || archiveDirection !== 'all' || archiveFrom || archiveTo) && (
                 <button
                   type="button"

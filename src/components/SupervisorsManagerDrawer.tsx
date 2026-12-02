@@ -460,7 +460,7 @@ export function SupervisorsManagerDrawer({
           <>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                <Users className="w-4 h-4 text-teal-800" />
+                <Users className="w-3.5 h-3.5 text-teal-800" />
                 <span>
                   {L('المشرفون المسجلون بالمشروع', 'Project Supervisors')} ({supervisors.length})
                 </span>

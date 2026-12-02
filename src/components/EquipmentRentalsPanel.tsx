@@ -454,7 +454,7 @@ export function EquipmentRentalsPanel({
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Wrench className="w-4 h-4 text-teal-800" />
+              <Wrench className="w-3.5 h-3.5 text-teal-800" />
               <span>
                 {L('سجل تأجير المعدات', 'Equipment Rentals Ledger')} ({metrics.length})
               </span>

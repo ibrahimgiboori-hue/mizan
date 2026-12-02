@@ -31,9 +31,11 @@ import { getAllProjectSupervisors, SupervisorsManagerDrawer } from './Supervisor
 import {
   DetailsViewHeader,
   FocusedEntryView,
+  HeaderAction,
   INPUT_CLS,
   LABEL_CLS,
   LedgerStatStrip,
+  ProjectMeta,
   SectionHeader,
   ViewDetailsButton,
 } from './ui/ArchitecturalKit';
@@ -750,33 +752,23 @@ export function PettyCashModule({
     );
   }
 
-  const actionButtons = (
+  const secondaryActions = (
     <>
-      <button
-        type="button"
+      <HeaderAction
+        icon={Users}
         onClick={() => setSupervisorsDrawerOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap"
-      >
-        <Users className="w-3.5 h-3.5" />
-        <span>
-          {L('المشرفون', 'Supervisors')} ({activeSupervisors.length})
-        </span>
-      </button>
-      <button
-        onClick={() => gate('add_expense', () => openNewExpense())}
-        className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg whitespace-nowrap"
-      >
-        <Plus className="w-4 h-4" />
-        <span>{t(lang, 'recordExpense')}</span>
-      </button>
-      <button
-        onClick={() => gate('issue_custody', openNewCustody)}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap"
-      >
-        <Plus className="w-4 h-4" />
-        <span>{t(lang, 'issueCustody')}</span>
-      </button>
+        label={`${L('المشرفون', 'Supervisors')} (${activeSupervisors.length})`}
+      />
+      <HeaderAction icon={Plus} onClick={() => gate('issue_custody', openNewCustody)} label={t(lang, 'issueCustody')} />
     </>
+  );
+  const recordExpenseAction = (
+    <HeaderAction
+      icon={Plus}
+      tone="primary"
+      onClick={() => gate('add_expense', () => openNewExpense())}
+      label={t(lang, 'recordExpense')}
+    />
   );
 
   const statusBadge = (c: PettyCashCustody) => {
@@ -826,9 +818,10 @@ export function PettyCashModule({
           actions={
             <>
               <ExportPrintButtons lang={lang} onExport={handleExport} />
-              {actionButtons}
+              {secondaryActions}
             </>
           }
+          primary={recordExpenseAction}
         />
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -1036,35 +1029,32 @@ export function PettyCashModule({
     <div className="space-y-6">
       <SectionHeader
         title={t(lang, 'pettyCashTitle')}
-        actions={
-          <>
-            {onCreateModuleReport && (
-              <ModuleReportsMenu
-                lang={lang}
-                items={[
-                  {
-                    id: 'petty-report',
-                    label: L('تقرير العهد والمصروفات', 'Petty Cash & Expenses Report'),
-                    kind: 'report',
-                    disabled: !computeReportEligibility(state).moduleReports.petty_cash_report.available,
-                    onSelect: () => onCreateModuleReport('petty_cash_report', 'pettyCash'),
-                  },
-                ]}
-              />
-            )}
-            {actionButtons}
-          </>
+        meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
+        actions={secondaryActions}
+        primary={recordExpenseAction}
+        reports={
+        onCreateModuleReport && (
+            <ModuleReportsMenu
+              lang={lang}
+              items={[
+                {
+                  id: 'petty-report',
+                  label: L('تقرير العهد والمصروفات', 'Petty Cash & Expenses Report'),
+                  kind: 'report',
+                  disabled: !computeReportEligibility(state).moduleReports.petty_cash_report.available,
+                  onSelect: () => onCreateModuleReport('petty_cash_report', 'pettyCash'),
+                },
+              ]}
+            />
+          )
         }
       />
 
       <LedgerStatStrip
         items={[
           { label: t(lang, 'activeCustodyBalance'), value: formatCurrency(summary.activeCustodyRemaining, currency), tone: 'teal' },
-          {
-            label: t(lang, 'issuedAmount'),
-            value: formatCurrency(summary.totalIssuedInclVat, currency),
-            subValue: `${t(lang, 'spentAmount')}: ${formatCurrency(summary.totalSpentInclVat, currency)}`,
-          },
+          { label: t(lang, 'issuedAmount'), value: formatCurrency(summary.totalIssuedInclVat, currency) },
+          { label: t(lang, 'spentAmount'), value: formatCurrency(summary.totalSpentInclVat, currency) },
           {
             label: t(lang, 'statusCarriedForward'),
             value: formatCurrency(summary.totalCarriedForwardInclVat, currency),
