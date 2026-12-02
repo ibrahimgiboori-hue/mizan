@@ -1,4 +1,6 @@
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { t } from '../../i18n';
 import { AlertActionTarget, Language, ProjectState } from '../../types';
 import {
   checkDeletion,
@@ -168,21 +170,47 @@ function GateDialog({
 }
 
 /** Overview line pointing to the next setup step; hidden once setup is complete. */
+const TAB_NAV_KEY: Record<string, string> = {
+  overview: 'navOverview',
+  boq: 'navBoq',
+  supply: 'navSupply',
+  progress: 'navProgress',
+  pettyCash: 'navPettyCash',
+  accounts: 'navAccounts',
+  reports: 'navReports',
+  audit: 'navAudit',
+};
+
+/**
+ * The next setup step, shown on the dashboard. The dashboard only points to
+ * the screen where the step is done; it never starts an entry itself.
+ */
 export function NextStepBar({ state, lang }: { state: ProjectState; lang: Language }) {
   const goToStep = useContext(GoToStepContext);
   const next = nextSetupStep(state);
   if (!next) return null;
   const ar = lang === 'ar';
+  const fix = next.fix;
+  const opensBudget = fix?.intent === 'open_budget';
+  const label = !fix
+    ? ''
+    : opensBudget
+    ? ar
+      ? fix.actionLabelAr
+      : fix.actionLabelEn
+    : `${ar ? 'الانتقال إلى' : 'Go to'} ${t(lang, TAB_NAV_KEY[fix.tab] as Parameters<typeof t>[1])}`;
+  const Arrow = ar ? ArrowLeft : ArrowRight;
   return (
     <div className="no-print bg-white border border-teal-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <span className="text-sm font-semibold text-slate-800">{ar ? next.missingAr : next.missingEn}</span>
-      {next.fix && (
+      {fix && (
         <button
           type="button"
-          onClick={() => goToStep(next)}
-          className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
+          onClick={() => goToStep(opensBudget ? next : { ...next, fix: { ...fix, intent: 'open_tab' } })}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-teal-700 hover:text-teal-900 whitespace-nowrap"
         >
-          {ar ? next.fix.actionLabelAr : next.fix.actionLabelEn}
+          <span>{label}</span>
+          <Arrow className="w-3.5 h-3.5" />
         </button>
       )}
     </div>

@@ -31,6 +31,7 @@ import {
 } from '../types';
 import {
   computeAllBoqMetrics,
+  getDirectCostPct,
   formatCurrency,
   formatNumber,
   getEffectiveLaborUnitRate,
@@ -1978,14 +1979,12 @@ export function BoqModule({
 
       {/* Unified BOQ Financial Strip */}
       {(() => {
-        const minProfitPct = state.projectInfo.budgetPolicy?.minProfitPct ?? 25;
+        // The plan is judged against the materials + labor budget, not the net profit target.
+        const directBudgetPct = getDirectCostPct(state);
         const marginPct = totalSellExcl > 0 ? round2((totalProfitExcl / totalSellExcl) * 100) : 0;
-        const marginTone: 'emerald' | 'violet' | 'red' =
-          totalProfitExcl < 0 || (totalSellExcl > 0 && marginPct < minProfitPct)
-            ? 'red'
-            : totalSellExcl > 0 && marginPct < minProfitPct + 5
-            ? 'violet'
-            : 'emerald';
+        const costPct = totalSellExcl > 0 ? round2((totalCostExcl / totalSellExcl) * 100) : 0;
+        const costTone: 'default' | 'red' = totalSellExcl > 0 && costPct > directBudgetPct + 0.005 ? 'red' : 'default';
+        const marginTone: 'emerald' | 'red' = totalProfitExcl < 0 || costTone === 'red' ? 'red' : 'emerald';
         return (
           <LedgerStatStrip
             items={[
@@ -2000,18 +1999,21 @@ export function BoqModule({
                 subValue: `${lang === 'ar' ? 'شامل ضريبة 15%' : 'Incl. 15% VAT'}`,
               },
               {
-                label: lang === 'ar' ? 'التكلفة التقديرية (قبل الضريبة)' : 'Estimated cost (excl. VAT)',
+                label: `${t(lang, 'estimatedDirectCost')} (${t(lang, 'exclVat')})`,
                 value: formatCurrency(totalCostExcl, currency),
+                tone: costTone,
                 subValue:
                   totalSellExcl > 0
-                    ? `${round2((totalCostExcl / totalSellExcl) * 100)}% ${lang === 'ar' ? 'من قيمة العقد' : 'of contract value'}`
+                    ? lang === 'ar'
+                      ? `${costPct}% · ميزانية المواد والمصنعية ${directBudgetPct}%`
+                      : `${costPct}% · materials and labor budget ${directBudgetPct}%`
                     : undefined,
               },
               {
                 label: `${t(lang, 'expectedProfit')} (${t(lang, 'exclVat')})`,
                 value: formatCurrency(totalProfitExcl, currency),
                 tone: marginTone,
-                subValue: `${marginPct}% · ${lang === 'ar' ? 'المستهدف' : 'target'} ${minProfitPct}%`,
+                subValue: `${marginPct}% ${lang === 'ar' ? 'من قيمة العقد' : 'of contract value'}`,
               },
             ]}
           />

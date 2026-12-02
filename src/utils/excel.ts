@@ -126,7 +126,7 @@ export function exportFullProjectWorkbook(
     { Field: 'summary_totalSellInclVat', Label: 'Total Contract Value (Incl. 15% VAT)', Value: totalSellIncl },
     { Field: 'summary_totalCostExclVat', Label: 'Total Estimated Direct Cost (Excl. VAT)', Value: totalCostExcl },
     { Field: 'summary_totalCostInclVat', Label: 'Total Estimated Direct Cost (Incl. 15% VAT)', Value: totalCostIncl },
-    { Field: 'summary_expectedProfitExclVat', Label: 'Estimated Margin (Excl. VAT)', Value: totalProfitExcl },
+    { Field: 'summary_expectedProfitExclVat', Label: 'Planned gross profit (Excl. VAT)', Value: totalProfitExcl },
     { Field: 'summary_maxPhasePettyCashInclVat', Label: 'Max Allowed Phase Petty Cash (Incl. 15% VAT)', Value: pettySummary.maxPhaseInclVat },
   ];
   XLSX.utils.book_append_sheet(wb, sheetFromRows(sheet1Rows), '1_Project_Info');
@@ -873,7 +873,7 @@ export function exportCustomReport(
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
     const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل الضريبة)' : 'Contract Value Incl. VAT';
     const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل الضريبة)' : 'Total Cost Incl. VAT';
-    const kProfit = lang === 'ar' ? 'الهامش التقديري (قبل الضريبة)' : 'Estimated Margin (excl. VAT)';
+    const kProfit = lang === 'ar' ? 'مجمل الربح المخطط (قبل الضريبة)' : 'Planned gross profit (excl. VAT)';
 
     const masterRows: Record<string, unknown>[] = boqMetrics.map((m) => ({
       [kCode]: m.boqItem.itemCode,

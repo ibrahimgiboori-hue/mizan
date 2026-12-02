@@ -228,13 +228,13 @@ export function buildBoqItemBrief(
         subValue: `${formatNumber(item.contractQty)} ${item.unit}`,
       },
       {
-        label: isAr ? 'التكلفة المباشرة' : 'Direct Cost',
+        label: isAr ? 'التكلفة المباشرة المخططة' : 'Planned direct cost',
         value: formatCurrency(metric.totalDirectCostExclVat, currency),
         subValue: `${metric.costRatioPct.toFixed(1)}%`,
         tone: valueTone,
       },
       {
-        label: isAr ? 'الهامش التقديري' : 'Estimated Margin',
+        label: isAr ? 'مجمل الربح المخطط' : 'Planned gross profit',
         value: formatCurrency(metric.expectedProfitExclVat, currency),
         subValue: `${(100 - metric.costRatioPct).toFixed(1)}%`,
         tone: valueTone,

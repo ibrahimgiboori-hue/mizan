@@ -185,10 +185,6 @@ export function OverviewModule({
             <span className="font-mono-num">
               {t(lang, 'startDate')}: {state.projectInfo.startDate || '—'}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-num">
-              {boqMetrics.length} {lang === 'ar' ? 'بند' : 'BOQ items'}
-            </span>
           </>
         }
         reports={
@@ -267,7 +263,7 @@ export function OverviewModule({
       {budgetSummary.contractValueExclVat > 0 && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
           <BudgetLimitsChart lang={lang} budget={budgetSummary} />
-          <ProgressSupplyChart lang={lang} state={state} alerts={allAlerts} />
+          <ProgressSupplyChart lang={lang} state={state} alerts={allAlerts} onOpenProgress={() => onNavigate('progress')} />
         </div>
       )}
 

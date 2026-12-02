@@ -528,7 +528,9 @@ export type AlertActionIntent =
   | 'add_material'
   | 'manage_supervisors'
   | 'issue_custody'
-  | 'open_budget';
+  | 'open_budget'
+  /** Just open the screen, without starting an entry form. */
+  | 'open_tab';
 
 export interface AlertActionTarget {
   tab: ActiveTab;

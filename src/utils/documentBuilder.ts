@@ -1627,14 +1627,14 @@ function buildModuleReportDocumentRaw(
             label: isAr
               ? budget.isProjectClosed
                 ? 'صافي الربح الفعلي'
-                : 'الهامش التقديري المرتقب'
+                : 'صافي الربح التقديري'
               : budget.isProjectClosed
               ? 'Final Realized Profit'
-              : 'Estimated Margin',
+              : 'Estimated net profit',
             value: formatCurrency(budget.projectedProfitExclVat, currency),
             lines: [
               {
-                label: isAr ? 'نسبة الهامش' : 'Margin %',
+                label: isAr ? 'نسبة صافي الربح' : 'Net margin %',
                 value: `${budget.projectedProfitPct}%`,
               },
               ...(budget.isProjectClosed && budget.releasedSurplusExclVat > 0
@@ -1703,11 +1703,11 @@ function buildModuleReportDocumentRaw(
           tone: 'teal',
         },
         {
-          label: isAr ? 'الهامش التقديري' : 'Estimated Margin',
+          label: isAr ? 'مجمل الربح المخطط' : 'Planned gross profit',
           value: formatCurrency(totalProfitExcl, currency),
           lines: [
             {
-              label: isAr ? 'نسبة الهامش' : 'Margin %',
+              label: isAr ? 'نسبة مجمل الربح' : 'Gross margin %',
               value: totalSellExcl > 0 ? `${round2((totalProfitExcl / totalSellExcl) * 100)}%` : '0%',
             },
           ],
@@ -1726,7 +1726,7 @@ function buildModuleReportDocumentRaw(
             { key: 'unitCost', label: isAr ? 'تكلفة الوحدة' : 'Unit Cost', align: 'end', format: 'currency' },
             { key: 'ratio', label: isAr ? 'التكلفة %' : 'Cost %', align: 'end', format: 'percent' },
             { key: 'totalSell', label: isAr ? 'إجمالي العقد' : 'Total Sell', align: 'end', format: 'currency' },
-            { key: 'profit', label: isAr ? 'الهامش التقديري' : 'Estimated Margin', align: 'end', format: 'currency' },
+            { key: 'profit', label: isAr ? 'مجمل الربح المخطط' : 'Planned gross profit', align: 'end', format: 'currency' },
           ],
           rows: boqMetrics.map((m) => ({
             code: m.boqItem.itemCode,
@@ -1747,7 +1747,7 @@ function buildModuleReportDocumentRaw(
         },
       ],
       grandTotalValue: totalProfitExcl,
-      grandTotalLabel: isAr ? 'إجمالي الهامش التقديري' : 'Total Estimated Margin',
+      grandTotalLabel: isAr ? 'إجمالي مجمل الربح المخطط' : 'Total planned gross profit',
       signatures: defaultSignatures(lang),
     };
   }

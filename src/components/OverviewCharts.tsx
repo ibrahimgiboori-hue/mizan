@@ -119,16 +119,19 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
 }
 
 /**
- * Progress and supply per BOQ item (0–100%), with delay flags from the project alerts.
+ * Overall progress and supply (weighted by value), then only the items that
+ * are behind. The full per-item list lives on the progress screen.
  */
 export function ProgressSupplyChart({
   lang,
   state,
   alerts,
+  onOpenProgress,
 }: {
   lang: Language;
   state: ProjectState;
   alerts: ProjectAlert[];
+  onOpenProgress?: () => void;
 }) {
   const ar = lang === 'ar';
   const metrics = computeAllBoqMetrics(state);
@@ -155,6 +158,22 @@ export function ProgressSupplyChart({
   });
   const lateProgress = rows.filter((r) => r.progressLate).length;
   const lateSupply = rows.filter((r) => r.supplyLate).length;
+  const lateRows = rows.filter((r) => r.progressLate || r.supplyLate);
+  const MAX_ROWS = 5;
+
+  const contractValue = metrics.reduce((sum, m) => sum + m.boqItem.contractQty * m.boqItem.sellRateExclVat, 0);
+  const overallProgress =
+    contractValue > 0
+      ? (metrics.reduce((sum, m) => sum + (m.completionPct / 100) * m.boqItem.contractQty * m.boqItem.sellRateExclVat, 0) /
+          contractValue) *
+        100
+      : 0;
+  const requiredValue = positions.reduce((sum, p) => sum + p.requiredQty * p.material.approvedUnitPriceExclVat, 0);
+  const suppliedValueAll = positions.reduce(
+    (sum, p) => sum + Math.min(p.deliveredQty, p.requiredQty) * p.material.approvedUnitPriceExclVat,
+    0
+  );
+  const overallSupply = requiredValue > 0 ? (suppliedValueAll / requiredValue) * 100 : null;
 
   if (rows.length === 0) return null;
   return (
@@ -187,33 +206,61 @@ export function ProgressSupplyChart({
           ]}
         />
       </div>
-      <div className="space-y-3.5">
-        {rows.map((r) => (
-          <div key={r.id} className="grid grid-cols-[minmax(0,11rem)_1fr] items-center gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-800 truncate" title={r.name}>
-                <span className="font-mono-num text-slate-500">{r.code}</span> {r.name}
-              </div>
-              {(r.progressLate || r.supplyLate) && (
+
+      <div className="grid grid-cols-[minmax(0,11rem)_1fr] items-center gap-3">
+        <div className="text-xs font-bold text-slate-900">{ar ? 'إجمالي المشروع' : 'Whole project'}</div>
+        <div className="space-y-1">
+          <Bar value={overallProgress} color={PROGRESS} label={ar ? `الإنجاز ${overallProgress.toFixed(0)}%` : `Progress ${overallProgress.toFixed(0)}%`} />
+          {overallSupply !== null && (
+            <Bar value={overallSupply} color={SUPPLY} label={ar ? `التوريد ${overallSupply.toFixed(0)}%` : `Supply ${overallSupply.toFixed(0)}%`} />
+          )}
+        </div>
+      </div>
+
+      {lateRows.length > 0 && (
+        <div className="space-y-3.5 pt-3 border-t border-slate-200">
+          <div className="text-xs font-semibold text-slate-500">{ar ? 'البنود المتأخرة' : 'Items behind'}</div>
+          {lateRows.slice(0, MAX_ROWS).map((r) => (
+            <div key={r.id} className="grid grid-cols-[minmax(0,11rem)_1fr] items-center gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-800 truncate" title={r.name}>
+                  <span className="font-mono-num text-slate-500">{r.code}</span> {r.name}
+                </div>
                 <div className="text-[11px] font-semibold text-amber-800 inline-flex items-center gap-1">
                   <Clock className="w-3 h-3" />
                   {[r.progressLate ? (ar ? 'تأخر إنجاز' : 'progress late') : '', r.supplyLate ? (ar ? 'تأخر توريد' : 'supply late') : '']
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
-              )}
+              </div>
+              <div className="space-y-1">
+                <Bar value={r.progress} color={PROGRESS} label={ar ? `الإنجاز ${r.progress.toFixed(0)}%` : `Progress ${r.progress.toFixed(0)}%`} />
+                {r.supply !== null ? (
+                  <Bar value={r.supply} color={SUPPLY} label={ar ? `التوريد ${r.supply.toFixed(0)}%` : `Supply ${r.supply.toFixed(0)}%`} />
+                ) : (
+                  <div className="text-[11px] text-slate-400">{ar ? 'بدون مواد' : 'No materials'}</div>
+                )}
+              </div>
             </div>
-            <div className="space-y-1">
-              <Bar value={r.progress} color={PROGRESS} label={ar ? `الإنجاز ${r.progress.toFixed(0)}%` : `Progress ${r.progress.toFixed(0)}%`} />
-              {r.supply !== null ? (
-                <Bar value={r.supply} color={SUPPLY} label={ar ? `التوريد ${r.supply.toFixed(0)}%` : `Supply ${r.supply.toFixed(0)}%`} />
-              ) : (
-                <div className="text-[11px] text-slate-400">{ar ? 'بدون مواد' : 'No materials'}</div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
+
+      {onOpenProgress && (
+        <button
+          type="button"
+          onClick={onOpenProgress}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900"
+        >
+          {lateRows.length > MAX_ROWS
+            ? ar
+              ? `كل البنود المتأخرة (${lateRows.length}) في الإنجاز`
+              : `All ${lateRows.length} items behind in Progress`
+            : ar
+            ? 'تفاصيل البنود في الإنجاز'
+            : 'Item details in Progress'}
+        </button>
+      )}
     </div>
   );
 }
