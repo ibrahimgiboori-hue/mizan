@@ -61,6 +61,7 @@ import { computeClientCollectionsSummary } from '../utils/settlementLedger';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildProgressBrief } from '../utils/briefBuilders';
+import { NumberInput } from './ui/NumberInput';
 
 interface ProgressModuleProps {
   state: ProjectState;
@@ -554,8 +555,7 @@ export function ProgressModule({
               <label className={LABEL_CLS}>
                 {t(lang, 'newlyExecutedQty')} {item ? `(${item.unit})` : ''}
               </label>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="decimal"
                 step="any"
                 min="0"

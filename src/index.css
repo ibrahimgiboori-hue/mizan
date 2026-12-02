@@ -162,6 +162,11 @@
     letter-spacing: normal;
   }
 
+  /* Number fields type left-to-right digits but sit right-aligned in the Arabic layout */
+  html[dir="rtl"] input[data-numeric] {
+    text-align: right;
+  }
+
   /* Hide the spinner arrows on number inputs (avoids accidental changes) */
   input[type='number']::-webkit-outer-spin-button,
   input[type='number']::-webkit-inner-spin-button {

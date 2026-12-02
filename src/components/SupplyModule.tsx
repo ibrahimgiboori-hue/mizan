@@ -63,6 +63,7 @@ import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildSupplyDeliveryBrief } from '../utils/briefBuilders';
+import { NumberInput } from './ui/NumberInput';
 
 interface SupplyModuleProps {
   state: ProjectState;
@@ -570,8 +571,7 @@ export function SupplyModule({
               <label className={LABEL_CLS}>
                 {t(lang, 'deliveredQty')} {activeMat ? `(${activeMat.unit})` : ''}
               </label>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="decimal"
                 step="any"
                 min="0"
@@ -585,8 +585,7 @@ export function SupplyModule({
             </div>
             <div>
               <label className={LABEL_CLS}>{t(lang, 'actualUnitPrice')}</label>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="decimal"
                 step="any"
                 min="0"
@@ -661,8 +660,7 @@ export function SupplyModule({
                   {L('المدفوع الآن (اختياري)', 'Paid now (optional)')}
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
+                  <NumberInput
                     inputMode="decimal"
                     step="any"
                     min="0"
@@ -814,8 +812,7 @@ export function SupplyModule({
                   <label className={LABEL_CLS}>
                     {t(lang, 'paidAmount')} ({t(lang, 'inclVat')})
                   </label>
-                  <input
-                    type="number"
+                  <NumberInput
                     inputMode="decimal"
                     step="any"
                     min="0"

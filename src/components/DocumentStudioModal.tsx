@@ -43,6 +43,7 @@ import { formatInstallmentLabel } from '../utils/settlementLedger';
 import { INPUT_CLS, LABEL_CLS } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { LuxuryDocumentSheet } from './ui/LuxuryDocumentSheet';
+import { NumberInput } from './ui/NumberInput';
 
 interface DocumentStudioModalProps {
   request: DocumentStudioRequest | null;
@@ -971,8 +972,7 @@ export function DocumentStudioModal({
                               placeholder={L('الوحدة', 'Unit')}
                               className={`${INPUT_CLS} text-xs bg-white`}
                             />
-                            <input
-                              type="number"
+                            <NumberInput
                               min="0"
                               step="any"
                               value={line.qty}
@@ -980,8 +980,7 @@ export function DocumentStudioModal({
                               placeholder={L('الكمية', 'Qty')}
                               className={`${INPUT_CLS} text-xs font-mono-num bg-white`}
                             />
-                            <input
-                              type="number"
+                            <NumberInput
                               min="0"
                               step="any"
                               value={line.unitPrice}

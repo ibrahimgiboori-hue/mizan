@@ -67,6 +67,7 @@ import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { QuickPartnerModal } from './QuickPartnerModal';
+import { NumberInput } from './ui/NumberInput';
 
 interface AccountsModuleProps {
   state: ProjectState;
@@ -1045,8 +1046,7 @@ export function AccountsModule({
                 </button>
               )}
             </div>
-            <input
-              type="number"
+            <NumberInput
               step="0.01"
               min="0.01"
               required
@@ -1389,8 +1389,7 @@ export function AccountsModule({
                 </button>
               )}
             </div>
-            <input
-              type="number"
+            <NumberInput
               step="0.01"
               min="0.01"
               required
@@ -1478,8 +1477,7 @@ export function AccountsModule({
             <label className="block text-xs font-medium text-slate-600 mb-1">
               {t(lang, 'paidAmount')}
             </label>
-            <input
-              type="number"
+            <NumberInput
               step="0.01"
               min="0.01"
               required
@@ -1586,8 +1584,7 @@ export function AccountsModule({
             <div>
               <label className={LABEL_CLS}>{L('المبلغ (شامل الضريبة)', 'Amount (incl. VAT)')}</label>
               <div className="flex gap-1.5">
-                <input
-                  type="number"
+                <NumberInput
                   inputMode="decimal"
                   step="any"
                   min="0"

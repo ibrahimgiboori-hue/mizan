@@ -58,6 +58,7 @@ import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
+import { NumberInput } from './ui/NumberInput';
 
 interface BoqModuleProps {
   state: ProjectState;
@@ -730,8 +731,7 @@ export function BoqModule({
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'contractQty')}
               </label>
-              <input
-                type="number"
+              <NumberInput
                 step="0.01"
                 min="0"
                 required
@@ -746,8 +746,7 @@ export function BoqModule({
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'sellRateExclVat')}
               </label>
-              <input
-                type="number"
+              <NumberInput
                 step="0.01"
                 min="0"
                 required
@@ -802,8 +801,7 @@ export function BoqModule({
                   )
                 )}
               </label>
-              <input
-                type="number"
+              <NumberInput
                 step="0.01"
                 min="0"
                 required
@@ -898,8 +896,7 @@ export function BoqModule({
                       <label className="block text-[11px] text-slate-500 mb-0.5">
                         {t(lang, 'allocatedQtyLabel')}
                       </label>
-                      <input
-                        type="number"
+                      <NumberInput
                         step="0.01"
                         min="0"
                         value={sp.allocatedQty}
@@ -920,8 +917,7 @@ export function BoqModule({
                       <label className="block text-[11px] text-slate-500 mb-0.5">
                         {t(lang, 'laborUnitRate')}
                       </label>
-                      <input
-                        type="number"
+                      <NumberInput
                         step="0.01"
                         min="0"
                         value={sp.laborUnitRate}
@@ -1207,8 +1203,7 @@ export function BoqModule({
                     : t(lang, 'qtyPerBoqUnit')}
                 </label>
                 {matQtyMode === 'total' ? (
-                  <input
-                    type="number"
+                  <NumberInput
                     step="any"
                     min="0"
                     required
@@ -1227,8 +1222,7 @@ export function BoqModule({
                     className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg font-mono-num"
                   />
                 ) : (
-                  <input
-                    type="number"
+                  <NumberInput
                     step="any"
                     min="0"
                     required
@@ -1251,8 +1245,7 @@ export function BoqModule({
                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                   {t(lang, 'approvedUnitPrice')}
                 </label>
-                <input
-                  type="number"
+                <NumberInput
                   step="any"
                   min="0"
                   required
@@ -1527,8 +1520,7 @@ export function BoqModule({
                   <label className="block text-xs text-slate-600 mb-1">
                     {t(lang, 'updateLaborRateOptional')}
                   </label>
-                  <input
-                    type="number"
+                  <NumberInput
                     step="0.01"
                     min="0"
                     value={assignLaborRate}
@@ -1607,8 +1599,7 @@ export function BoqModule({
                             <label className="block text-[11px] text-slate-500 mb-1">
                               {t(lang, 'allocatedQtyLabel')} ({targetItem?.unit})
                             </label>
-                            <input
-                              type="number"
+                            <NumberInput
                               step="0.01"
                               min="0"
                               required
@@ -1629,8 +1620,7 @@ export function BoqModule({
                             <label className="block text-[11px] text-slate-500 mb-1">
                               {t(lang, 'laborUnitRate')}
                             </label>
-                            <input
-                              type="number"
+                            <NumberInput
                               step="0.01"
                               min="0"
                               required

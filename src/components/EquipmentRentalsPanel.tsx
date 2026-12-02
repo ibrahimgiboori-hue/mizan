@@ -41,6 +41,7 @@ import { dateProblem } from '../utils/workflowRules';
 import { useDeleteGuard } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
+import { NumberInput } from './ui/NumberInput';
 
 interface EquipmentRentalsPanelProps {
   state: ProjectState;
@@ -327,8 +328,7 @@ export function EquipmentRentalsPanel({
                   ? L('الإيجار الشهري (قبل الضريبة) *', 'Monthly Rate (Excl. VAT) *')
                   : L('الإيجار اليومي (قبل الضريبة) *', 'Daily Rate (Excl. VAT) *')}
               </label>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="decimal"
                 step="any"
                 min="0"
@@ -629,8 +629,7 @@ export function EquipmentRentalsPanel({
             </div>
             <div>
               <label className={LABEL_CLS}>{L('مبلغ الدفعة (شامل الضريبة)', 'Amount (Incl. VAT)')}</label>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="decimal"
                 step="any"
                 min="0"

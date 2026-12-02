@@ -58,6 +58,7 @@ import { computeReportEligibility } from '../utils/reportEligibility';
 import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildCustodyBrief } from '../utils/briefBuilders';
+import { NumberInput } from './ui/NumberInput';
 
 interface PettyCashModuleProps {
   state: ProjectState;
@@ -420,8 +421,7 @@ export function PettyCashModule({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={LABEL_CLS}>{t(lang, 'issuedAmount')}</label>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="decimal"
                 step="any"
                 min="0"
@@ -678,8 +678,7 @@ export function PettyCashModule({
             <div>
               <label className={LABEL_CLS}>{L('المبلغ', 'Amount')}</label>
               <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="number"
+                <NumberInput
                   inputMode="decimal"
                   step="any"
                   min="0"

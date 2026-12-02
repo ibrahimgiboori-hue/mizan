@@ -14,6 +14,7 @@ import {
 } from '../utils/calculations';
 import { todayLocal } from '../utils/date';
 import { SlideDrawer } from './ui/ArchitecturalKit';
+import { NumberInput } from './ui/NumberInput';
 
 interface BudgetPolicyModalProps {
   open: boolean;
@@ -55,8 +56,7 @@ function Row({
         <span className="font-mono-num text-sm text-slate-700 w-32 text-end">{formatNumber(value)}</span>
         {onChange ? (
           <span className="inline-flex items-center gap-1">
-            <input
-              type="number"
+            <NumberInput
               inputMode="decimal"
               min={0}
               max={100}
