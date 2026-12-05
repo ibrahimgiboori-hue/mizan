@@ -68,7 +68,7 @@ export function ProjectTools({
 
   const items: Array<{ key: string; icon: React.ComponentType<{ className?: string }>; label: string; onClick: () => void }> = [
     { key: 'info', icon: Settings2, label: L('بيانات المشروع', 'Project details'), onClick: run(() => setInfoOpen(true)) },
-    { key: 'budget', icon: Percent, label: L('ميزانية المشروع', 'Project budget'), onClick: run(onOpenBudget) },
+    { key: 'budget', icon: Percent, label: L('ميزانية المشروع', 'Project budget'), onClick: run(() => gate('set_budget', onOpenBudget)) },
     { key: 'terms', icon: ScrollText, label: L('شروط العقد', 'Contract terms'), onClick: run(() => setTermsOpen(true)) },
     {
       key: 'status',

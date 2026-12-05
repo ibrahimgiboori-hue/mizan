@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectState } from '../types';
+import demo20m from '../data/demo-commercial-20m.json';
+import demoQa1 from '../data/demo-qa-1.json';
+import demoQa2 from '../data/demo-qa-2.json';
+import demoQa3 from '../data/demo-qa-3.json';
+import demoQa4 from '../data/demo-qa-4.json';
+import demoQa5 from '../data/demo-qa-5.json';
+import { buildModuleReportDocument } from '../utils/documentBuilder';
+import { computeReportEligibility } from '../utils/reportEligibility';
+import { checkWorkflow } from '../utils/workflowRules';
 import {
+  computeAllBoqMetrics,
   computeBoqItemMetrics,
   computeBudgetControlSummary,
+  computeDirectExpensesSummary,
   computeEquipmentRentalMetrics,
   computePettyCashSummary,
   computeProjectAlerts,
   computeSupplyMetrics,
   getCustodyPosition,
+  getEffectiveBudgetPolicy,
   getEffectiveLaborUnitRate,
   getLaborCeilingRate,
   getLaborCeilingBreakdown,
@@ -585,3 +597,182 @@ describe('VAT summary (invoice basis)', () => {
     expect(computeProjectVatSummary(s, '2026-06-30').inputOnSubcontractors).toBe(company);
   });
 });
+
+describe('direct administrative overhead expenses & ZATCA VAT remittances', () => {
+  it('tracks salaries (VAT-free) and office rent (VAT-inclusive) in overhead bucket, VAT, and cash', () => {
+    const s = project();
+    s.projectInfo.budgetPolicy = {
+      ...getEffectiveBudgetPolicy(s),
+      overheadCapPct: 10,
+      maxTotalCostPct: 80,
+      minProfitPct: 20,
+      approvedAt: '2026-01-01',
+    };
+    s.boqItems[0] = { ...s.boqItems[0], contractQty: 1000, sellRateExclVat: 1000, laborUnitRate: 0 }; // 1,000,000 excl / 1,150,000 incl
+    s.materialRecipes = [];
+    s.progressMeasurements = [
+      { id: 'p1', date: '2026-02-15', boqItemId: 'b1', phaseName: 'M1', subcontractorName: 'A', newlyExecutedQty: 1000, notes: '' },
+    ];
+    s.clientReceipts = [{ id: 'r1', date: '2026-02-20', amountInclVat: 1150000, note: '' }];
+    s.directExpenses = [
+      { id: 'd1', date: '2026-01-28', description: 'Engineer salaries', category: 'engineer_salaries', receiptRef: 'PR1', amountExclVat: 50000, vatMode: 'none', notes: '' },
+      { id: 'd2', date: '2026-02-10', description: 'Office rent', category: 'rent_utilities', receiptRef: 'RN1', amountExclVat: 20000, amountInclVat: 23000, vatMode: 'incl', notes: '' },
+    ];
+    const dir = computeDirectExpensesSummary(s);
+    expect(dir.totalExclVat).toBe(70000);
+    expect(dir.totalVat).toBe(3000);
+    expect(dir.totalInclVat).toBe(73000);
+
+    const budget = computeBudgetControlSummary(s);
+    const overhead = budget.buckets.find((b) => b.key === 'overhead');
+    expect(overhead?.actualAmountExclVat).toBe(70000);
+    expect(overhead?.capAmountExclVat).toBe(100000);
+
+    const vatBefore = computeProjectVatSummary(s, '2026-06-30');
+    expect(vatBefore.inputOnExpenses).toBe(3000);
+    expect(vatBefore.netVat).toBe(150000 - 3000);
+    expect(vatBefore.netRemainingVat).toBe(147000);
+
+    // Remit Q1 VAT to ZATCA
+    s.vatRemittances = [{ id: 'v1', period: '2026-Q1', date: '2026-04-15', amount: 147000, reference: 'SADAD-1', note: '' }];
+    const vatAfter = computeProjectVatSummary(s, '2026-06-30');
+    expect(vatAfter.totalRemittedVat).toBe(147000);
+    expect(vatAfter.netRemainingVat).toBe(0);
+
+    const pos = computeProjectCashPosition(s);
+    expect(pos.cashOutInclVat).toBe(73000 + 147000);
+    expect(pos.netCashInclVat).toBe(1150000 - 220000);
+    const flow = computeProjectCashFlow(s);
+    expect(flow.months.at(-1)?.closingInclVat).toBe(pos.netCashInclVat);
+    const alloc = computeProjectCashAllocation(s);
+    expect(alloc.vatDueInclVat).toBe(0);
+  });
+
+  it('suppresses operational alerts on completed projects while keeping unpaid financial alerts', () => {
+    const s = project();
+    s.projectInfo.projectStatus = 'completed';
+    s.boqItems[0] = { ...s.boqItems[0], laborSubcontractorName: '' };
+    // No operational alert for missing subcontractor when completed
+    expect(computeProjectAlerts(s, '2026-12-05')).toHaveLength(0);
+    // Unpaid invoice still raises a financial alert
+    s.supplyDeliveries = [{
+      id: 'del1', date: '2026-01-10', boqItemId: 'b1', materialId: 'm1',
+      deliveredQty: 10, actualUnitPriceExclVat: 10, supplierName: 'S',
+      isAlternativeSupplier: false, paymentMethod: 'Installments', payments: [], notes: '',
+    }];
+    expect(computeProjectAlerts(s, '2026-12-05').length).toBeGreaterThan(0);
+  });
+});
+
+describe('20M SAR completed demo project (Al Nakheel Complex)', () => {
+  const s = demo20m.state as unknown as ProjectState;
+
+  it('reconciles 20M excl. / 23M incl. contract, margin, VAT, cash, and passes project closure with 0 alerts', () => {
+    const boq = computeAllBoqMetrics(s);
+    expect(boq.reduce((sum, m) => sum + m.totalSellExclVat, 0)).toBe(20000000);
+    expect(boq.reduce((sum, m) => sum + m.totalSellInclVat, 0)).toBe(23000000);
+    expect(checkWorkflow(s, 'close_project').missing).toBeUndefined();
+    expect(computeProjectAlerts(s, '2026-12-05')).toHaveLength(0);
+
+    const budget = computeBudgetControlSummary(s);
+    expect(budget.buckets.every((b) => !b.isExceeded)).toBe(true);
+    expect(budget.buckets.some((b) => b.key === 'overhead')).toBe(true);
+
+    const vat = computeProjectVatSummary(s, '2026-12-05');
+    expect(vat.netRemainingVat).toBe(0);
+
+    const pos = computeProjectCashPosition(s);
+    const flow = computeProjectCashFlow(s);
+    const alloc = computeProjectCashAllocation(s);
+    expect(pos.netCashInclVat).toBe(budget.projectedProfitExclVat);
+    expect(flow.months.at(-1)?.closingInclVat).toBe(pos.netCashInclVat);
+    expect(alloc.vatDueInclVat).toBe(0);
+    expect(alloc.duesExclVat).toBe(0);
+  });
+});
+
+describe('5 iterative QA projects (<= 1M SAR each) & pre-report filtering', () => {
+  const qaDemos = [
+    { key: 'qa1', state: demoQa1.state as unknown as ProjectState, expectedExcl: 600000 },
+    { key: 'qa2', state: demoQa2.state as unknown as ProjectState, expectedExcl: 450000 },
+    { key: 'qa3', state: demoQa3.state as unknown as ProjectState, expectedExcl: 920000 },
+    { key: 'qa4', state: demoQa4.state as unknown as ProjectState, expectedExcl: 780000 },
+    { key: 'qa5', state: demoQa5.state as unknown as ProjectState, expectedExcl: 850000 },
+  ];
+
+  it.each(qaDemos)('$key reconciles contract, margin, VAT, cash, 0 alerts, and completed report eligibility', ({ state, expectedExcl }) => {
+    const boq = computeAllBoqMetrics(state);
+    const totalExcl = boq.reduce((sum, m) => sum + m.totalSellExclVat, 0);
+    expect(totalExcl).toBe(expectedExcl);
+    expect(totalExcl).toBeLessThanOrEqual(1_000_000);
+    expect(checkWorkflow(state, 'close_project').missing).toBeUndefined();
+    expect(computeProjectAlerts(state, '2026-12-05')).toHaveLength(0);
+
+    const vat = computeProjectVatSummary(state, '2026-12-05');
+    expect(Math.abs(vat.netRemainingVat)).toBeLessThanOrEqual(0.05);
+
+    const budget = computeBudgetControlSummary(state);
+    const pos = computeProjectCashPosition(state);
+    const flow = computeProjectCashFlow(state);
+    const alloc = computeProjectCashAllocation(state);
+    expect(Math.abs(pos.netCashInclVat - budget.projectedProfitExclVat)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs((flow.months.at(-1)?.closingInclVat ?? 0) - pos.netCashInclVat)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(alloc.vatDueInclVat)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(alloc.duesExclVat)).toBeLessThanOrEqual(0.05);
+
+    // Completed projects still allow generating executive_summary (with overhead!) and accounts_summary
+    const elig = computeReportEligibility(state);
+    expect(elig.moduleReports.executive_summary.available).toBe(true);
+    expect(elig.moduleReports.accounts_summary.available).toBe(true);
+    const execDoc = buildModuleReportDocument(state, 'ar', 'executive_summary', 'overview', 'RPT-TEST');
+    expect(execDoc.kpis.length).toBeGreaterThan(0);
+    expect(execDoc.tables.some((tbl) => (tbl.title ?? '').includes('الميزانية'))).toBe(true);
+  });
+
+  it('applies multi-dimensional pre-report filters (scope, date, supplier, phase, summary mode)', () => {
+    const qa3 = demoQa3.state as unknown as ProjectState;
+    const baseFilter = {
+      specificDate: '',
+      dateFrom: '',
+      dateTo: '',
+      boqItemId: '',
+      supplierName: '',
+      subcontractorName: '',
+    };
+
+    // Filter supply ledger by supplier + summary mode
+    const supDoc = buildModuleReportDocument(qa3, 'ar', 'supply_ledger', 'supply', 'RPT-SUP', {
+      ...baseFilter,
+      supplierName: 'مصنع الشرقية للإيبوكسي والعزل',
+      detailLevel: 'summary',
+    });
+    expect(supDoc.subtitle).toContain('مصنع الشرقية للإيبوكسي والعزل');
+    expect(supDoc.subtitle).toContain('عرض ملخص');
+
+    // Filter petty cash to direct overhead only
+    const directOnly = buildModuleReportDocument(qa3, 'ar', 'petty_cash_report', 'pettyCash', 'RPT-DIR', {
+      ...baseFilter,
+      expenseScope: 'direct',
+    });
+    expect(directOnly.subtitle).toContain('المصاريف المباشرة');
+    expect(directOnly.tables.every((tbl) => !(tbl.title ?? '').includes('تفاصيل فواتير العهد'))).toBe(true);
+
+    // Filter progress report by phase
+    const phaseDoc = buildModuleReportDocument(qa3, 'ar', 'progress_report', 'progress', 'RPT-PRG', {
+      ...baseFilter,
+      phaseName: 'المستخلص الأول',
+    });
+    expect(phaseDoc.subtitle).toContain('المستخلص الأول');
+    expect(phaseDoc.tables[0]?.rows.length).toBe(1);
+
+    // Filter BOQ profitability by scopeType on qa5 (which has both Supply & Install and Labor Only)
+    const qa5 = demoQa5.state as unknown as ProjectState;
+    const laborOnlyBoq = buildModuleReportDocument(qa5, 'ar', 'boq_profitability', 'boq', 'RPT-BOQ', {
+      ...baseFilter,
+      scopeType: 'Labor Only',
+    });
+    expect(laborOnlyBoq.subtitle).toContain('مصنعية فقط');
+    expect(laborOnlyBoq.tables[0]?.rows.length).toBe(1);
+  });
+});
+

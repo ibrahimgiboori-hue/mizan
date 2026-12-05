@@ -1,0 +1,1806 @@
+{
+  "state": {
+    "projectInfo": {
+      "projectNameAr": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر",
+      "projectNameEn": "QA Project 4: Specialty Medical Clinic Fit-Out — Khobar",
+      "clientName": "مجموعة العناية الطبية التخصصية",
+      "location": "الخبر — طريق الملك فيصل",
+      "quotationRef": "QA4-2026-004",
+      "startDate": "2026-04-15",
+      "siteSupervisor": "م. سلمان القحطاني",
+      "currency": "SAR",
+      "vatRate": 0.15,
+      "companyNameAr": "مؤسسة اركان المكان",
+      "companyNameEn": "Arkan Al Makan Est.",
+      "projectMode": "Supply & Install",
+      "projectStatus": "completed",
+      "budgetPolicy": {
+        "minProfitPct": 21,
+        "maxTotalCostPct": 79,
+        "materialsCapPct": 36,
+        "laborCapPct": 28,
+        "equipmentCapPct": 2,
+        "pettyCashCapPct": 4,
+        "overheadCapPct": 9,
+        "otherCapPct": 0,
+        "approvedAt": "2026-04-15T09:00:00.000Z"
+      }
+    },
+    "boqItems": [
+      {
+        "id": "qa4-b1",
+        "itemCode": "CL-01",
+        "descriptionAr": "قواطع جبسمبورد مقاومة للرطوبة وعازلة للصوت",
+        "descriptionEn": "Acoustic & Moisture-Resistant Drywall Partitions",
+        "scopeType": "Supply & Install",
+        "unit": "م2",
+        "contractQty": 600,
+        "sellRateExclVat": 300,
+        "laborUnitRate": 80,
+        "laborSubcontractorName": "مقاولات ديكور العصر",
+        "primarySupplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+        "pettyCashUnitAllowance": 0,
+        "laborSplits": [
+          {
+            "id": "qa4-ls1",
+            "subcontractorName": "مقاولات ديكور العصر",
+            "allocatedQty": 420,
+            "laborUnitRate": 80
+          },
+          {
+            "id": "qa4-ls2",
+            "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+            "allocatedQty": 180,
+            "laborUnitRate": 80
+          }
+        ]
+      },
+      {
+        "id": "qa4-b2",
+        "itemCode": "CL-02",
+        "descriptionAr": "أرضيات فينيل طبي مضاد للبكتيريا",
+        "descriptionEn": "Anti-Bacterial Medical Vinyl Flooring",
+        "scopeType": "Supply & Install",
+        "unit": "م2",
+        "contractQty": 500,
+        "sellRateExclVat": 320,
+        "laborUnitRate": 70,
+        "laborSubcontractorName": "مقاولات ديكور العصر",
+        "primarySupplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa4-b3",
+        "itemCode": "CL-03",
+        "descriptionAr": "تكييف مخفي وتهوية غرف العيادات والكهرباء",
+        "descriptionEn": "Concealed HVAC & Medical Electrical Works",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 280000,
+        "laborUnitRate": 82000,
+        "laborSubcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "primarySupplierName": "شركة التقنية للتكييف والكهرباء",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa4-b4",
+        "itemCode": "CL-04",
+        "descriptionAr": "كاونتر استقبال وخزائن عيادات مخصصة",
+        "descriptionEn": "Reception Counter & Custom Clinic Cabinetry",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 160000,
+        "laborUnitRate": 48000,
+        "laborSubcontractorName": "مقاولات ديكور العصر",
+        "primarySupplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+        "pettyCashUnitAllowance": 0
+      }
+    ],
+    "materialRecipes": [
+      {
+        "id": "qa4-m1",
+        "boqItemId": "qa4-b1",
+        "materialName": "ألواح جبس صوتي وصوف صخري وقطاعات",
+        "unit": "م2",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 95,
+        "assignedSupplierName": "مؤسسة التجهيزات الطبية والمعمارية"
+      },
+      {
+        "id": "qa4-m2",
+        "boqItemId": "qa4-b2",
+        "materialName": "رولات فينيل طبي ألماني + لحام حراري",
+        "unit": "م2",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 120,
+        "assignedSupplierName": "مؤسسة التجهيزات الطبية والمعمارية"
+      },
+      {
+        "id": "qa4-m3",
+        "boqItemId": "qa4-b3",
+        "materialName": "مكيفات مخفي ودكت معزول ولوحات كهرباء",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 112000,
+        "assignedSupplierName": "شركة التقنية للتكييف والكهرباء"
+      },
+      {
+        "id": "qa4-m4",
+        "boqItemId": "qa4-b4",
+        "materialName": "أخشاب مقاومة وكوريان للأسطح الطبية",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 48000,
+        "assignedSupplierName": "مؤسسة التجهيزات الطبية والمعمارية"
+      }
+    ],
+    "supplyDeliveries": [
+      {
+        "id": "qa4-del1",
+        "date": "2026-05-05",
+        "boqItemId": "qa4-b1",
+        "materialId": "qa4-m1",
+        "supplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+        "isAlternativeSupplier": false,
+        "orderId": "qa4-rfq1",
+        "orderLineId": "qa4-pl1",
+        "deliveredQty": 600,
+        "actualUnitPriceExclVat": 95,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa4-sp1",
+            "date": "2026-05-15",
+            "amountInclVat": 65550,
+            "note": "سداد مواد القواطع"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "qa4-del2",
+        "date": "2026-05-20",
+        "boqItemId": "qa4-b3",
+        "materialId": "qa4-m3",
+        "supplierName": "شركة التقنية للتكييف والكهرباء",
+        "isAlternativeSupplier": false,
+        "orderId": "qa4-rfq2",
+        "orderLineId": "qa4-pl4",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 112000,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "qa4-sp2",
+            "date": "2026-05-25",
+            "amountInclVat": 64400,
+            "note": "دفعة أولى 50%"
+          },
+          {
+            "id": "qa4-sp3",
+            "date": "2026-08-12",
+            "amountInclVat": 64400,
+            "note": "دفعة نهائية بعد الاختبار"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "qa4-del3",
+        "date": "2026-07-10",
+        "boqItemId": "qa4-b2",
+        "materialId": "qa4-m2",
+        "supplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+        "isAlternativeSupplier": false,
+        "orderId": "qa4-rfq1",
+        "orderLineId": "qa4-pl2",
+        "deliveredQty": 500,
+        "actualUnitPriceExclVat": 120,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa4-sp4",
+            "date": "2026-07-20",
+            "amountInclVat": 69000,
+            "note": "سداد الفينيل الطبي"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "qa4-del4",
+        "date": "2026-09-02",
+        "boqItemId": "qa4-b4",
+        "materialId": "qa4-m4",
+        "supplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+        "isAlternativeSupplier": false,
+        "orderId": "qa4-rfq1",
+        "orderLineId": "qa4-pl3",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 48000,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa4-sp5",
+            "date": "2026-09-12",
+            "amountInclVat": 55200,
+            "note": "سداد مواد الكاونتر والخزائن"
+          }
+        ],
+        "notes": ""
+      }
+    ],
+    "procurementRequests": [
+      {
+        "id": "qa4-rfq1",
+        "requestNo": "RFQ-QA4-001",
+        "date": "2026-04-18",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+            "date": "2026-04-18",
+            "revision": 1
+          }
+        ],
+        "notes": "مواد التشطيبات الطبية والنجارة",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa4-pl1",
+            "boqItemId": "qa4-b1",
+            "materialId": "qa4-m1",
+            "qty": 600,
+            "specs": "معتمد طبياً",
+            "unitPriceExclVat": 95
+          },
+          {
+            "id": "qa4-pl2",
+            "boqItemId": "qa4-b2",
+            "materialId": "qa4-m2",
+            "qty": 500,
+            "specs": "مضاد للبكتيريا",
+            "unitPriceExclVat": 120
+          },
+          {
+            "id": "qa4-pl3",
+            "boqItemId": "qa4-b4",
+            "materialId": "qa4-m4",
+            "qty": 1,
+            "specs": "كوريان طبي",
+            "unitPriceExclVat": 48000
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA4-001",
+          "date": "2026-04-20",
+          "supplierName": "مؤسسة التجهيزات الطبية والمعمارية",
+          "terms": "سداد مع كل دفعة توريد",
+          "lines": [
+            {
+              "id": "qa4-pl1",
+              "boqItemId": "qa4-b1",
+              "materialId": "qa4-m1",
+              "qty": 600,
+              "specs": "معتمد طبياً",
+              "unitPriceExclVat": 95
+            },
+            {
+              "id": "qa4-pl2",
+              "boqItemId": "qa4-b2",
+              "materialId": "qa4-m2",
+              "qty": 500,
+              "specs": "مضاد للبكتيريا",
+              "unitPriceExclVat": 120
+            },
+            {
+              "id": "qa4-pl3",
+              "boqItemId": "qa4-b4",
+              "materialId": "qa4-m4",
+              "qty": 1,
+              "specs": "كوريان طبي",
+              "unitPriceExclVat": 48000
+            }
+          ],
+          "closedDate": "2026-09-25"
+        }
+      },
+      {
+        "id": "qa4-rfq2",
+        "requestNo": "RFQ-QA4-002",
+        "date": "2026-04-22",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "شركة التقنية للتكييف والكهرباء",
+            "date": "2026-04-22",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد أجهزة التكييف ولوحات الكهرباء",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa4-pl4",
+            "boqItemId": "qa4-b3",
+            "materialId": "qa4-m3",
+            "qty": 1,
+            "specs": "انفرتر هادئ",
+            "unitPriceExclVat": 112000
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA4-002",
+          "date": "2026-04-24",
+          "supplierName": "شركة التقنية للتكييف والكهرباء",
+          "terms": "50% عند التوريد و50% بعد الاختبار",
+          "lines": [
+            {
+              "id": "qa4-pl4",
+              "boqItemId": "qa4-b3",
+              "materialId": "qa4-m3",
+              "qty": 1,
+              "specs": "انفرتر هادئ",
+              "unitPriceExclVat": 112000
+            }
+          ],
+          "closedDate": "2026-08-15"
+        }
+      }
+    ],
+    "equipmentRentals": [],
+    "progressMeasurements": [
+      {
+        "id": "qa4-pr1",
+        "date": "2026-06-01",
+        "boqItemId": "qa4-b1",
+        "subcontractorName": "مقاولات ديكور العصر",
+        "phaseName": "المستخلص 1",
+        "newlyExecutedQty": 420,
+        "notes": "تركيب هياكل وألواح القواطع"
+      },
+      {
+        "id": "qa4-pr2",
+        "date": "2026-06-01",
+        "boqItemId": "qa4-b1",
+        "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "phaseName": "المستخلص 1",
+        "newlyExecutedQty": 180,
+        "notes": "تمديدات وتأسيسات داخل القواطع"
+      },
+      {
+        "id": "qa4-pr3",
+        "date": "2026-07-25",
+        "boqItemId": "qa4-b3",
+        "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "phaseName": "المستخلص 2",
+        "newlyExecutedQty": 0.7,
+        "notes": "تركيب الدكت والمكيفات 70%"
+      },
+      {
+        "id": "qa4-pr4",
+        "date": "2026-08-30",
+        "boqItemId": "qa4-b2",
+        "subcontractorName": "مقاولات ديكور العصر",
+        "phaseName": "المستخلص 3",
+        "newlyExecutedQty": 500,
+        "notes": "تركيب ولحام الفينيل الطبي 100%"
+      },
+      {
+        "id": "qa4-pr5",
+        "date": "2026-08-30",
+        "boqItemId": "qa4-b3",
+        "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "phaseName": "المستخلص 3",
+        "newlyExecutedQty": 0.3,
+        "notes": "اختبار وتشغيل التكييف والكهرباء 100%"
+      },
+      {
+        "id": "qa4-pr6",
+        "date": "2026-10-10",
+        "boqItemId": "qa4-b4",
+        "subcontractorName": "مقاولات ديكور العصر",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 1,
+        "notes": "تركيب الاستقبال وخزائن العيادات 100%"
+      }
+    ],
+    "pettyCashCustodies": [
+      {
+        "id": "qa4-c1",
+        "custodyRef": "PC-QA4-01",
+        "date": "2026-04-20",
+        "supervisorName": "م. سلمان القحطاني",
+        "issuedAmountInclVat": 12000,
+        "status": "Settled",
+        "settledAmountInclVat": 9200,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 2800,
+        "settlementDate": "2026-07-14",
+        "notes": "عهدة المرحلة الأولى (مصفّاة عند تسليم العهدة)"
+      },
+      {
+        "id": "qa4-c2",
+        "custodyRef": "PC-QA4-02",
+        "date": "2026-07-16",
+        "supervisorName": "م. ياسر الشهري",
+        "issuedAmountInclVat": 12000,
+        "status": "Settled",
+        "settledAmountInclVat": 11500,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 500,
+        "settlementDate": "2026-10-16",
+        "notes": "عهدة مرحلة التسليم النهائي"
+      }
+    ],
+    "pettyCashExpenses": [
+      {
+        "id": "qa4-pe1",
+        "custodyId": "qa4-c1",
+        "date": "2026-05-18",
+        "description": "مستلزمات عزل وتغليف موقع",
+        "category": "مصاريف الموقع",
+        "receiptRef": "R-401",
+        "amountExclVat": 8000,
+        "vatMode": "excl",
+        "notes": ""
+      },
+      {
+        "id": "qa4-pe2",
+        "custodyId": "qa4-c2",
+        "date": "2026-09-18",
+        "description": "تنظيف وتعقيم طبي قبل التسليم",
+        "category": "مصاريف الموقع",
+        "receiptRef": "R-402",
+        "amountExclVat": 10000,
+        "vatMode": "excl",
+        "notes": ""
+      }
+    ],
+    "directExpenses": [
+      {
+        "id": "qa4-de1",
+        "date": "2026-05-01",
+        "description": "راتب مهندس الموقع — أبريل/مايو",
+        "category": "رواتب المهندسين",
+        "payee": "م. سلمان القحطاني",
+        "receiptRef": "PAY-401",
+        "amountExclVat": 9500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa4-de2",
+        "date": "2026-06-01",
+        "description": "راتب مهندس الموقع — يونيو",
+        "category": "رواتب المهندسين",
+        "payee": "م. سلمان القحطاني",
+        "receiptRef": "PAY-402",
+        "amountExclVat": 9500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa4-de3",
+        "date": "2026-07-01",
+        "description": "راتب مهندس الموقع — يوليو",
+        "category": "رواتب المهندسين",
+        "payee": "م. سلمان القحطاني",
+        "receiptRef": "PAY-403",
+        "amountExclVat": 9500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa4-de4",
+        "date": "2026-08-01",
+        "description": "راتب مهندس الموقع — أغسطس",
+        "category": "رواتب المهندسين",
+        "payee": "م. ياسر الشهري",
+        "receiptRef": "PAY-404",
+        "amountExclVat": 9500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa4-de5",
+        "date": "2026-09-01",
+        "description": "راتب مهندس الموقع — سبتمبر",
+        "category": "رواتب المهندسين",
+        "payee": "م. ياسر الشهري",
+        "receiptRef": "PAY-405",
+        "amountExclVat": 9500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa4-de6",
+        "date": "2026-10-15",
+        "description": "راتب مهندس الموقع — أكتوبر",
+        "category": "رواتب المهندسين",
+        "payee": "م. ياسر الشهري",
+        "receiptRef": "PAY-406",
+        "amountExclVat": 6500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa4-de7",
+        "date": "2026-05-10",
+        "description": "إيجار مكتب مشروع مؤقت + فواتير كهرباء",
+        "category": "إيجارات وفواتير",
+        "payee": "مجمع الخبر للأعمال",
+        "receiptRef": "RNT-401",
+        "amountExclVat": 12000,
+        "vatMode": "excl",
+        "notes": "خاضع لضريبة 15%"
+      }
+    ],
+    "vatRemittances": [
+      {
+        "id": "vat-qa4-2026-Q3",
+        "period": "2026-Q3",
+        "date": "2026-10-12",
+        "amount": 22200,
+        "reference": "SADAD-QA4-2026-Q3",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q3"
+      },
+      {
+        "id": "vat-qa4-2026-Q4",
+        "period": "2026-Q4",
+        "date": "2026-10-20",
+        "amount": 16800,
+        "reference": "SADAD-QA4-2026-Q4",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q4"
+      }
+    ],
+    "variationOrders": [],
+    "supervisors": [
+      {
+        "id": "supv-qa4-1",
+        "name": "م. سلمان القحطاني",
+        "mobile": "0544005001",
+        "roleTitle": "مهندس موقع (المرحلة الأولى)",
+        "status": "cleared",
+        "joinedDate": "2026-04-15",
+        "clearanceDate": "2026-07-15",
+        "finalClearanceDate": "2026-07-15",
+        "clearanceStage": "final",
+        "returnedAmountInclVat": 2800,
+        "notes": "سلّم المشروع للمهندس البديل وأخلي طرفه"
+      },
+      {
+        "id": "supv-qa4-2",
+        "name": "م. ياسر الشهري",
+        "mobile": "0544005002",
+        "roleTitle": "مهندس موقع (التسليم النهائي)",
+        "status": "cleared",
+        "joinedDate": "2026-07-15",
+        "clearanceDate": "2026-10-18",
+        "finalClearanceDate": "2026-10-18",
+        "clearanceStage": "final",
+        "returnedAmountInclVat": 500,
+        "notes": "صفّى العهدة النهائية بالكامل"
+      }
+    ],
+    "subcontractorPayments": [
+      {
+        "id": "qa4-subp1",
+        "date": "2026-06-08",
+        "subcontractorName": "مقاولات ديكور العصر",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 38640,
+        "note": "سداد القواطع"
+      },
+      {
+        "id": "qa4-subp2",
+        "date": "2026-09-05",
+        "subcontractorName": "مقاولات ديكور العصر",
+        "phaseName": "المستخلص 3",
+        "amountInclVat": 40250,
+        "note": "سداد الفينيل"
+      },
+      {
+        "id": "qa4-subp3",
+        "date": "2026-10-15",
+        "subcontractorName": "مقاولات ديكور العصر",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 55200,
+        "note": "سداد الاستقبال والخزائن"
+      },
+      {
+        "id": "qa4-subp4",
+        "date": "2026-06-08",
+        "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 16560,
+        "note": "سداد تأسيس القواطع"
+      },
+      {
+        "id": "qa4-subp5",
+        "date": "2026-08-01",
+        "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 66010,
+        "note": "سداد التكييف 70%"
+      },
+      {
+        "id": "qa4-subp6",
+        "date": "2026-09-06",
+        "subcontractorName": "شركة تيار للأعمال الكهروميكانيكية",
+        "phaseName": "المستخلص 3",
+        "amountInclVat": 28290,
+        "note": "تسوية التشغيل 100%"
+      }
+    ],
+    "clientReceipts": [
+      {
+        "id": "qa4-cr1",
+        "date": "2026-06-05",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 207000,
+        "note": "تحصيل المستخلص 1"
+      },
+      {
+        "id": "qa4-cr2",
+        "date": "2026-07-30",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 225400,
+        "note": "تحصيل المستخلص 2"
+      },
+      {
+        "id": "qa4-cr3",
+        "date": "2026-09-04",
+        "phaseName": "المستخلص 3",
+        "amountInclVat": 280600,
+        "note": "تحصيل المستخلص 3"
+      },
+      {
+        "id": "qa4-cr4",
+        "date": "2026-10-16",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 184000,
+        "note": "تحصيل المستخلص الختامي"
+      }
+    ],
+    "projectPartnerNames": {
+      "subcontractors": [
+        "مقاولات ديكور العصر",
+        "شركة تيار للأعمال الكهروميكانيكية"
+      ],
+      "suppliers": [
+        "مؤسسة التجهيزات الطبية والمعمارية",
+        "شركة التقنية للتكييف والكهرباء"
+      ]
+    },
+    "partners": [
+      {
+        "id": "p-qa4-sup1",
+        "name": "مؤسسة التجهيزات الطبية والمعمارية",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0504445501"
+      },
+      {
+        "id": "p-qa4-sup2",
+        "name": "شركة التقنية للتكييف والكهرباء",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0504445502"
+      },
+      {
+        "id": "p-qa4-sub1",
+        "name": "مقاولات ديكور العصر",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0554445503"
+      },
+      {
+        "id": "p-qa4-sub2",
+        "name": "شركة تيار للأعمال الكهروميكانيكية",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0554445504"
+      }
+    ],
+    "companyProfile": {
+      "tradeNameAr": "مؤسسة اركان المكان",
+      "tradeNameEn": "Arkan Al Makan Est.",
+      "companyCode": "ARK",
+      "crNumber": "7042008503",
+      "vatNumber": "",
+      "nationalAddress": "",
+      "generalManager": "",
+      "bankName": "مصرف الراجحي",
+      "beneficiaryName": "مؤسسة اركان المكان",
+      "accountNumber": "344000010006080596653",
+      "iban": "SA7180000344608010596653"
+    }
+  },
+  "generatedReports": [
+    {
+      "id": "doc-1796461852674-zjam",
+      "refNumber": "RPT-QA4-001",
+      "kind": "executive_summary",
+      "category": "report",
+      "sourceTab": "overview",
+      "createdAt": "2026-12-05T09:10:52.674Z",
+      "issueDate": "2026-10-20",
+      "lang": "ar",
+      "title": "التقرير التنفيذي الشامل للمشروع",
+      "subtitle": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر · QA4-2026-004 · مجموعة العناية الطبية التخصصية",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر",
+      "quotationRef": "QA4-2026-004",
+      "senderName": "مؤسسة اركان المكان",
+      "recipientName": "مجموعة العناية الطبية التخصصية",
+      "kpis": [
+        {
+          "label": "إجمالي العقد",
+          "value": "897,000.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "117,000.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "780,000.00 SAR"
+            }
+          ]
+        },
+        {
+          "label": "إجمالي التكاليف الفعلية",
+          "value": "660,100.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "86,100.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "574,000.00 SAR"
+            }
+          ],
+          "tone": "default"
+        },
+        {
+          "label": "نسبة الإنجاز حتى تاريخه",
+          "value": "100%",
+          "tone": "teal"
+        },
+        {
+          "label": "صافي الهامش الفعلي",
+          "value": "206,000.00 SAR",
+          "lines": [
+            {
+              "label": "نسبة صافي الهامش",
+              "value": "26.41%"
+            },
+            {
+              "label": "فائض تكاليف محرّر",
+              "value": "+42,200.00 SAR"
+            }
+          ],
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تسوية الميزانية والتكاليف الفعلية (مشروع مغلق)",
+          "columns": [
+            {
+              "key": "bucket",
+              "label": "بند التكلفة",
+              "align": "start"
+            },
+            {
+              "key": "budget",
+              "label": "المخصص بالميزانية",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "actual",
+              "label": "المسجل / الفعلي",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "reserved",
+              "label": "الفائض المحرّر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "overrun",
+              "label": "التجاوز",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "bucket": "المواد والتوريدات",
+              "budget": 280800,
+              "actual": 277000,
+              "reserved": 3800,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصنعية والمقاولين",
+              "budget": 218400,
+              "actual": 213000,
+              "reserved": 5400,
+              "overrun": 0
+            },
+            {
+              "bucket": "تأجير المعدات",
+              "budget": 15600,
+              "actual": 0,
+              "reserved": 15600,
+              "overrun": 0
+            },
+            {
+              "bucket": "العهد التشغيلية",
+              "budget": 31200,
+              "actual": 18000,
+              "reserved": 13200,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصاريف الإدارية والرواتب",
+              "budget": 70200,
+              "actual": 66000,
+              "reserved": 4200,
+              "overrun": 0
+            }
+          ],
+          "totalsRow": {
+            "bucket": "إجمالي التكاليف",
+            "budget": 616200,
+            "actual": 574000,
+            "reserved": 42200,
+            "overrun": 0
+          }
+        },
+        {
+          "title": "ملخص بنود العقد والتكلفة المباشرة والإنجاز",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "الوصف",
+              "align": "start"
+            },
+            {
+              "key": "sell",
+              "label": "قيمة العقد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "cost",
+              "label": "التكلفة المباشرة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "profit",
+              "label": "فائض البند المباشر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            }
+          ],
+          "rows": [
+            {
+              "code": "CL-01",
+              "desc": "قواطع جبسمبورد مقاومة للرطوبة وعازلة للصوت",
+              "sell": 180000,
+              "cost": 105000,
+              "profit": 75000,
+              "pct": 100
+            },
+            {
+              "code": "CL-02",
+              "desc": "أرضيات فينيل طبي مضاد للبكتيريا",
+              "sell": 160000,
+              "cost": 95000,
+              "profit": 65000,
+              "pct": 100
+            },
+            {
+              "code": "CL-03",
+              "desc": "تكييف مخفي وتهوية غرف العيادات والكهرباء",
+              "sell": 280000,
+              "cost": 194000,
+              "profit": 86000,
+              "pct": 100
+            },
+            {
+              "code": "CL-04",
+              "desc": "كاونتر استقبال وخزائن عيادات مخصصة",
+              "sell": 160000,
+              "cost": 96000,
+              "profit": 64000,
+              "pct": 100
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي",
+            "sell": 780000,
+            "cost": 490000,
+            "profit": 290000,
+            "pct": 100
+          }
+        }
+      ],
+      "grandTotalValue": 897000,
+      "grandTotalLabel": "إجمالي قيمة العقد",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852675-anvl",
+      "refNumber": "RPT-QA4-002",
+      "kind": "petty_cash_report",
+      "category": "report",
+      "sourceTab": "pettyCash",
+      "createdAt": "2026-12-05T09:10:52.675Z",
+      "issueDate": "2026-10-20",
+      "lang": "ar",
+      "title": "تقرير العهد والمصروفات المباشرة وتصفيات المشرفين",
+      "subtitle": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر · QA4-2026-004",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر",
+      "quotationRef": "QA4-2026-004",
+      "senderName": "مؤسسة اركان المكان",
+      "kpis": [
+        {
+          "label": "إجمالي العهد المصدرة",
+          "value": "24,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "مصروفات العهد",
+          "value": "20,700.00 SAR"
+        },
+        {
+          "label": "المصاريف المباشرة والإدارية",
+          "value": "67,800.00 SAR"
+        },
+        {
+          "label": "الرصيد النشط / المرحّل",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "سجل العهد المصدرة",
+          "columns": [
+            {
+              "key": "ref",
+              "label": "رقم العهدة",
+              "align": "start"
+            },
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "sup",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "قيمة العهدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "ref": "PC-QA4-01",
+              "date": "2026-04-20",
+              "sup": "م. سلمان القحطاني",
+              "issued": 12000,
+              "spent": 9200,
+              "status": "مصفاة",
+              "notes": "عهدة المرحلة الأولى (مصفّاة عند تسليم العهدة)"
+            },
+            {
+              "ref": "PC-QA4-02",
+              "date": "2026-07-16",
+              "sup": "م. ياسر الشهري",
+              "issued": 12000,
+              "spent": 11500,
+              "status": "مصفاة",
+              "notes": "عهدة مرحلة التسليم النهائي"
+            }
+          ],
+          "totalsRow": {
+            "ref": "الإجمالي",
+            "issued": 24000,
+            "spent": 20700
+          }
+        },
+        {
+          "title": "تفصيل المصروفات النثرية",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "custRef",
+              "label": "العهدة",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "الإيصال",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-05-18",
+              "custRef": "PC-QA4-01",
+              "desc": "مستلزمات عزل وتغليف موقع",
+              "cat": "مصاريف الموقع",
+              "receipt": "R-401",
+              "excl": 8000,
+              "incl": 9200
+            },
+            {
+              "date": "2026-09-18",
+              "custRef": "PC-QA4-02",
+              "desc": "تنظيف وتعقيم طبي قبل التسليم",
+              "cat": "مصاريف الموقع",
+              "receipt": "R-402",
+              "excl": 10000,
+              "incl": 11500
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 18000,
+            "incl": 20700
+          }
+        },
+        {
+          "title": "سجل المشرفين وتصفيات العهد",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "joined",
+              "label": "تاريخ التعيين",
+              "align": "start"
+            },
+            {
+              "key": "cleared",
+              "label": "تاريخ التصفية",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "إجمالي العهد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "name": "م. سلمان القحطاني",
+              "status": "تم إخلاء الطرف نهائياً",
+              "joined": "2026-04-15",
+              "cleared": "2026-07-15",
+              "issued": 12000,
+              "spent": 9200,
+              "notes": "سلّم المشروع للمهندس البديل وأخلي طرفه"
+            },
+            {
+              "name": "م. ياسر الشهري",
+              "status": "تم إخلاء الطرف نهائياً",
+              "joined": "2026-07-15",
+              "cleared": "2026-10-18",
+              "issued": 12000,
+              "spent": 11500,
+              "notes": "صفّى العهدة النهائية بالكامل"
+            }
+          ]
+        },
+        {
+          "title": "المصاريف المباشرة والإدارية والرواتب",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "payee",
+              "label": "المستفيد",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "المرجع",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-05-01",
+              "desc": "راتب مهندس الموقع — أبريل/مايو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. سلمان القحطاني",
+              "receipt": "PAY-401",
+              "excl": 9500,
+              "incl": 9500
+            },
+            {
+              "date": "2026-06-01",
+              "desc": "راتب مهندس الموقع — يونيو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. سلمان القحطاني",
+              "receipt": "PAY-402",
+              "excl": 9500,
+              "incl": 9500
+            },
+            {
+              "date": "2026-07-01",
+              "desc": "راتب مهندس الموقع — يوليو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. سلمان القحطاني",
+              "receipt": "PAY-403",
+              "excl": 9500,
+              "incl": 9500
+            },
+            {
+              "date": "2026-08-01",
+              "desc": "راتب مهندس الموقع — أغسطس",
+              "cat": "رواتب المهندسين",
+              "payee": "م. ياسر الشهري",
+              "receipt": "PAY-404",
+              "excl": 9500,
+              "incl": 9500
+            },
+            {
+              "date": "2026-09-01",
+              "desc": "راتب مهندس الموقع — سبتمبر",
+              "cat": "رواتب المهندسين",
+              "payee": "م. ياسر الشهري",
+              "receipt": "PAY-405",
+              "excl": 9500,
+              "incl": 9500
+            },
+            {
+              "date": "2026-10-15",
+              "desc": "راتب مهندس الموقع — أكتوبر",
+              "cat": "رواتب المهندسين",
+              "payee": "م. ياسر الشهري",
+              "receipt": "PAY-406",
+              "excl": 6500,
+              "incl": 6500
+            },
+            {
+              "date": "2026-05-10",
+              "desc": "إيجار مكتب مشروع مؤقت + فواتير كهرباء",
+              "cat": "إيجارات وفواتير",
+              "payee": "مجمع الخبر للأعمال",
+              "receipt": "RNT-401",
+              "excl": 12000,
+              "incl": 13800
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 66000,
+            "incl": 67800
+          }
+        }
+      ],
+      "grandTotalValue": 88500,
+      "grandTotalLabel": "إجمالي المصروفات (العهد + المباشرة)",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852676-gl2u",
+      "refNumber": "RPT-QA4-003",
+      "kind": "accounts_summary",
+      "category": "report",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.676Z",
+      "issueDate": "2026-10-20",
+      "lang": "ar",
+      "title": "ملخص حسابات المالك والمقاولين والموردين",
+      "subtitle": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر · QA4-2026-004",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر",
+      "quotationRef": "QA4-2026-004",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "kpis": [
+        {
+          "label": "المحصّل من المالك",
+          "value": "897,000.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم المقاولين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم الموردين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "إجمالي الالتزامات المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تحصيلات المالك والمستخلصات",
+          "columns": [
+            {
+              "key": "phase",
+              "label": "المستخلص",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "قيمة المستخلص",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "collected",
+              "label": "المحصّل",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "remaining",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "phase": "المستخلص 1",
+              "billed": 207000,
+              "collected": 207000,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص 2",
+              "billed": 225400,
+              "collected": 225400,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص 3",
+              "billed": 280600,
+              "collected": 280600,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص الختامي",
+              "billed": 184000,
+              "collected": 184000,
+              "remaining": 0
+            }
+          ],
+          "totalsRow": {
+            "phase": "الإجمالي",
+            "billed": 897000,
+            "collected": 897000,
+            "remaining": 0
+          }
+        },
+        {
+          "title": "أرصدة مقاولي الباطن",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المقاول",
+              "align": "start"
+            },
+            {
+              "key": "earned",
+              "label": "المستحق",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مقاولات ديكور العصر",
+              "earned": 134090,
+              "paid": 134090,
+              "balance": 0
+            },
+            {
+              "name": "شركة تيار للأعمال الكهروميكانيكية",
+              "earned": 110860,
+              "paid": 110860,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "earned": 244950,
+            "paid": 244950,
+            "balance": 0
+          }
+        },
+        {
+          "title": "أرصدة الموردين والمؤجّرين",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المورد / المؤجّر",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "الفواتير",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مؤسسة التجهيزات الطبية والمعمارية",
+              "billed": 189750,
+              "paid": 189750,
+              "balance": 0
+            },
+            {
+              "name": "شركة التقنية للتكييف والكهرباء",
+              "billed": 128800,
+              "paid": 128800,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "billed": 318550,
+            "paid": 318550,
+            "balance": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "إجمالي الأرصدة المستحقة",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal"
+    },
+    {
+      "id": "doc-1796461852677-x35n",
+      "refNumber": "CLM-QA4-004",
+      "kind": "client_claim",
+      "category": "letter",
+      "financialDirection": "receivable",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.677Z",
+      "issueDate": "2026-10-20",
+      "lang": "ar",
+      "title": "خطاب مطالبة مالية — مستخلص تراكمي (الدفعة الخامسة)",
+      "subtitle": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر · العقد QA4-2026-004 · حتى تاريخه · الدفعة الخامسة",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر",
+      "quotationRef": "QA4-2026-004",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "paymentBankDetails": {
+        "bankName": "مصرف الراجحي",
+        "beneficiaryName": "مؤسسة اركان المكان",
+        "accountNumber": "344000010006080596653",
+        "iban": "SA71 8000 0344 6080 1059 6653",
+        "transferRef": "CLM-QA4-004"
+      },
+      "recipientName": "مجموعة العناية الطبية التخصصية",
+      "recipientMeta": "الخبر — طريق الملك فيصل",
+      "claimMode": "cumulative",
+      "claimNumber": "CLM-QA4-004",
+      "phaseLabel": "تراكمي — الدفعة الخامسة",
+      "letterSalutation": "السادة / مجموعة العناية الطبية التخصصية المحترمين",
+      "letterIntro": "تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «الدفعة الخامسة» من المستخلص التراكمي للأعمال المنفذة حتى تاريخ 2026-10-20 بمشروع «مشروع تجربة 4: تجهيز عيادة طبية تخصصية — الخبر» وفق العقد رقم (QA4-2026-004) بعد خصم الدفعات المحصّلة سابقاً (897,000.00 SAR)، ونأمل اعتماد صرف صافي المتبقي وقدره 0.00 SAR.",
+      "letterClosing": "وتفضلوا بقبول فائق الاحترام والتقدير،،،",
+      "kpis": [
+        {
+          "label": "قيمة العقد شامل الضريبة",
+          "value": "897,000.00 SAR",
+          "subValue": "قبل الضريبة 780,000.00 SAR"
+        },
+        {
+          "label": "الإنجاز التراكمي",
+          "value": "100%",
+          "subValue": "897,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "المحصّل سابقاً",
+          "value": "897,000.00 SAR",
+          "subValue": "4 دفعة"
+        },
+        {
+          "label": "صافي المتبقي — الدفعة الخامسة",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "حصر الأعمال المنفذة بأسعار العقد (شاملة الضريبة)",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "بيان الأعمال",
+              "align": "start"
+            },
+            {
+              "key": "unit",
+              "label": "الوحدة",
+              "align": "center"
+            },
+            {
+              "key": "contractQty",
+              "label": "كمية العقد",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "cumQty",
+              "label": "المنفذ التراكمي",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            },
+            {
+              "key": "rate",
+              "label": "سعر الوحدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "claimExcl",
+              "label": "القيمة",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "code": "CL-01",
+              "desc": "قواطع جبسمبورد مقاومة للرطوبة وعازلة للصوت",
+              "unit": "م2",
+              "contractQty": 600,
+              "prevQty": 0,
+              "currentQty": 600,
+              "cumQty": 600,
+              "pct": 100,
+              "rate": 345,
+              "claimExcl": 207000
+            },
+            {
+              "code": "CL-02",
+              "desc": "أرضيات فينيل طبي مضاد للبكتيريا",
+              "unit": "م2",
+              "contractQty": 500,
+              "prevQty": 0,
+              "currentQty": 500,
+              "cumQty": 500,
+              "pct": 100,
+              "rate": 368,
+              "claimExcl": 184000
+            },
+            {
+              "code": "CL-03",
+              "desc": "تكييف مخفي وتهوية غرف العيادات والكهرباء",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 322000,
+              "claimExcl": 322000
+            },
+            {
+              "code": "CL-04",
+              "desc": "كاونتر استقبال وخزائن عيادات مخصصة",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 184000,
+              "claimExcl": 184000
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي شامل الضريبة",
+            "desc": "",
+            "claimExcl": 897000
+          }
+        },
+        {
+          "title": "ملخص المطالبة المالية",
+          "columns": [
+            {
+              "key": "item",
+              "label": "البيان المالي",
+              "align": "start"
+            },
+            {
+              "key": "amount",
+              "label": "القيمة (SAR)",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "item": "إجمالي قيمة الأعمال المنفذة (قبل الضريبة)",
+              "amount": 780000
+            },
+            {
+              "item": "ضريبة القيمة المضافة (15%)",
+              "amount": 117000
+            },
+            {
+              "item": "الإجمالي شامل الضريبة",
+              "amount": 897000
+            },
+            {
+              "item": "يُخصم: الدفعات المحصّلة سابقاً (4 دفعة)",
+              "amount": -897000
+            }
+          ],
+          "totalsRow": {
+            "item": "صافي المتبقي المستحق للصرف (الدفعة الخامسة)",
+            "amount": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "صافي المستحق — الدفعة الخامسة",
+      "amountInWords": "فقط صفر ريال سعودي لا غير",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "id": "p-qa4-sup1",
+      "name": "مؤسسة التجهيزات الطبية والمعمارية",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0504445501"
+    },
+    {
+      "id": "p-qa4-sup2",
+      "name": "شركة التقنية للتكييف والكهرباء",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0504445502"
+    },
+    {
+      "id": "p-qa4-sub1",
+      "name": "مقاولات ديكور العصر",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0554445503"
+    },
+    {
+      "id": "p-qa4-sub2",
+      "name": "شركة تيار للأعمال الكهروميكانيكية",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0554445504"
+    }
+  ]
+}

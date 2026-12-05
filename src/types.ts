@@ -97,6 +97,8 @@ export interface BudgetPolicy {
   equipmentCapPct: number;
   /** Operational petty cash custody ceiling percentage of contract value (e.g., 5) */
   pettyCashCapPct: number;
+  /** Direct administrative & overhead ceiling percentage (engineers & office salaries, rent, utilities, gov fees) */
+  overheadCapPct?: number;
   /** Legacy: folded into petty cash (no separate "other expenses" budget) */
   otherCapPct: number;
   /**
@@ -356,6 +358,50 @@ export interface PettyCashExpense {
 
 export type ExpenseVatMode = 'excl' | 'incl' | 'none';
 
+/** Direct / administrative project expense paid straight from project cash (no supervisor custody required). */
+export interface DirectExpense {
+  id: string;
+  serialNo?: string;
+  date: string;
+  description: string;
+  category: string;
+  payee?: string;
+  receiptRef: string;
+  amountExclVat: number;
+  vatMode?: ExpenseVatMode;
+  amountInclVat?: number;
+  notes: string;
+}
+
+/** Quarterly VAT remittance paid to (or refunded by) ZATCA. */
+export interface VatRemittance {
+  id: string;
+  serialNo?: string;
+  /** Quarter key matching VatPeriod.period, e.g. '2026-Q1' */
+  period: string;
+  date: string;
+  /** Positive = paid to ZATCA, negative = refund received from ZATCA */
+  amount: number;
+  reference?: string;
+  note?: string;
+}
+
+export type VariationOrderStatus = 'draft' | 'approved' | 'rejected';
+
+/** Formal change order adjusting contract scope / quantity and value. */
+export interface VariationOrder {
+  id: string;
+  voNo: string;
+  date: string;
+  title: string;
+  status: VariationOrderStatus;
+  boqItemId?: string;
+  deltaQty?: number;
+  amountExclVat: number;
+  appliedToBoq?: boolean;
+  notes?: string;
+}
+
 export type PartnerRole = 'subcontractor' | 'supplier';
 
 export type PartnerEntityType = 'individual' | 'company';
@@ -408,6 +454,12 @@ export interface ProjectState {
   progressMeasurements: ProgressMeasurement[];
   pettyCashCustodies: PettyCashCustody[];
   pettyCashExpenses: PettyCashExpense[];
+  /** Direct administrative / overhead expenses (salaries, office rent, utilities, gov fees) paid without a custody */
+  directExpenses?: DirectExpense[];
+  /** Quarterly VAT remittances settled with ZATCA */
+  vatRemittances?: VatRemittance[];
+  /** Contract variation orders (change orders) */
+  variationOrders?: VariationOrder[];
   supervisors?: SiteSupervisor[];
   subcontractorPayments?: SubcontractorPayment[];
   clientReceipts?: ClientReceipt[];
@@ -512,7 +564,7 @@ export interface ComputedEquipmentRentalMetrics {
 }
 
 export interface BudgetBucketStatus {
-  key: 'materials' | 'labor' | 'equipment' | 'pettyCash' | 'other';
+  key: 'materials' | 'labor' | 'equipment' | 'pettyCash' | 'overhead' | 'other';
   capPct: number;
   capAmountExclVat: number;
   actualAmountExclVat: number;
@@ -561,6 +613,15 @@ export interface ReportFilter {
   boqItemId: string;
   supplierName: string;
   subcontractorName: string;
+  phaseName?: string;
+  materialId?: string;
+  supervisorName?: string;
+  expenseCategory?: string;
+  expenseScope?: 'all' | 'custody' | 'direct';
+  paymentStatus?: 'all' | 'paid' | 'unpaid' | 'partial';
+  scopeType?: 'all' | 'Supply & Install' | 'Labor Only';
+  onlyAnomalies?: boolean;
+  detailLevel?: 'summary' | 'detailed';
 }
 
 export type ProjectAlertSeverity = 'critical' | 'warning';
@@ -722,12 +783,23 @@ export interface ReportDocumentData {
   signatures: Array<{ role: string; name?: string }>;
 }
 
+export type ModuleReportKind =
+  | 'executive_summary'
+  | 'boq_profitability'
+  | 'materials_plan'
+  | 'supply_ledger'
+  | 'supply_variance'
+  | 'progress_report'
+  | 'petty_cash_report'
+  | 'accounts_summary';
+
 export type DocumentStudioRequest =
   | { kind: 'client_claim'; presetPhase?: string; sourceTab: ActiveTab }
   | { kind: 'contractor_recovery_claim'; presetParty?: string; sourceTab: ActiveTab }
   | { kind: 'supplier_recovery_claim'; presetParty?: string; sourceTab: ActiveTab }
   | { kind: 'contractor_statement'; presetParty?: string; presetPhase?: string; sourceTab: ActiveTab }
   | { kind: 'supplier_statement'; presetParty?: string; sourceTab: ActiveTab }
+  | { kind: 'module_report'; reportKind: ModuleReportKind; sourceTab: ActiveTab }
   | { kind: 'preview'; document: ReportDocumentData };
 
 

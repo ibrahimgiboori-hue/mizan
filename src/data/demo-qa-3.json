@@ -1,0 +1,1731 @@
+{
+  "state": {
+    "projectInfo": {
+      "projectNameAr": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام",
+      "projectNameEn": "QA Project 3: Logistics Warehouse Fit-Out — Dammam",
+      "clientName": "شركة الشرقية للإمداد واللوجستيات",
+      "location": "الدمام — المدينة الصناعية الثانية",
+      "quotationRef": "QA3-2026-003",
+      "startDate": "2026-03-01",
+      "siteSupervisor": "م. خالد الدوسري",
+      "currency": "SAR",
+      "vatRate": 0.15,
+      "companyNameAr": "مؤسسة اركان المكان",
+      "companyNameEn": "Arkan Al Makan Est.",
+      "projectMode": "Supply & Install",
+      "projectStatus": "completed",
+      "budgetPolicy": {
+        "minProfitPct": 20,
+        "maxTotalCostPct": 80,
+        "materialsCapPct": 42,
+        "laborCapPct": 24,
+        "equipmentCapPct": 4,
+        "pettyCashCapPct": 2,
+        "overheadCapPct": 8,
+        "otherCapPct": 0,
+        "approvedAt": "2026-03-01T09:00:00.000Z"
+      }
+    },
+    "boqItems": [
+      {
+        "id": "qa3-b1",
+        "itemCode": "W-01",
+        "descriptionAr": "تسوية وصب أرضيات خرسانة ممسوحة بالهليكوبتر",
+        "descriptionEn": "Power-Troweled Industrial Concrete Slab",
+        "scopeType": "Supply & Install",
+        "unit": "م2",
+        "contractQty": 2000,
+        "sellRateExclVat": 210,
+        "laborUnitRate": 50,
+        "laborSubcontractorName": "مقاولات البنية الصناعية",
+        "primarySupplierName": "شركة الخليج للحديد والمعدات",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa3-b2",
+        "itemCode": "W-02",
+        "descriptionAr": "طلاء أرضيات إيبوكسي صناعي مقاوم للأحمال",
+        "descriptionEn": "Heavy-Duty Industrial Epoxy Coating",
+        "scopeType": "Supply & Install",
+        "unit": "م2",
+        "contractQty": 2000,
+        "sellRateExclVat": 120,
+        "laborUnitRate": 28,
+        "laborSubcontractorName": "مقاولات البنية الصناعية",
+        "primarySupplierName": "مصنع الشرقية للإيبوكسي والعزل",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa3-b3",
+        "itemCode": "W-03",
+        "descriptionAr": "أبواب رول شتر صناعية وأنظمة تهوية",
+        "descriptionEn": "Industrial Roll-Shutter Doors & Ventilation",
+        "scopeType": "Supply & Install",
+        "unit": "عدد",
+        "contractQty": 8,
+        "sellRateExclVat": 20000,
+        "laborUnitRate": 4500,
+        "laborSubcontractorName": "مقاولات البنية الصناعية",
+        "primarySupplierName": "شركة الخليج للحديد والمعدات",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa3-b4",
+        "itemCode": "VO-01",
+        "descriptionAr": "أمر تغيير: أبواب مقاومة للحريق ومصدات أرصفة تحميل",
+        "descriptionEn": "VO: Fire-Rated Doors & Loading Dock Bumpers",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 100000,
+        "laborUnitRate": 22000,
+        "laborSubcontractorName": "مقاولات البنية الصناعية",
+        "primarySupplierName": "شركة الخليج للحديد والمعدات",
+        "pettyCashUnitAllowance": 0
+      }
+    ],
+    "materialRecipes": [
+      {
+        "id": "qa3-m1",
+        "boqItemId": "qa3-b1",
+        "materialName": "خرسانة جاهزة وحديد تسليح شبك",
+        "unit": "م2",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 85,
+        "assignedSupplierName": "شركة الخليج للحديد والمعدات"
+      },
+      {
+        "id": "qa3-m2",
+        "boqItemId": "qa3-b2",
+        "materialName": "مادة إيبوكسي صناعي 3 ملم + برايمر",
+        "unit": "م2",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 42,
+        "assignedSupplierName": "مصنع الشرقية للإيبوكسي والعزل"
+      },
+      {
+        "id": "qa3-m3",
+        "boqItemId": "qa3-b3",
+        "materialName": "أبواب رول شتر مع محرك ألماني",
+        "unit": "عدد",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 9500,
+        "assignedSupplierName": "شركة الخليج للحديد والمعدات"
+      },
+      {
+        "id": "qa3-m4",
+        "boqItemId": "qa3-b4",
+        "materialName": "أبواب حريق معتمدة UL + مصدات مطاطية",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 44000,
+        "assignedSupplierName": "شركة الخليج للحديد والمعدات"
+      }
+    ],
+    "supplyDeliveries": [
+      {
+        "id": "qa3-del1",
+        "date": "2026-03-18",
+        "boqItemId": "qa3-b1",
+        "materialId": "qa3-m1",
+        "supplierName": "شركة الخليج للحديد والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa3-rfq1",
+        "orderLineId": "qa3-pl1",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 85,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa3-sp1",
+            "date": "2026-04-25",
+            "amountInclVat": 195500,
+            "note": "سداد فاتورة الخرسانة والحديد"
+          }
+        ],
+        "notes": "توريد مبكر كامل للحديد والخرسانة"
+      },
+      {
+        "id": "qa3-del2a",
+        "date": "2026-05-10",
+        "boqItemId": "qa3-b3",
+        "materialId": "qa3-m3",
+        "supplierName": "شركة الخليج للحديد والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa3-rfq1",
+        "orderLineId": "qa3-pl2",
+        "deliveredQty": 6,
+        "rejectedQty": 2,
+        "actualUnitPriceExclVat": 9500,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa3-sp2a",
+            "date": "2026-05-20",
+            "amountInclVat": 65550,
+            "note": "سداد 6 أبواب مقبولة (تم رفض 2 تالفة)"
+          }
+        ],
+        "notes": "قبول 6 أبواب ورفض 2 لخدوش المحرك بانتظار الاستبدال"
+      },
+      {
+        "id": "qa3-del2b",
+        "date": "2026-05-22",
+        "boqItemId": "qa3-b3",
+        "materialId": "qa3-m3",
+        "supplierName": "شركة الخليج للحديد والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa3-rfq1",
+        "orderLineId": "qa3-pl2",
+        "deliveredQty": 2,
+        "actualUnitPriceExclVat": 9500,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa3-sp2b",
+            "date": "2026-06-05",
+            "amountInclVat": 21850,
+            "note": "سداد البابين البديلين بعد الفحص"
+          }
+        ],
+        "notes": "توريد بديل الكمية المرفوضة مطابق للمواصفات"
+      },
+      {
+        "id": "qa3-del3",
+        "date": "2026-06-18",
+        "boqItemId": "qa3-b2",
+        "materialId": "qa3-m2",
+        "supplierName": "مصنع الشرقية للإيبوكسي والعزل",
+        "isAlternativeSupplier": false,
+        "orderId": "qa3-rfq2",
+        "orderLineId": "qa3-pl4",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 43,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa3-sp3",
+            "date": "2026-07-02",
+            "amountInclVat": 98900,
+            "note": "سداد فاتورة الإيبوكسي الصناعي"
+          }
+        ],
+        "notes": "زيادة سعر طفيفة 1 ريال/م2 لتعديل اللون"
+      },
+      {
+        "id": "qa3-del4",
+        "date": "2026-08-05",
+        "boqItemId": "qa3-b4",
+        "materialId": "qa3-m4",
+        "supplierName": "شركة الخليج للحديد والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa3-rfq1",
+        "orderLineId": "qa3-pl3",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 44000,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa3-sp4",
+            "date": "2026-08-18",
+            "amountInclVat": 50600,
+            "note": "سداد مواد أمر التغيير VO-01"
+          }
+        ],
+        "notes": "مواد أمر التغيير مطابقة"
+      }
+    ],
+    "procurementRequests": [
+      {
+        "id": "qa3-rfq1",
+        "requestNo": "RFQ-QA3-001",
+        "date": "2026-03-04",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "شركة الخليج للحديد والمعدات",
+            "date": "2026-03-04",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد الخرسانة والأبواب الصناعية",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa3-pl1",
+            "boqItemId": "qa3-b1",
+            "materialId": "qa3-m1",
+            "qty": 2000,
+            "specs": "مقاومة 4000 PSI",
+            "unitPriceExclVat": 85
+          },
+          {
+            "id": "qa3-pl2",
+            "boqItemId": "qa3-b3",
+            "materialId": "qa3-m3",
+            "qty": 8,
+            "specs": "معتمد",
+            "unitPriceExclVat": 9500
+          },
+          {
+            "id": "qa3-pl3",
+            "boqItemId": "qa3-b4",
+            "materialId": "qa3-m4",
+            "qty": 1,
+            "specs": "UL Listed",
+            "unitPriceExclVat": 44000
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA3-001",
+          "date": "2026-03-06",
+          "supplierName": "شركة الخليج للحديد والمعدات",
+          "terms": "دفع مرحلي مع التوريد",
+          "lines": [
+            {
+              "id": "qa3-pl1",
+              "boqItemId": "qa3-b1",
+              "materialId": "qa3-m1",
+              "qty": 2000,
+              "specs": "مقاومة 4000 PSI",
+              "unitPriceExclVat": 85
+            },
+            {
+              "id": "qa3-pl2",
+              "boqItemId": "qa3-b3",
+              "materialId": "qa3-m3",
+              "qty": 8,
+              "specs": "معتمد",
+              "unitPriceExclVat": 9500
+            },
+            {
+              "id": "qa3-pl3",
+              "boqItemId": "qa3-b4",
+              "materialId": "qa3-m4",
+              "qty": 1,
+              "specs": "UL Listed",
+              "unitPriceExclVat": 44000
+            }
+          ],
+          "closedDate": "2026-08-20"
+        }
+      },
+      {
+        "id": "qa3-rfq2",
+        "requestNo": "RFQ-QA3-002",
+        "date": "2026-03-10",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "مصنع الشرقية للإيبوكسي والعزل",
+            "date": "2026-03-10",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد إيبوكسي صناعي",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa3-pl4",
+            "boqItemId": "qa3-b2",
+            "materialId": "qa3-m2",
+            "qty": 2000,
+            "specs": "سماكة 3 ملم",
+            "unitPriceExclVat": 42
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA3-002",
+          "date": "2026-03-12",
+          "supplierName": "مصنع الشرقية للإيبوكسي والعزل",
+          "terms": "سداد خلال 15 يوماً",
+          "lines": [
+            {
+              "id": "qa3-pl4",
+              "boqItemId": "qa3-b2",
+              "materialId": "qa3-m2",
+              "qty": 2000,
+              "specs": "سماكة 3 ملم",
+              "unitPriceExclVat": 42
+            }
+          ],
+          "closedDate": "2026-07-05"
+        }
+      }
+    ],
+    "equipmentRentals": [
+      {
+        "id": "qa3-eq1",
+        "equipmentName": "رافعة شوكية تلسكوبية 4 طن + ممسحة خرسانة هليكوبتر",
+        "lessorName": "شركة الخليج للحديد والمعدات",
+        "boqItemId": "qa3-b1",
+        "startDate": "2026-03-16",
+        "returnDate": "2026-04-14",
+        "rateType": "daily",
+        "rateExclVat": 1100,
+        "payments": [
+          {
+            "id": "qa3-eqp1",
+            "date": "2026-04-20",
+            "amountInclVat": 37950,
+            "note": "سداد إيجار المعدات كامل 30 يوم"
+          }
+        ],
+        "notes": "تم إرجاع المعدة بحالة ممتازة"
+      }
+    ],
+    "progressMeasurements": [
+      {
+        "id": "qa3-pr1",
+        "date": "2026-04-20",
+        "boqItemId": "qa3-b1",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الأول",
+        "newlyExecutedQty": 2000,
+        "notes": "إتمام صب ومسح الأرضيات 100%"
+      },
+      {
+        "id": "qa3-pr2",
+        "date": "2026-07-15",
+        "boqItemId": "qa3-b2",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الثاني",
+        "newlyExecutedQty": 2000,
+        "notes": "إتمام طلاء الإيبوكسي 100%"
+      },
+      {
+        "id": "qa3-pr3",
+        "date": "2026-07-15",
+        "boqItemId": "qa3-b3",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الثاني",
+        "newlyExecutedQty": 8,
+        "notes": "تركيب الأبواب والتهوية 100%"
+      },
+      {
+        "id": "qa3-pr4",
+        "date": "2026-09-15",
+        "boqItemId": "qa3-b4",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 1,
+        "notes": "إنجاز أمر التغيير VO-01 بالكامل"
+      }
+    ],
+    "pettyCashCustodies": [
+      {
+        "id": "qa3-c1",
+        "custodyRef": "PC-QA3-01",
+        "date": "2026-03-05",
+        "supervisorName": "م. خالد الدوسري",
+        "issuedAmountInclVat": 20000,
+        "status": "Settled",
+        "settledAmountInclVat": 18400,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 1600,
+        "settlementDate": "2026-09-20",
+        "notes": "عهدة مصاريف الموقع والاختبارات"
+      }
+    ],
+    "pettyCashExpenses": [
+      {
+        "id": "qa3-pe1",
+        "custodyId": "qa3-c1",
+        "date": "2026-04-02",
+        "description": "اختبارات مختبر مكعبات خرسانة",
+        "category": "اختبارات وفحوصات",
+        "receiptRef": "LAB-301",
+        "amountExclVat": 8000,
+        "vatMode": "excl",
+        "notes": ""
+      },
+      {
+        "id": "qa3-pe2",
+        "custodyId": "qa3-c1",
+        "date": "2026-07-22",
+        "description": "نظافة صناعية ومستلزمات سلامة",
+        "category": "مصاريف الموقع",
+        "receiptRef": "CLN-302",
+        "amountExclVat": 8000,
+        "vatMode": "excl",
+        "notes": ""
+      }
+    ],
+    "directExpenses": [
+      {
+        "id": "qa3-de1",
+        "date": "2026-03-31",
+        "description": "راتب مدير الموقع — مارس 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-301",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de2",
+        "date": "2026-04-30",
+        "description": "راتب مدير الموقع — أبريل 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-302",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de3",
+        "date": "2026-05-31",
+        "description": "راتب مدير الموقع — مايو 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-303",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de4",
+        "date": "2026-06-30",
+        "description": "راتب مدير الموقع — يونيو 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-304",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de5",
+        "date": "2026-07-31",
+        "description": "راتب مدير الموقع — يوليو 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-305",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de6",
+        "date": "2026-08-31",
+        "description": "راتب مدير الموقع — أغسطس 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-306",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de7",
+        "date": "2026-09-25",
+        "description": "راتب مدير الموقع — سبتمبر 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. خالد الدوسري",
+        "receiptRef": "SAL-307",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa3-de8",
+        "date": "2026-03-08",
+        "description": "تصاريح دخول مدينة صناعية ورسوم دفاع مدني",
+        "category": "رسوم حكومية وتراخيص",
+        "payee": "مدن الصناعية",
+        "receiptRef": "MOD-301",
+        "amountExclVat": 4500,
+        "vatMode": "none",
+        "notes": ""
+      }
+    ],
+    "vatRemittances": [
+      {
+        "id": "vat-qa3-2026-Q3",
+        "period": "2026-Q3",
+        "date": "2026-09-30",
+        "amount": 42150,
+        "reference": "SADAD-QA3-2026-Q3",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q3"
+      }
+    ],
+    "variationOrders": [
+      {
+        "id": "qa3-vo1",
+        "voNo": "VO-01",
+        "date": "2026-06-10",
+        "title": "إضافة أبواب مقاومة للحريق ومصدات أرصفة تحميل",
+        "status": "approved",
+        "boqItemId": "qa3-b4",
+        "amountExclVat": 100000,
+        "appliedToBoq": true,
+        "notes": "معتمد وفق متطلبات الدفاع المدني"
+      }
+    ],
+    "supervisors": [
+      {
+        "id": "supv-qa3-1",
+        "name": "م. خالد الدوسري",
+        "mobile": "0543004001",
+        "roleTitle": "مدير موقع",
+        "status": "cleared",
+        "joinedDate": "2026-03-01",
+        "clearanceDate": "2026-09-28",
+        "finalClearanceDate": "2026-09-28",
+        "clearanceStage": "final",
+        "returnedAmountInclVat": 1600,
+        "notes": "تم تسليم المستودع بالكامل"
+      }
+    ],
+    "subcontractorPayments": [
+      {
+        "id": "qa3-subp1",
+        "date": "2026-04-28",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 115000,
+        "note": "سداد أعمال الخرسانة"
+      },
+      {
+        "id": "qa3-subp2",
+        "date": "2026-07-22",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الثاني",
+        "amountInclVat": 105800,
+        "note": "سداد الإيبوكسي والأبواب"
+      },
+      {
+        "id": "qa3-subp3",
+        "date": "2026-09-22",
+        "subcontractorName": "مقاولات البنية الصناعية",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 25300,
+        "note": "سداد أمر التغيير"
+      }
+    ],
+    "clientReceipts": [
+      {
+        "id": "qa3-cr1",
+        "date": "2026-04-24",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 483000,
+        "note": "تحصيل المستخلص الأول"
+      },
+      {
+        "id": "qa3-cr2",
+        "date": "2026-07-20",
+        "phaseName": "المستخلص الثاني",
+        "amountInclVat": 460000,
+        "note": "تحصيل المستخلص الثاني"
+      },
+      {
+        "id": "qa3-cr3",
+        "date": "2026-09-24",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 115000,
+        "note": "تحصيل المستخلص الختامي (أمر التغيير)"
+      }
+    ],
+    "projectPartnerNames": {
+      "subcontractors": [
+        "مقاولات البنية الصناعية"
+      ],
+      "suppliers": [
+        "شركة الخليج للحديد والمعدات",
+        "مصنع الشرقية للإيبوكسي والعزل"
+      ]
+    },
+    "partners": [
+      {
+        "id": "p-qa3-sup1",
+        "name": "شركة الخليج للحديد والمعدات",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0503334401"
+      },
+      {
+        "id": "p-qa3-sup2",
+        "name": "مصنع الشرقية للإيبوكسي والعزل",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0503334402"
+      },
+      {
+        "id": "p-qa3-sub1",
+        "name": "مقاولات البنية الصناعية",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0553334403"
+      }
+    ],
+    "companyProfile": {
+      "tradeNameAr": "مؤسسة اركان المكان",
+      "tradeNameEn": "Arkan Al Makan Est.",
+      "companyCode": "ARK",
+      "crNumber": "7042008503",
+      "vatNumber": "",
+      "nationalAddress": "",
+      "generalManager": "",
+      "bankName": "مصرف الراجحي",
+      "beneficiaryName": "مؤسسة اركان المكان",
+      "accountNumber": "344000010006080596653",
+      "iban": "SA7180000344608010596653"
+    }
+  },
+  "generatedReports": [
+    {
+      "id": "doc-1796461852665-gtku",
+      "refNumber": "RPT-QA3-001",
+      "kind": "executive_summary",
+      "category": "report",
+      "sourceTab": "overview",
+      "createdAt": "2026-12-05T09:10:52.665Z",
+      "issueDate": "2026-09-30",
+      "lang": "ar",
+      "title": "التقرير التنفيذي الشامل للمشروع",
+      "subtitle": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام · QA3-2026-003 · شركة الشرقية للإمداد واللوجستيات",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام",
+      "quotationRef": "QA3-2026-003",
+      "senderName": "مؤسسة اركان المكان",
+      "recipientName": "شركة الشرقية للإمداد واللوجستيات",
+      "kpis": [
+        {
+          "label": "إجمالي العقد",
+          "value": "1,058,000.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "138,000.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "920,000.00 SAR"
+            }
+          ]
+        },
+        {
+          "label": "إجمالي التكاليف الفعلية",
+          "value": "812,475.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "105,975.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "706,500.00 SAR"
+            }
+          ],
+          "tone": "default"
+        },
+        {
+          "label": "نسبة الإنجاز حتى تاريخه",
+          "value": "100%",
+          "tone": "teal"
+        },
+        {
+          "label": "صافي الهامش الفعلي",
+          "value": "213,500.00 SAR",
+          "lines": [
+            {
+              "label": "نسبة صافي الهامش",
+              "value": "23.21%"
+            },
+            {
+              "label": "فائض تكاليف محرّر",
+              "value": "+29,500.00 SAR"
+            }
+          ],
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تسوية الميزانية والتكاليف الفعلية (مشروع مغلق)",
+          "columns": [
+            {
+              "key": "bucket",
+              "label": "بند التكلفة",
+              "align": "start"
+            },
+            {
+              "key": "budget",
+              "label": "المخصص بالميزانية",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "actual",
+              "label": "المسجل / الفعلي",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "reserved",
+              "label": "الفائض المحرّر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "overrun",
+              "label": "التجاوز",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "bucket": "المواد والتوريدات",
+              "budget": 386400,
+              "actual": 376000,
+              "reserved": 10400,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصنعية والمقاولين",
+              "budget": 220800,
+              "actual": 214000,
+              "reserved": 6800,
+              "overrun": 0
+            },
+            {
+              "bucket": "تأجير المعدات",
+              "budget": 36800,
+              "actual": 33000,
+              "reserved": 3800,
+              "overrun": 0
+            },
+            {
+              "bucket": "العهد التشغيلية",
+              "budget": 18400,
+              "actual": 16000,
+              "reserved": 2400,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصاريف الإدارية والرواتب",
+              "budget": 73600,
+              "actual": 67500,
+              "reserved": 6100,
+              "overrun": 0
+            }
+          ],
+          "totalsRow": {
+            "bucket": "إجمالي التكاليف",
+            "budget": 736000,
+            "actual": 706500,
+            "reserved": 29500,
+            "overrun": 0
+          }
+        },
+        {
+          "title": "ملخص بنود العقد والتكلفة المباشرة والإنجاز",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "الوصف",
+              "align": "start"
+            },
+            {
+              "key": "sell",
+              "label": "قيمة العقد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "cost",
+              "label": "التكلفة المباشرة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "profit",
+              "label": "فائض البند المباشر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            }
+          ],
+          "rows": [
+            {
+              "code": "W-01",
+              "desc": "تسوية وصب أرضيات خرسانة ممسوحة بالهليكوبتر",
+              "sell": 420000,
+              "cost": 270000,
+              "profit": 150000,
+              "pct": 100
+            },
+            {
+              "code": "W-02",
+              "desc": "طلاء أرضيات إيبوكسي صناعي مقاوم للأحمال",
+              "sell": 240000,
+              "cost": 140000,
+              "profit": 100000,
+              "pct": 100
+            },
+            {
+              "code": "W-03",
+              "desc": "أبواب رول شتر صناعية وأنظمة تهوية",
+              "sell": 160000,
+              "cost": 112000,
+              "profit": 48000,
+              "pct": 100
+            },
+            {
+              "code": "VO-01",
+              "desc": "أمر تغيير: أبواب مقاومة للحريق ومصدات أرصفة تحميل",
+              "sell": 100000,
+              "cost": 66000,
+              "profit": 34000,
+              "pct": 100
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي",
+            "sell": 920000,
+            "cost": 588000,
+            "profit": 332000,
+            "pct": 100
+          }
+        }
+      ],
+      "grandTotalValue": 1058000,
+      "grandTotalLabel": "إجمالي قيمة العقد",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852669-l9of",
+      "refNumber": "RPT-QA3-002",
+      "kind": "petty_cash_report",
+      "category": "report",
+      "sourceTab": "pettyCash",
+      "createdAt": "2026-12-05T09:10:52.669Z",
+      "issueDate": "2026-09-30",
+      "lang": "ar",
+      "title": "تقرير العهد والمصروفات المباشرة وتصفيات المشرفين",
+      "subtitle": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام · QA3-2026-003",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام",
+      "quotationRef": "QA3-2026-003",
+      "senderName": "مؤسسة اركان المكان",
+      "kpis": [
+        {
+          "label": "إجمالي العهد المصدرة",
+          "value": "20,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "مصروفات العهد",
+          "value": "18,400.00 SAR"
+        },
+        {
+          "label": "المصاريف المباشرة والإدارية",
+          "value": "67,500.00 SAR"
+        },
+        {
+          "label": "الرصيد النشط / المرحّل",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "سجل العهد المصدرة",
+          "columns": [
+            {
+              "key": "ref",
+              "label": "رقم العهدة",
+              "align": "start"
+            },
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "sup",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "قيمة العهدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "ref": "PC-QA3-01",
+              "date": "2026-03-05",
+              "sup": "م. خالد الدوسري",
+              "issued": 20000,
+              "spent": 18400,
+              "status": "مصفاة",
+              "notes": "عهدة مصاريف الموقع والاختبارات"
+            }
+          ],
+          "totalsRow": {
+            "ref": "الإجمالي",
+            "issued": 20000,
+            "spent": 18400
+          }
+        },
+        {
+          "title": "تفصيل المصروفات النثرية",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "custRef",
+              "label": "العهدة",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "الإيصال",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-04-02",
+              "custRef": "PC-QA3-01",
+              "desc": "اختبارات مختبر مكعبات خرسانة",
+              "cat": "اختبارات وفحوصات",
+              "receipt": "LAB-301",
+              "excl": 8000,
+              "incl": 9200
+            },
+            {
+              "date": "2026-07-22",
+              "custRef": "PC-QA3-01",
+              "desc": "نظافة صناعية ومستلزمات سلامة",
+              "cat": "مصاريف الموقع",
+              "receipt": "CLN-302",
+              "excl": 8000,
+              "incl": 9200
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 16000,
+            "incl": 18400
+          }
+        },
+        {
+          "title": "سجل المشرفين وتصفيات العهد",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "joined",
+              "label": "تاريخ التعيين",
+              "align": "start"
+            },
+            {
+              "key": "cleared",
+              "label": "تاريخ التصفية",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "إجمالي العهد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "name": "م. خالد الدوسري",
+              "status": "تم إخلاء الطرف نهائياً",
+              "joined": "2026-03-01",
+              "cleared": "2026-09-28",
+              "issued": 20000,
+              "spent": 18400,
+              "notes": "تم تسليم المستودع بالكامل"
+            }
+          ]
+        },
+        {
+          "title": "المصاريف المباشرة والإدارية والرواتب",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "payee",
+              "label": "المستفيد",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "المرجع",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-03-31",
+              "desc": "راتب مدير الموقع — مارس 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-301",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-04-30",
+              "desc": "راتب مدير الموقع — أبريل 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-302",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-05-31",
+              "desc": "راتب مدير الموقع — مايو 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-303",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-06-30",
+              "desc": "راتب مدير الموقع — يونيو 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-304",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-07-31",
+              "desc": "راتب مدير الموقع — يوليو 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-305",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-08-31",
+              "desc": "راتب مدير الموقع — أغسطس 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-306",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-09-25",
+              "desc": "راتب مدير الموقع — سبتمبر 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. خالد الدوسري",
+              "receipt": "SAL-307",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-03-08",
+              "desc": "تصاريح دخول مدينة صناعية ورسوم دفاع مدني",
+              "cat": "رسوم حكومية وتراخيص",
+              "payee": "مدن الصناعية",
+              "receipt": "MOD-301",
+              "excl": 4500,
+              "incl": 4500
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 67500,
+            "incl": 67500
+          }
+        }
+      ],
+      "grandTotalValue": 85900,
+      "grandTotalLabel": "إجمالي المصروفات (العهد + المباشرة)",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852670-u2h6",
+      "refNumber": "RPT-QA3-003",
+      "kind": "accounts_summary",
+      "category": "report",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.670Z",
+      "issueDate": "2026-09-30",
+      "lang": "ar",
+      "title": "ملخص حسابات المالك والمقاولين والموردين",
+      "subtitle": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام · QA3-2026-003",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام",
+      "quotationRef": "QA3-2026-003",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "kpis": [
+        {
+          "label": "المحصّل من المالك",
+          "value": "1,058,000.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم المقاولين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم الموردين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "إجمالي الالتزامات المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تحصيلات المالك والمستخلصات",
+          "columns": [
+            {
+              "key": "phase",
+              "label": "المستخلص",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "قيمة المستخلص",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "collected",
+              "label": "المحصّل",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "remaining",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "phase": "المستخلص الأول",
+              "billed": 483000,
+              "collected": 483000,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص الثاني",
+              "billed": 460000,
+              "collected": 460000,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص الختامي",
+              "billed": 115000,
+              "collected": 115000,
+              "remaining": 0
+            }
+          ],
+          "totalsRow": {
+            "phase": "الإجمالي",
+            "billed": 1058000,
+            "collected": 1058000,
+            "remaining": 0
+          }
+        },
+        {
+          "title": "أرصدة مقاولي الباطن",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المقاول",
+              "align": "start"
+            },
+            {
+              "key": "earned",
+              "label": "المستحق",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مقاولات البنية الصناعية",
+              "earned": 246100,
+              "paid": 246100,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "earned": 246100,
+            "paid": 246100,
+            "balance": 0
+          }
+        },
+        {
+          "title": "أرصدة الموردين والمؤجّرين",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المورد / المؤجّر",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "الفواتير",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "شركة الخليج للحديد والمعدات",
+              "billed": 371450,
+              "paid": 371450,
+              "balance": 0
+            },
+            {
+              "name": "مصنع الشرقية للإيبوكسي والعزل",
+              "billed": 98900,
+              "paid": 98900,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "billed": 470350,
+            "paid": 470350,
+            "balance": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "إجمالي الأرصدة المستحقة",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal"
+    },
+    {
+      "id": "doc-1796461852671-olzk",
+      "refNumber": "CLM-QA3-004",
+      "kind": "client_claim",
+      "category": "letter",
+      "financialDirection": "receivable",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.671Z",
+      "issueDate": "2026-09-30",
+      "lang": "ar",
+      "title": "خطاب مطالبة مالية — مستخلص تراكمي (الدفعة الرابعة)",
+      "subtitle": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام · العقد QA3-2026-003 · حتى تاريخه · الدفعة الرابعة",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام",
+      "quotationRef": "QA3-2026-003",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "paymentBankDetails": {
+        "bankName": "مصرف الراجحي",
+        "beneficiaryName": "مؤسسة اركان المكان",
+        "accountNumber": "344000010006080596653",
+        "iban": "SA71 8000 0344 6080 1059 6653",
+        "transferRef": "CLM-QA3-004"
+      },
+      "recipientName": "شركة الشرقية للإمداد واللوجستيات",
+      "recipientMeta": "الدمام — المدينة الصناعية الثانية",
+      "claimMode": "cumulative",
+      "claimNumber": "CLM-QA3-004",
+      "phaseLabel": "تراكمي — الدفعة الرابعة",
+      "letterSalutation": "السادة / شركة الشرقية للإمداد واللوجستيات المحترمين",
+      "letterIntro": "تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «الدفعة الرابعة» من المستخلص التراكمي للأعمال المنفذة حتى تاريخ 2026-09-30 بمشروع «مشروع تجربة 3: تجهيز مستودع لوجستي — الدمام» وفق العقد رقم (QA3-2026-003) بعد خصم الدفعات المحصّلة سابقاً (1,058,000.00 SAR)، ونأمل اعتماد صرف صافي المتبقي وقدره 0.00 SAR.",
+      "letterClosing": "وتفضلوا بقبول فائق الاحترام والتقدير،،،",
+      "kpis": [
+        {
+          "label": "قيمة العقد شامل الضريبة",
+          "value": "1,058,000.00 SAR",
+          "subValue": "قبل الضريبة 920,000.00 SAR"
+        },
+        {
+          "label": "الإنجاز التراكمي",
+          "value": "100%",
+          "subValue": "1,058,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "المحصّل سابقاً",
+          "value": "1,058,000.00 SAR",
+          "subValue": "3 دفعة"
+        },
+        {
+          "label": "صافي المتبقي — الدفعة الرابعة",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "حصر الأعمال المنفذة بأسعار العقد (شاملة الضريبة)",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "بيان الأعمال",
+              "align": "start"
+            },
+            {
+              "key": "unit",
+              "label": "الوحدة",
+              "align": "center"
+            },
+            {
+              "key": "contractQty",
+              "label": "كمية العقد",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "cumQty",
+              "label": "المنفذ التراكمي",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            },
+            {
+              "key": "rate",
+              "label": "سعر الوحدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "claimExcl",
+              "label": "القيمة",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "code": "W-01",
+              "desc": "تسوية وصب أرضيات خرسانة ممسوحة بالهليكوبتر",
+              "unit": "م2",
+              "contractQty": 2000,
+              "prevQty": 0,
+              "currentQty": 2000,
+              "cumQty": 2000,
+              "pct": 100,
+              "rate": 241.5,
+              "claimExcl": 483000
+            },
+            {
+              "code": "W-02",
+              "desc": "طلاء أرضيات إيبوكسي صناعي مقاوم للأحمال",
+              "unit": "م2",
+              "contractQty": 2000,
+              "prevQty": 0,
+              "currentQty": 2000,
+              "cumQty": 2000,
+              "pct": 100,
+              "rate": 138,
+              "claimExcl": 276000
+            },
+            {
+              "code": "W-03",
+              "desc": "أبواب رول شتر صناعية وأنظمة تهوية",
+              "unit": "عدد",
+              "contractQty": 8,
+              "prevQty": 0,
+              "currentQty": 8,
+              "cumQty": 8,
+              "pct": 100,
+              "rate": 23000,
+              "claimExcl": 184000
+            },
+            {
+              "code": "VO-01",
+              "desc": "أمر تغيير: أبواب مقاومة للحريق ومصدات أرصفة تحميل",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 115000,
+              "claimExcl": 115000
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي شامل الضريبة",
+            "desc": "",
+            "claimExcl": 1058000
+          }
+        },
+        {
+          "title": "ملخص المطالبة المالية",
+          "columns": [
+            {
+              "key": "item",
+              "label": "البيان المالي",
+              "align": "start"
+            },
+            {
+              "key": "amount",
+              "label": "القيمة (SAR)",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "item": "إجمالي قيمة الأعمال المنفذة (قبل الضريبة)",
+              "amount": 920000
+            },
+            {
+              "item": "ضريبة القيمة المضافة (15%)",
+              "amount": 138000
+            },
+            {
+              "item": "الإجمالي شامل الضريبة",
+              "amount": 1058000
+            },
+            {
+              "item": "يُخصم: الدفعات المحصّلة سابقاً (3 دفعة)",
+              "amount": -1058000
+            }
+          ],
+          "totalsRow": {
+            "item": "صافي المتبقي المستحق للصرف (الدفعة الرابعة)",
+            "amount": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "صافي المستحق — الدفعة الرابعة",
+      "amountInWords": "فقط صفر ريال سعودي لا غير",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "id": "p-qa3-sup1",
+      "name": "شركة الخليج للحديد والمعدات",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0503334401"
+    },
+    {
+      "id": "p-qa3-sup2",
+      "name": "مصنع الشرقية للإيبوكسي والعزل",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0503334402"
+    },
+    {
+      "id": "p-qa3-sub1",
+      "name": "مقاولات البنية الصناعية",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0553334403"
+    }
+  ]
+}

@@ -3,10 +3,12 @@ import {
   Check,
   FileSpreadsheet,
   FileText,
+  Filter,
   Landmark,
   Loader2,
   Plus,
   Printer,
+  RotateCcw,
   Sparkles,
   Trash2,
   X,
@@ -17,13 +19,17 @@ import {
   CompanyProfile,
   DocumentStudioRequest,
   Language,
+  ModuleReportKind,
   ProjectState,
   ReportDocumentData,
+  ReportFilter,
 } from '../types';
 import { formatCurrency, round2 } from '../utils/calculations';
+import { localizeCategory } from '../utils/categories';
 import {
   buildClientClaimDocument,
   buildContractorStatementDocument,
+  buildModuleReportDocument,
   buildRecoveryClaimDocument,
   buildSuggestedSupplierWasteItems,
   buildSupplierStatementDocument,
@@ -32,6 +38,7 @@ import {
   makeDocRef,
   RecoveryClaimLineItem,
 } from '../utils/documentBuilder';
+import { getProjectPartnerNames } from '../utils/partners';
 import { DEFAULT_COMPANY_PROFILE } from '../utils/storage';
 import { todayLocal } from '../utils/date';
 import {
@@ -40,6 +47,7 @@ import {
 } from '../utils/luxuryExporters';
 import { computeReportEligibility } from '../utils/reportEligibility';
 import { formatInstallmentLabel } from '../utils/settlementLedger';
+import { getAllProjectSupervisors } from './SupervisorsManagerDrawer';
 import { INPUT_CLS, LABEL_CLS } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { LuxuryDocumentSheet } from './ui/LuxuryDocumentSheet';
@@ -105,6 +113,20 @@ export function DocumentStudioModal({
   const [dateTo, setDateTo] = useState('');
   const [reasonTitle, setReasonTitle] = useState('');
   const [claimLines, setClaimLines] = useState<RecoveryClaimLineItem[]>([{ ...EMPTY_LINE }]);
+
+  // Module Report Pre-Generation Filters
+  const [filterBoqItemId, setFilterBoqItemId] = useState('');
+  const [filterMaterialId, setFilterMaterialId] = useState('');
+  const [filterPhaseName, setFilterPhaseName] = useState('');
+  const [filterSupplierName, setFilterSupplierName] = useState('');
+  const [filterSubcontractorName, setFilterSubcontractorName] = useState('');
+  const [filterSupervisorName, setFilterSupervisorName] = useState('');
+  const [filterExpenseCategory, setFilterExpenseCategory] = useState('');
+  const [filterExpenseScope, setFilterExpenseScope] = useState<'all' | 'custody' | 'direct'>('all');
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState<'all' | 'paid' | 'unpaid' | 'partial'>('all');
+  const [filterScopeType, setFilterScopeType] = useState<'all' | 'Supply & Install' | 'Labor Only'>('all');
+  const [filterOnlyAnomalies, setFilterOnlyAnomalies] = useState(false);
+  const [filterDetailLevel, setFilterDetailLevel] = useState<'summary' | 'detailed'>('detailed');
 
   // Payment / Bank details (editable inline for claims, seeded from companyProfile)
   const [bankName, setBankName] = useState('');
@@ -201,6 +223,18 @@ export function DocumentStudioModal({
     setDateFrom('');
     setDateTo('');
     setReasonTitle('');
+    setFilterBoqItemId('');
+    setFilterMaterialId('');
+    setFilterPhaseName('');
+    setFilterSupplierName('');
+    setFilterSubcontractorName('');
+    setFilterSupervisorName('');
+    setFilterExpenseCategory('');
+    setFilterExpenseScope('all');
+    setFilterPaymentStatus('all');
+    setFilterScopeType('all');
+    setFilterOnlyAnomalies(false);
+    setFilterDetailLevel('detailed');
     setBankName(state.companyProfile?.bankName || DEFAULT_COMPANY_PROFILE.bankName);
     setBeneficiaryName(
       state.companyProfile?.beneficiaryName ||
@@ -278,6 +312,8 @@ export function DocumentStudioModal({
       setSelectedParty(party);
       setSelectedContractorPhase('');
       setRefNumber(makeDocRef('STL', existingReports.length, existingRefs, today));
+    } else if (request.kind === 'module_report') {
+      setRefNumber(makeDocRef('RPT', existingReports.length, existingRefs, today));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
@@ -294,6 +330,7 @@ export function DocumentStudioModal({
   // Strict non-zero availability guard per document type
   const isUnavailable = useMemo(() => {
     if (!request || request.kind === 'preview') return false;
+    if (request.kind === 'module_report') return !eligibility.moduleReports[request.reportKind]?.available;
     if (request.kind === 'client_claim') return !eligibility.clientClaim.available;
     if (request.kind === 'contractor_recovery_claim') return !eligibility.contractorRecoveryClaim.available;
     if (request.kind === 'supplier_recovery_claim') return !eligibility.supplierRecoveryClaim.available;
@@ -301,6 +338,115 @@ export function DocumentStudioModal({
     if (request.kind === 'supplier_statement') return !eligibility.supplierStatement.available;
     return false;
   }, [request, eligibility]);
+
+  // Options for Module Report pre-generation filters
+  const reportFilterOptions = useMemo(() => {
+    const suppliers = getProjectPartnerNames(state, 'supplier');
+    const subcontractors = getProjectPartnerNames(state, 'subcontractor');
+    const phases = Array.from(
+      new Set(state.progressMeasurements.map((p) => p.phaseName.trim()).filter(Boolean))
+    );
+    const supervisors = getAllProjectSupervisors(state).map((s) => s.name);
+    const categories = Array.from(
+      new Set(
+        [
+          ...state.pettyCashExpenses.map((e) => localizeCategory(e.category, lang)),
+          ...(state.directExpenses ?? []).map((e) => localizeCategory(e.category, lang)),
+        ].filter(Boolean)
+      )
+    );
+    const materials = filterBoqItemId
+      ? state.materialRecipes.filter((m) => m.boqItemId === filterBoqItemId)
+      : state.materialRecipes;
+    return { suppliers, subcontractors, phases, supervisors, categories, materials };
+  }, [state, lang, filterBoqItemId]);
+
+  const activeModuleFilter: ReportFilter = useMemo(
+    () => ({
+      specificDate: '',
+      dateFrom,
+      dateTo,
+      boqItemId: filterBoqItemId,
+      materialId: filterMaterialId || undefined,
+      phaseName: filterPhaseName || undefined,
+      supplierName: filterSupplierName,
+      subcontractorName: filterSubcontractorName,
+      supervisorName: filterSupervisorName || undefined,
+      expenseCategory: filterExpenseCategory || undefined,
+      expenseScope: filterExpenseScope,
+      paymentStatus: filterPaymentStatus,
+      scopeType: filterScopeType,
+      onlyAnomalies: filterOnlyAnomalies || undefined,
+      detailLevel: filterDetailLevel,
+    }),
+    [
+      dateFrom,
+      dateTo,
+      filterBoqItemId,
+      filterMaterialId,
+      filterPhaseName,
+      filterSupplierName,
+      filterSubcontractorName,
+      filterSupervisorName,
+      filterExpenseCategory,
+      filterExpenseScope,
+      filterPaymentStatus,
+      filterScopeType,
+      filterOnlyAnomalies,
+      filterDetailLevel,
+    ]
+  );
+
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (dateFrom || dateTo) n++;
+    if (filterBoqItemId) n++;
+    if (filterMaterialId) n++;
+    if (filterPhaseName) n++;
+    if (filterSupplierName) n++;
+    if (filterSubcontractorName) n++;
+    if (filterSupervisorName) n++;
+    if (filterExpenseCategory) n++;
+    if (filterExpenseScope !== 'all') n++;
+    if (filterPaymentStatus !== 'all') n++;
+    if (filterScopeType !== 'all') n++;
+    if (filterOnlyAnomalies) n++;
+    if (filterDetailLevel === 'summary') n++;
+    return n;
+  }, [
+    dateFrom,
+    dateTo,
+    filterBoqItemId,
+    filterMaterialId,
+    filterPhaseName,
+    filterSupplierName,
+    filterSubcontractorName,
+    filterSupervisorName,
+    filterExpenseCategory,
+    filterExpenseScope,
+    filterPaymentStatus,
+    filterScopeType,
+    filterOnlyAnomalies,
+    filterDetailLevel,
+  ]);
+
+  const resetModuleFilters = () => {
+    setDateFrom('');
+    setDateTo('');
+    setFilterBoqItemId('');
+    setFilterMaterialId('');
+    setFilterPhaseName('');
+    setFilterSupplierName('');
+    setFilterSubcontractorName('');
+    setFilterSupervisorName('');
+    setFilterExpenseCategory('');
+    setFilterExpenseScope('all');
+    setFilterPaymentStatus('all');
+    setFilterScopeType('all');
+    setFilterOnlyAnomalies(false);
+    setFilterDetailLevel('detailed');
+    setSavedId(null);
+  };
 
   const liveDocument: ReportDocumentData | null = useMemo(() => {
     if (!request || isUnavailable) return null;
@@ -397,6 +543,19 @@ export function DocumentStudioModal({
         })
       );
     }
+    if (request.kind === 'module_report') {
+      return withLetterhead(
+        buildModuleReportDocument(
+          state,
+          lang,
+          request.reportKind,
+          request.sourceTab,
+          refNumber.trim() || makeDocRef('RPT', existingReports.length, existingRefs, issueDate),
+          activeModuleFilter,
+          { issueDate, senderName, notes }
+        )
+      );
+    }
     if (!selectedParty) return null;
     return withLetterhead(
       buildSupplierStatementDocument(state, lang, {
@@ -440,6 +599,7 @@ export function DocumentStudioModal({
     iban,
     vatNumber,
     paymentTerms,
+    activeModuleFilter,
   ]);
 
   if (!request) return null;
@@ -518,12 +678,36 @@ export function DocumentStudioModal({
   const isComposer = request.kind !== 'preview' && !isUnavailable;
   const isZeroFinancialDoc =
     request.kind !== 'preview' &&
+    request.kind !== 'module_report' &&
     liveDocument !== null &&
     liveDocument.grandTotalValue !== undefined &&
     liveDocument.grandTotalValue <= 0.005;
 
+  const moduleReportTitle = (k: ModuleReportKind): string => {
+    switch (k) {
+      case 'executive_summary':
+        return L('التقرير التنفيذي للمشروع', 'Executive Project Report');
+      case 'boq_profitability':
+        return L('تقرير جدول الكميات وتحليل الهوامش', 'BOQ & Margin Analysis Report');
+      case 'materials_plan':
+        return L('جدول احتياجات المواد المعتمدة', 'Approved Materials Plan');
+      case 'supply_ledger':
+        return L('تقرير المواد والمعدات والموردين', 'Materials, Equipment & Suppliers Report');
+      case 'supply_variance':
+        return L('تقرير فروقات الاستهلاك وهدر المواد', 'Consumption Variance Report');
+      case 'progress_report':
+        return L('تقرير الإنجاز ومستحقات المقاولين', 'Progress & Subcontractors Report');
+      case 'petty_cash_report':
+        return L('تقرير العهد والمصاريف المباشرة', 'Petty Cash & Direct Expenses Report');
+      case 'accounts_summary':
+        return L('ملخص الحسابات والأرصدة', 'Accounts & Balances Summary');
+    }
+  };
+
   const modalTitle =
-    request.kind === 'client_claim'
+    request.kind === 'module_report'
+      ? moduleReportTitle(request.reportKind)
+      : request.kind === 'client_claim'
       ? L('مستخلص المالك', 'Client Progress Certificate (IPC)')
       : request.kind === 'contractor_recovery_claim'
       ? L('مطالبة مالية لتعويض / خصم مقاول', 'Contractor Back-Charge Claim')
@@ -1077,6 +1261,429 @@ export function DocumentStudioModal({
                     </div>
                   </>
                 )}
+
+                {request.kind === 'module_report' && (() => {
+                  const rk = request.reportKind;
+                  const showDates =
+                    rk === 'supply_ledger' ||
+                    rk === 'supply_variance' ||
+                    rk === 'progress_report' ||
+                    rk === 'petty_cash_report' ||
+                    rk === 'accounts_summary';
+                  const showBoq =
+                    rk === 'executive_summary' ||
+                    rk === 'boq_profitability' ||
+                    rk === 'materials_plan' ||
+                    rk === 'supply_ledger' ||
+                    rk === 'supply_variance' ||
+                    rk === 'progress_report';
+                  const showMaterial =
+                    (rk === 'materials_plan' || rk === 'supply_ledger' || rk === 'supply_variance') &&
+                    reportFilterOptions.materials.length > 0;
+                  const showPhase =
+                    (rk === 'progress_report' || rk === 'accounts_summary') &&
+                    reportFilterOptions.phases.length > 0;
+                  const showSupplier =
+                    (rk === 'executive_summary' ||
+                      rk === 'boq_profitability' ||
+                      rk === 'materials_plan' ||
+                      rk === 'supply_ledger' ||
+                      rk === 'supply_variance' ||
+                      rk === 'accounts_summary') &&
+                    reportFilterOptions.suppliers.length > 0;
+                  const showSubcontractor =
+                    (rk === 'executive_summary' ||
+                      rk === 'boq_profitability' ||
+                      rk === 'progress_report' ||
+                      rk === 'accounts_summary') &&
+                    reportFilterOptions.subcontractors.length > 0;
+                  const showSupervisor =
+                    rk === 'petty_cash_report' && reportFilterOptions.supervisors.length > 0;
+                  const showExpenseScope = rk === 'petty_cash_report';
+                  const showExpenseCat =
+                    rk === 'petty_cash_report' && reportFilterOptions.categories.length > 0;
+                  const showPaymentStatus =
+                    rk === 'supply_ledger' || rk === 'petty_cash_report' || rk === 'accounts_summary';
+                  const showScopeType =
+                    state.projectInfo.projectMode !== 'Labor Only' &&
+                    (rk === 'executive_summary' || rk === 'boq_profitability' || rk === 'progress_report');
+                  const showAnomalies =
+                    rk === 'executive_summary' ||
+                    rk === 'boq_profitability' ||
+                    rk === 'materials_plan' ||
+                    rk === 'supply_ledger' ||
+                    rk === 'supply_variance' ||
+                    rk === 'accounts_summary';
+                  const anomalyLabel =
+                    rk === 'supply_variance'
+                      ? L('المواد المتجاوزة للاستهلاك فقط', 'Over-consumed materials only')
+                      : rk === 'accounts_summary'
+                      ? L('الأرصدة المفتوحة (غير الصفرية) فقط', 'Open non-zero balances only')
+                      : rk === 'boq_profitability'
+                      ? L('البنود عالية التكلفة / الخطورة فقط', 'High-cost / high-risk items only')
+                      : rk === 'materials_plan'
+                      ? L('المواد بدون مورد أو سعر معتمد فقط', 'Unassigned / unpriced materials only')
+                      : rk === 'supply_ledger'
+                      ? L('الفواتير غير المسددة أو المرفوضة أو الأغلى سعراً', 'Unpaid, rejected, or price-overrun entries only')
+                      : L('التجاوزات والتنبيهات الحرجة فقط', 'Overruns & critical alerts only');
+
+                  const applyDatePreset = (preset: 'all' | 'month' | 'quarter' | 'last90' | 'project') => {
+                    const now = new Date();
+                    const iso = (d: Date) =>
+                      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    const end = todayLocal();
+                    if (preset === 'all') {
+                      setDateFrom('');
+                      setDateTo('');
+                    } else if (preset === 'month') {
+                      setDateFrom(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+                      setDateTo(end);
+                    } else if (preset === 'quarter') {
+                      const qStartMonth = Math.floor(now.getMonth() / 3) * 3;
+                      setDateFrom(`${now.getFullYear()}-${String(qStartMonth + 1).padStart(2, '0')}-01`);
+                      setDateTo(end);
+                    } else if (preset === 'last90') {
+                      const d = new Date(now);
+                      d.setDate(d.getDate() - 90);
+                      setDateFrom(iso(d));
+                      setDateTo(end);
+                    } else {
+                      setDateFrom(state.projectInfo.startDate || '');
+                      setDateTo(end);
+                    }
+                    setSavedId(null);
+                  };
+
+                  return (
+                    <div className="p-3.5 rounded-xl border border-teal-200/80 bg-teal-50/35 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                          <Filter className="w-3.5 h-3.5 text-teal-700" />
+                          <span>{L('فلترة التقرير قبل الإصدار', 'Filter Before Generating')}</span>
+                          {activeFilterCount > 0 && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-teal-700 text-white rounded">
+                              {activeFilterCount}
+                            </span>
+                          )}
+                        </div>
+                        {activeFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={resetModuleFilters}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-teal-950"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>{L('مسح', 'Reset')}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Summary vs Detailed view toggle */}
+                      <div>
+                        <label className={LABEL_CLS}>{L('مستوى التفاصيل', 'Detail Level')}</label>
+                        <div className="grid grid-cols-2 gap-1 p-1 bg-white rounded-lg border border-slate-200">
+                          <button
+                            type="button"
+                            onClick={() => { setFilterDetailLevel('detailed'); setSavedId(null); }}
+                            className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                              filterDetailLevel === 'detailed'
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {L('تفصيلي', 'Detailed')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setFilterDetailLevel('summary'); setSavedId(null); }}
+                            className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                              filterDetailLevel === 'summary'
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {L('ملخص تنفيذي', 'Summary')}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Date range + presets */}
+                      {showDates && (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-1">
+                            {(
+                              [
+                                ['all', L('الكل', 'All')],
+                                ['month', L('هذا الشهر', 'This month')],
+                                ['quarter', L('الربع الحالي', 'Quarter')],
+                                ['last90', L('90 يوم', '90d')],
+                                ['project', L('منذ البداية', 'Since start')],
+                              ] as const
+                            ).map(([id, label]) => (
+                              <button
+                                key={id}
+                                type="button"
+                                onClick={() => applyDatePreset(id)}
+                                className="px-2 py-0.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 hover:border-teal-500 hover:text-teal-800 rounded"
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                {L('من تاريخ', 'From')}
+                              </label>
+                              <input
+                                type="date"
+                                value={dateFrom}
+                                onChange={(e) => { setDateFrom(e.target.value); setSavedId(null); }}
+                                className={`${INPUT_CLS} font-mono-num text-xs bg-white py-1.5`}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                {L('إلى تاريخ', 'To')}
+                              </label>
+                              <input
+                                type="date"
+                                value={dateTo}
+                                onChange={(e) => { setDateTo(e.target.value); setSavedId(null); }}
+                                className={`${INPUT_CLS} font-mono-num text-xs bg-white py-1.5`}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {showBoq && state.boqItems.length > 0 && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('بند جدول الكميات', 'BOQ Item')}
+                          </label>
+                          <select
+                            value={filterBoqItemId}
+                            onChange={(e) => {
+                              setFilterBoqItemId(e.target.value);
+                              setFilterMaterialId('');
+                              setSavedId(null);
+                            }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل البنود', 'All BOQ items')}</option>
+                            {state.boqItems.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.itemCode} — {lang === 'ar' ? b.descriptionAr : b.descriptionEn}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showMaterial && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('المادة', 'Material')}
+                          </label>
+                          <select
+                            value={filterMaterialId}
+                            onChange={(e) => { setFilterMaterialId(e.target.value); setSavedId(null); }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل المواد', 'All materials')}</option>
+                            {reportFilterOptions.materials.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.materialName} ({m.unit})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showPhase && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('المستخلص', 'Certificate')}
+                          </label>
+                          <select
+                            value={filterPhaseName}
+                            onChange={(e) => { setFilterPhaseName(e.target.value); setSavedId(null); }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل المستخلصات', 'All certificates')}</option>
+                            {reportFilterOptions.phases.map((ph) => (
+                              <option key={ph} value={ph}>
+                                {ph}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showSupplier && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('المورد / المؤجّر', 'Supplier / Lessor')}
+                          </label>
+                          <select
+                            value={filterSupplierName}
+                            onChange={(e) => { setFilterSupplierName(e.target.value); setSavedId(null); }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل الموردين والمؤجّرين', 'All suppliers & lessors')}</option>
+                            {reportFilterOptions.suppliers.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showSubcontractor && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('مقاول الباطن', 'Subcontractor')}
+                          </label>
+                          <select
+                            value={filterSubcontractorName}
+                            onChange={(e) => { setFilterSubcontractorName(e.target.value); setSavedId(null); }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل المقاولين', 'All subcontractors')}</option>
+                            {reportFilterOptions.subcontractors.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showExpenseScope && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('نطاق المصروفات', 'Expense Scope')}
+                          </label>
+                          <select
+                            value={filterExpenseScope}
+                            onChange={(e) => {
+                              setFilterExpenseScope(e.target.value as 'all' | 'custody' | 'direct');
+                              setSavedId(null);
+                            }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="all">{L('الكل (العهد + المباشرة)', 'All (Custodies + Direct)')}</option>
+                            <option value="custody">{L('عهد المشرفين فقط', 'Site custodies only')}</option>
+                            <option value="direct">{L('المصاريف المباشرة والإدارية فقط', 'Direct & admin overhead only')}</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {showSupervisor && filterExpenseScope !== 'direct' && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('مشرف الموقع', 'Site Supervisor')}
+                          </label>
+                          <select
+                            value={filterSupervisorName}
+                            onChange={(e) => { setFilterSupervisorName(e.target.value); setSavedId(null); }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل المشرفين', 'All supervisors')}</option>
+                            {reportFilterOptions.supervisors.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showExpenseCat && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('تصنيف المصروف', 'Expense Category')}
+                          </label>
+                          <select
+                            value={filterExpenseCategory}
+                            onChange={(e) => { setFilterExpenseCategory(e.target.value); setSavedId(null); }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="">{L('كل التصنيفات', 'All categories')}</option>
+                            {reportFilterOptions.categories.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {showScopeType && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {L('طبيعة البند', 'Item Scope')}
+                          </label>
+                          <select
+                            value={filterScopeType}
+                            onChange={(e) => {
+                              setFilterScopeType(e.target.value as 'all' | 'Supply & Install' | 'Labor Only');
+                              setSavedId(null);
+                            }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="all">{L('الكل', 'All')}</option>
+                            <option value="Supply & Install">{L('توريد وتركيب', 'Supply & Install')}</option>
+                            <option value="Labor Only">{L('مصنعية فقط', 'Labor Only')}</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {showPaymentStatus && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {rk === 'petty_cash_report'
+                              ? L('حالة العهدة', 'Custody Status')
+                              : L('حالة السداد', 'Payment Status')}
+                          </label>
+                          <select
+                            value={filterPaymentStatus}
+                            onChange={(e) => {
+                              setFilterPaymentStatus(e.target.value as 'all' | 'paid' | 'unpaid' | 'partial');
+                              setSavedId(null);
+                            }}
+                            className={`${INPUT_CLS} text-xs bg-white py-1.5`}
+                          >
+                            <option value="all">{L('الكل', 'All')}</option>
+                            <option value="unpaid">
+                              {rk === 'petty_cash_report' ? L('نشطة', 'Active') : L('غير مسدّد', 'Unpaid')}
+                            </option>
+                            <option value="partial">
+                              {rk === 'petty_cash_report' ? L('مرحّلة', 'Carried Forward') : L('سداد جزئي', 'Partial')}
+                            </option>
+                            <option value="paid">
+                              {rk === 'petty_cash_report' ? L('مصفّاة', 'Settled') : L('مسدّد بالكامل', 'Fully paid')}
+                            </option>
+                          </select>
+                        </div>
+                      )}
+
+                      {showAnomalies && (
+                        <label className="flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer pt-1">
+                          <input
+                            type="checkbox"
+                            checked={filterOnlyAnomalies}
+                            onChange={(e) => { setFilterOnlyAnomalies(e.target.checked); setSavedId(null); }}
+                            className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                          />
+                          <span>{anomalyLabel}</span>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>

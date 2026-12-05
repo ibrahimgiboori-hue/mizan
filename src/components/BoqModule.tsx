@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Edit3,
   Eye,
+  FileDiff,
   Percent,
   Plus,
   Save,
@@ -28,6 +29,7 @@ import {
   ProjectMode,
   ProjectState,
   ScopeType,
+  VariationOrder,
 } from '../types';
 import {
   computeAllBoqMetrics,
@@ -62,6 +64,7 @@ import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { NumberInput } from './ui/NumberInput';
 import { PriceInput } from './ui/PriceInput';
+import { VariationOrdersDrawer } from './VariationOrdersDrawer';
 
 interface BoqModuleProps {
   state: ProjectState;
@@ -85,6 +88,9 @@ interface BoqModuleProps {
   }) => void;
   onCreateModuleReport?: (kind: 'boq_profitability' | 'materials_plan', sourceTab: ActiveTab) => void;
   onOpenBudgetPolicy?: () => void;
+  onSaveVariationOrder?: (vo: VariationOrder) => void;
+  onDeleteVariationOrder?: (id: string) => void;
+  onApplyVariationOrder?: (id: string) => void;
   initialAction?: (AlertActionTarget & { nonce: number }) | null;
   onConsumeAction?: () => void;
 }
@@ -118,6 +124,9 @@ export function BoqModule({
   onBulkAssign,
   onCreateModuleReport,
   onOpenBudgetPolicy,
+  onSaveVariationOrder,
+  onDeleteVariationOrder,
+  onApplyVariationOrder,
   initialAction,
   onConsumeAction,
 }: BoqModuleProps) {
@@ -129,6 +138,7 @@ export function BoqModule({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
+  const [voDrawerOpen, setVoDrawerOpen] = useState(false);
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
     'boq-2': true,
@@ -2110,15 +2120,30 @@ export function BoqModule({
           </>
         }
         actions={
-          <HeaderAction
-            icon={UserCheck}
-            onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
-            label={
-              selectedIds.length > 0
-                ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
-                : t(lang, 'assignQuickBtn')
-            }
-          />
+          <>
+            {onSaveVariationOrder && (
+              <HeaderAction
+                icon={FileDiff}
+                onClick={() => gate('variation_order', () => setVoDrawerOpen(true))}
+                label={
+                  (state.variationOrders?.length ?? 0) > 0
+                    ? `${lang === 'ar' ? 'أوامر التغيير' : 'Variation Orders'} (${state.variationOrders!.length})`
+                    : lang === 'ar'
+                    ? 'أوامر التغيير'
+                    : 'Variation Orders'
+                }
+              />
+            )}
+            <HeaderAction
+              icon={UserCheck}
+              onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
+              label={
+                selectedIds.length > 0
+                  ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
+                  : t(lang, 'assignQuickBtn')
+              }
+            />
+          </>
         }
         primary={<HeaderAction icon={Plus} tone="primary" onClick={openAddBoq} label={t(lang, 'addBoqItem')} />}
         reports={
@@ -2557,6 +2582,17 @@ export function BoqModule({
       </div>
 
       <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
+      {onSaveVariationOrder && onDeleteVariationOrder && onApplyVariationOrder && (
+        <VariationOrdersDrawer
+          open={voDrawerOpen}
+          state={state}
+          lang={lang}
+          onClose={() => setVoDrawerOpen(false)}
+          onSaveVariationOrder={onSaveVariationOrder}
+          onDeleteVariationOrder={onDeleteVariationOrder}
+          onApplyVariationOrder={onApplyVariationOrder}
+        />
+      )}
     </div>
   );
 }

@@ -3,11 +3,13 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
-import { ActiveTab, AlertActionTarget, DocumentStudioRequest, Language, ProjectAlertCategory, ProjectInfo, ProjectState } from '../types';
+import { ActiveTab, AlertActionTarget, DocumentStudioRequest, Language, ProjectAlertCategory, ProjectInfo, ProjectState, VatRemittance } from '../types';
 import {
   computeAllBoqMetrics,
   computeBudgetControlSummary,
@@ -37,6 +39,8 @@ interface OverviewModuleProps {
   onOpenStudio: (req: DocumentStudioRequest) => void;
   onOpenBudgetPolicy?: () => void;
   onUpdateProjectInfo?: (info: ProjectInfo) => void;
+  onAddVatRemittance?: (remittance: Omit<VatRemittance, 'id'>) => void;
+  onDeleteVatRemittance?: (id: string) => void;
   /** Present only while the workspace holds the blank starter project */
   onCreateFirstProject?: () => void;
   onOpenDemo?: () => void;
@@ -51,6 +55,8 @@ export function OverviewModule({
   onOpenStudio,
   onOpenBudgetPolicy,
   onUpdateProjectInfo,
+  onAddVatRemittance,
+  onDeleteVatRemittance,
   onCreateFirstProject,
   onOpenDemo,
 }: OverviewModuleProps) {
@@ -64,8 +70,15 @@ export function OverviewModule({
 
   const [alertCategoryFilter, setAlertCategoryFilter] = useState<'all' | ProjectAlertCategory>('all');
   const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const [activeDetailPanel, setActiveDetailPanel] = useState<'cashflow' | 'vat' | 'budget' | 'progress' | null>(null);
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
   const ALERTS_PREVIEW = 4;
+
+  const weightedProgressPct = useMemo(() => {
+    const totalSell = boqMetrics.reduce((s, m) => s + m.totalSellExclVat, 0);
+    if (totalSell <= 0) return 0;
+    return round2(boqMetrics.reduce((s, m) => s + m.completionPct * m.totalSellExclVat, 0) / totalSell);
+  }, [boqMetrics]);
   const allAlerts = useMemo(() => computeProjectAlerts(state), [state]);
   // Amounts owed because of deliveries/rentals (suppliers) and executed work (contractors)
   const dues = useMemo(() => {
@@ -256,16 +269,147 @@ export function OverviewModule({
 
       {budgetSummary.contractValueExclVat > 0 && <ProjectCashCard lang={lang} cash={cashAllocation} />}
 
-      {budgetSummary.contractValueExclVat > 0 && cashFlow.daily.length > 0 && <CashFlowChart lang={lang} flow={cashFlow} />}
+      {/* Summary-first Analytical Strip — net outcomes visible at a glance, deeper charts on demand */}
+      {(budgetSummary.contractValueExclVat > 0 || vatSummary.outputVat > 0.005 || vatSummary.inputVat > 0.005) && (() => {
+        const hasCashflow = budgetSummary.contractValueExclVat > 0 && cashFlow.daily.length > 0;
+        const hasVat = vatSummary.outputVat > 0.005 || vatSummary.inputVat > 0.005;
+        const hasBudget = budgetSummary.contractValueExclVat > 0;
+        const vatRem = vatSummary.netRemainingVat;
+        const vatSettled = Math.abs(vatRem) < 0.01 && Math.abs(vatSummary.netVat) > 0.01;
+        const budgetUsedPct = budgetSummary.maxCostAmountExclVat > 0
+          ? round2((budgetSummary.actualTotalCostExclVat / budgetSummary.maxCostAmountExclVat) * 100)
+          : 0;
+        const endingCash = round2(cashFlow.totalInInclVat - cashFlow.totalOutInclVat);
+        const lowestCash = cashFlow.lowest?.amountInclVat ?? 0;
+        type DetailTile = {
+          id: 'cashflow' | 'vat' | 'budget' | 'progress';
+          show: boolean;
+          label: string;
+          value: string;
+          sub: string;
+          tone?: 'default' | 'emerald' | 'amber' | 'red';
+        };
+        const allTiles: DetailTile[] = [
+          {
+            id: 'cashflow',
+            show: hasCashflow,
+            label: lang === 'ar' ? 'التدفق النقدي' : 'Cash Flow',
+            value: formatCurrency(endingCash, currency),
+            sub:
+              lowestCash < -0.01
+                ? lang === 'ar'
+                  ? `أدنى سيولة: ${formatCurrency(lowestCash, currency)}`
+                  : `Lowest: ${formatCurrency(lowestCash, currency)}`
+                : lang === 'ar'
+                ? 'سيولة موجبة طوال المشروع'
+                : 'Positive liquidity throughout',
+            tone: lowestCash < -0.01 ? 'amber' : 'emerald',
+          },
+          {
+            id: 'vat',
+            show: hasVat,
+            label: lang === 'ar' ? 'ضريبة القيمة المضافة' : 'VAT Position',
+            value: vatSettled
+              ? lang === 'ar' ? 'مسدّدة' : 'Settled'
+              : formatCurrency(Math.abs(vatRem), currency),
+            sub: vatSettled
+              ? lang === 'ar'
+                ? `سُدّد للهيئة: ${formatCurrency(vatSummary.totalRemittedVat, currency)}`
+                : `Remitted: ${formatCurrency(vatSummary.totalRemittedVat, currency)}`
+              : vatRem < -0.01
+              ? lang === 'ar' ? 'رصيد دائن قابل للاسترداد' : 'Refundable VAT credit'
+              : lang === 'ar' ? 'متبقي مستحق للهيئة' : 'Remaining payable to ZATCA',
+            tone: vatSettled || vatRem < -0.01 ? 'emerald' : 'amber',
+          },
+          {
+            id: 'budget',
+            show: hasBudget,
+            label: lang === 'ar' ? 'حدود الميزانية' : 'Budget Limits',
+            value: `${budgetUsedPct}%`,
+            sub:
+              budgetSummary.totalOverrunsExclVat > 0.01
+                ? lang === 'ar'
+                  ? `تجاوزات: ${formatCurrency(budgetSummary.totalOverrunsExclVat, currency)}`
+                  : `Overruns: ${formatCurrency(budgetSummary.totalOverrunsExclVat, currency)}`
+                : lang === 'ar'
+                ? 'ضمن السقف المعتمد'
+                : 'Within approved cap',
+            tone: budgetSummary.totalOverrunsExclVat > 0.01 ? 'red' : 'emerald',
+          },
+          {
+            id: 'progress',
+            show: hasBudget,
+            label: lang === 'ar' ? 'الإنجاز والتوريد' : 'Progress & Supply',
+            value: `${weightedProgressPct}%`,
+            sub: lang === 'ar' ? `${boqMetrics.length} بند في جدول الكميات` : `${boqMetrics.length} BOQ items`,
+            tone: 'default',
+          },
+        ];
+        const tiles = allTiles.filter((item) => item.show);
 
-      {(vatSummary.outputVat > 0.005 || vatSummary.inputVat > 0.005) && <VatSummaryCard lang={lang} vat={vatSummary} />}
+        const togglePanel = (id: 'cashflow' | 'vat' | 'budget' | 'progress') =>
+          setActiveDetailPanel((prev) => (prev === id ? null : id));
 
-      {budgetSummary.contractValueExclVat > 0 && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
-          <BudgetLimitsChart lang={lang} budget={budgetSummary} />
-          <ProgressSupplyChart lang={lang} state={state} alerts={allAlerts} onOpenProgress={() => onNavigate('progress')} />
-        </div>
-      )}
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              {tiles.map((tile) => {
+                const open = activeDetailPanel === tile.id;
+                const valColor =
+                  tile.tone === 'red'
+                    ? 'text-red-700'
+                    : tile.tone === 'amber'
+                    ? 'text-amber-800'
+                    : tile.tone === 'emerald'
+                    ? 'text-emerald-700'
+                    : 'text-slate-900';
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() => togglePanel(tile.id)}
+                    aria-expanded={open}
+                    className={`text-start p-4 rounded-xl border transition-all ${
+                      open
+                        ? 'bg-teal-50/50 border-teal-600 ring-1 ring-teal-600/20'
+                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500">
+                      <span>{tile.label}</span>
+                      <span className="inline-flex items-center gap-0.5 text-[11px] text-teal-700">
+                        <span>{open ? (lang === 'ar' ? 'إخفاء' : 'Hide') : lang === 'ar' ? 'التفاصيل' : 'Details'}</span>
+                        {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </span>
+                    </div>
+                    <div className={`mt-1.5 font-mono-num text-base font-bold ${valColor}`}>{tile.value}</div>
+                    <div className="mt-1 text-[11px] text-slate-500 truncate">{tile.sub}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeDetailPanel === 'cashflow' && hasCashflow && (
+              <CashFlowChart lang={lang} flow={cashFlow} />
+            )}
+            {activeDetailPanel === 'vat' && hasVat && (
+              <VatSummaryCard
+                lang={lang}
+                vat={vatSummary}
+                remittances={state.vatRemittances ?? []}
+                onAddRemittance={onAddVatRemittance}
+                onDeleteRemittance={onDeleteVatRemittance}
+              />
+            )}
+            {activeDetailPanel === 'budget' && hasBudget && (
+              <BudgetLimitsChart lang={lang} budget={budgetSummary} />
+            )}
+            {activeDetailPanel === 'progress' && hasBudget && (
+              <ProgressSupplyChart lang={lang} state={state} alerts={allAlerts} onOpenProgress={() => onNavigate('progress')} />
+            )}
+          </div>
+        );
+      })()}
 
       {/* Actionable Operational Radar + Petty Cash & Payables Dossier */}
       <div>

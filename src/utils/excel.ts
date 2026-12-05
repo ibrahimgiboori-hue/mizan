@@ -3,6 +3,7 @@ import {
   AuditLogEntry,
   BoqItem,
   ClientReceipt,
+  DirectExpense,
   EquipmentRental,
   LaborSplit,
   Language,
@@ -22,6 +23,8 @@ import {
   ScopeType,
   SubcontractorPayment,
   SupplyDelivery,
+  VariationOrder,
+  VatRemittance,
 } from '../types';
 import {
   computeAllBoqMetrics,
@@ -124,6 +127,8 @@ export function exportFullProjectWorkbook(
     { Field: 'projectStatus', Label: 'Project Status', Value: state.projectInfo.projectStatus ?? 'active' },
     { Field: 'budgetPolicyJson', Label: 'Budget Policy', Value: state.projectInfo.budgetPolicy ? JSON.stringify(state.projectInfo.budgetPolicy) : '' },
     { Field: 'contractTermsJson', Label: 'Contract Terms', Value: state.projectInfo.contractTerms ? JSON.stringify(state.projectInfo.contractTerms) : '' },
+    { Field: 'vatRemittancesJson', Label: 'VAT Remittances', Value: (state.vatRemittances ?? []).length > 0 ? JSON.stringify(state.vatRemittances) : '' },
+    { Field: 'variationOrdersJson', Label: 'Variation Orders', Value: (state.variationOrders ?? []).length > 0 ? JSON.stringify(state.variationOrders) : '' },
     { Field: 'summary_totalSellExclVat', Label: 'Total Contract Value (Excl. VAT)', Value: totalSellExcl },
     { Field: 'summary_totalSellInclVat', Label: 'Total Contract Value (Incl. 15% VAT)', Value: totalSellIncl },
     { Field: 'summary_totalCostExclVat', Label: 'Total Estimated Direct Cost (Excl. VAT)', Value: totalCostExcl },
@@ -306,6 +311,29 @@ export function exportFullProjectWorkbook(
         amountInclVat: amounts.incl,
         vatMode: e.vatMode ?? 'excl',
         status: 'Expense',
+        settledAmountInclVat: 0,
+        carriedForwardAmountInclVat: 0,
+        settlementDate: '',
+        notes: e.notes,
+      };
+    }),
+    ...(state.directExpenses ?? []).map((e) => {
+      const amounts = getExpenseAmounts(e, vatRate);
+      return {
+        recordType: 'DIRECT_EXPENSE',
+        id: e.id,
+        custodyId: '',
+        custodyRef: e.serialNo ?? '',
+        date: e.date,
+        supervisorName: e.payee ?? '',
+        description: e.description,
+        category: e.category,
+        receiptRef: e.receiptRef,
+        amountExclVat: e.amountExclVat,
+        vat15Amount: amounts.vat,
+        amountInclVat: amounts.incl,
+        vatMode: e.vatMode ?? 'none',
+        status: 'Direct Expense',
         settledAmountInclVat: 0,
         carriedForwardAmountInclVat: 0,
         settlementDate: '',
@@ -584,6 +612,8 @@ export async function importFullProjectWorkbook(
     budgetPolicy: parseJsonField(infoMap.get('budgetPolicyJson')),
     contractTerms: parseJsonField(infoMap.get('contractTermsJson')),
   };
+  const vatRemittances: VatRemittance[] = parseJsonField<VatRemittance[]>(infoMap.get('vatRemittancesJson')) ?? [];
+  const variationOrders: VariationOrder[] = parseJsonField<VariationOrder[]>(infoMap.get('variationOrdersJson')) ?? [];
 
   // Parse 2_BOQ_Master
   const boqRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(s2);
@@ -722,6 +752,7 @@ export async function importFullProjectWorkbook(
   const pcRows = s6 ? XLSX.utils.sheet_to_json<Record<string, unknown>>(s6) : [];
   const pettyCashCustodies: PettyCashCustody[] = [];
   const pettyCashExpenses: PettyCashExpense[] = [];
+  const directExpenses: DirectExpense[] = [];
 
   pcRows.forEach((r, idx) => {
     const recType = str(r.recordType).toUpperCase();
@@ -757,6 +788,22 @@ export async function importFullProjectWorkbook(
               amountInclVat: str(r.vatMode) === 'incl' ? num(r.amountInclVat) : undefined,
             }
           : {}),
+      });
+    } else if (recType === 'DIRECT_EXPENSE' && str(r.description) !== '') {
+      const modeRaw = str(r.vatMode);
+      const vatMode = (['incl', 'excl', 'none'].includes(modeRaw) ? modeRaw : 'none') as 'incl' | 'excl' | 'none';
+      directExpenses.push({
+        id: str(r.id, `dir-imp-${idx + 1}`),
+        serialNo: str(r.custodyRef) || undefined,
+        date: str(r.date, todayLocal()),
+        description: str(r.description),
+        category: str(r.category, 'General'),
+        payee: str(r.supervisorName) || undefined,
+        receiptRef: str(r.receiptRef),
+        amountExclVat: num(r.amountExclVat),
+        vatMode,
+        amountInclVat: vatMode === 'incl' ? num(r.amountInclVat) : undefined,
+        notes: str(r.notes),
       });
     }
   });
@@ -869,6 +916,9 @@ export async function importFullProjectWorkbook(
       progressMeasurements,
       pettyCashCustodies,
       pettyCashExpenses,
+      directExpenses,
+      vatRemittances,
+      variationOrders,
       subcontractorPayments,
       clientReceipts,
       equipmentRentals,

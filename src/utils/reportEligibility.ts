@@ -1,6 +1,7 @@
 import { ProjectState } from '../types';
 import {
   computeAllBoqMetrics,
+  computeDirectExpensesSummary,
   computeEquipmentRentalMetrics,
   computeMaterialVariances,
   computePettyCashSummary,
@@ -81,6 +82,7 @@ export function computeReportEligibility(state: ProjectState): ReportEligibility
   const rentals = computeEquipmentRentalMetrics(state);
   const variances = computeMaterialVariances(state);
   const pettySummary = computePettyCashSummary(state);
+  const directSummary = computeDirectExpensesSummary(state);
   const boqById = new Map(state.boqItems.map((b) => [b.id, b]));
 
   // -------------------------------------------------------------------------
@@ -212,7 +214,8 @@ export function computeReportEligibility(state: ProjectState): ReportEligibility
     state.progressMeasurements.reduce((s, p) => s + getMeasurementPayable(state, p).incl, 0)
   );
   const pettyCashVolume = round2(
-    Math.max(pettySummary.totalIssuedInclVat, pettySummary.totalSpentInclVat)
+    Math.max(pettySummary.totalIssuedInclVat, pettySummary.totalSpentInclVat) +
+      directSummary.totalInclVat
   );
   const totalContractorDue = round2(contractorStatementParties.reduce((s, p) => s + p.amount, 0));
   const totalSupplierDue = round2(supplierStatementParties.reduce((s, p) => s + p.amount, 0));
@@ -251,8 +254,18 @@ export function computeReportEligibility(state: ProjectState): ReportEligibility
       amount: pettyCashVolume,
     },
     accounts_summary: {
-      available: totalAccountsDue > EPS || clientSummary.totalRemainingInclVat > EPS,
-      amount: round2(totalAccountsDue + clientSummary.totalRemainingInclVat),
+      available:
+        totalAccountsDue > EPS ||
+        clientSummary.totalRemainingInclVat > EPS ||
+        activeSuppliersWithActivity.length > 0 ||
+        activeContractorsWithActivity.length > 0 ||
+        clientSummary.totalGrossInclVat > EPS ||
+        clientSummary.totalCollectedInclVat > EPS,
+      amount: round2(
+        totalAccountsDue + clientSummary.totalRemainingInclVat > EPS
+          ? totalAccountsDue + clientSummary.totalRemainingInclVat
+          : clientSummary.totalGrossInclVat + totalSupplyAndRentalsIncl + totalProgressPayableIncl
+      ),
     },
   };
 

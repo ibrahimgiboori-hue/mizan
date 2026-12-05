@@ -14,6 +14,7 @@ const BUCKET_LABEL: Record<string, [string, string]> = {
   labor: ['المصنعية والمقاولون', 'Labor'],
   equipment: ['المعدات', 'Equipment'],
   pettyCash: ['العهد', 'Petty cash'],
+  overhead: ['إدارية ورواتب', 'Admin & overhead'],
   other: ['أخرى', 'Other'],
 };
 
@@ -43,7 +44,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
   const rows: Array<{ key: string; cap: number; actual: number; forecast: number; exceeded: boolean; allowance?: boolean; abovePlan?: boolean }> = budget.buckets
     .map((b) => {
       const forecast = b.actualAmountExclVat + b.reservedRemainingExclVat;
-      const allowance = b.key === 'equipment' || b.key === 'pettyCash' || b.key === 'other';
+      const allowance = b.key === 'equipment' || b.key === 'pettyCash' || b.key === 'overhead' || b.key === 'other';
       return { key: b.key, cap: b.capAmountExclVat, actual: b.actualAmountExclVat, forecast, exceeded: b.isExceeded, allowance, abovePlan: b.isAbovePlan };
     })
     .filter((r) => r.cap > 0 || r.forecast > 0);

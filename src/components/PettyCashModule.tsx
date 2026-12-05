@@ -1,10 +1,11 @@
-import { ArrowRightLeft, CheckCircle2, Eye, Plus, Printer, ShieldAlert, Users } from 'lucide-react';
+import { ArrowRightLeft, Building2, CheckCircle2, CopyPlus, Eye, Plus, Printer, ShieldAlert, Users } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SubView } from '../App';
 import { t } from '../i18n';
 import {
   ActiveTab,
   AlertActionTarget,
+  DirectExpense,
   ExpenseVatMode,
   Language,
   PettyCashCustody,
@@ -15,6 +16,7 @@ import {
 } from '../types';
 import {
   buildExpenseAmountFields,
+  computeDirectExpensesSummary,
   computePettyCashSummary,
   expenseInclVat,
   formatCurrency,
@@ -23,7 +25,12 @@ import {
   getExpenseAmounts,
   round2,
 } from '../utils/calculations';
-import { getExpenseCategoryOptions, localizeCategory } from '../utils/categories';
+import {
+  getDefaultVatModeForCategory,
+  getDirectExpenseCategoryOptions,
+  getExpenseCategoryOptions,
+  localizeCategory,
+} from '../utils/categories';
 import { recallChoice, rememberChoice, todayLocal } from '../utils/date';
 import { loadExcel } from '../utils/excelLazy';
 import { computeCustodyImpactPreview, computeExpenseImpactPreview } from '../utils/impactPreview';
@@ -73,6 +80,9 @@ interface PettyCashModuleProps {
   onAddExpense: (expense: PettyCashExpense) => void;
   onUpdateExpense: (expense: PettyCashExpense) => void;
   onDeleteExpense: (id: string) => void;
+  onAddDirectExpense?: (expense: DirectExpense) => void;
+  onUpdateDirectExpense?: (expense: DirectExpense) => void;
+  onDeleteDirectExpense?: (id: string) => void;
   onSaveSupervisor: (sup: SiteSupervisor) => void;
   onClearSupervisor: (payload: SupervisorClearancePayload) => void;
   onNavigate?: (tab: ActiveTab) => void;
@@ -85,6 +95,7 @@ interface PettyCashModuleProps {
 type EntryState =
   | { kind: 'custody'; id?: string }
   | { kind: 'expense'; id?: string }
+  | { kind: 'direct'; id?: string }
   | null;
 
 export function PettyCashModule({
@@ -99,6 +110,9 @@ export function PettyCashModule({
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
+  onAddDirectExpense,
+  onUpdateDirectExpense,
+  onDeleteDirectExpense,
   onSaveSupervisor,
   onClearSupervisor,
   onNavigate,
@@ -113,6 +127,7 @@ export function PettyCashModule({
   const currency = state.projectInfo.currency || 'SAR';
   const vatRate = state.projectInfo.vatRate ?? 0.15;
   const summary = computePettyCashSummary(state);
+  const directSummary = computeDirectExpensesSummary(state);
 
   const [supervisorsDrawerOpen, setSupervisorsDrawerOpen] = useState(false);
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
@@ -170,6 +185,8 @@ export function PettyCashModule({
   const [expAmount, setExpAmount] = useState('');
   const [expVatMode, setExpVatMode] = useState<ExpenseVatMode>('incl');
   const [expNotes, setExpNotes] = useState('');
+  const [expPayee, setExpPayee] = useState('');
+  const [expenseSourceFilter, setExpenseSourceFilter] = useState<'all' | 'custody' | 'direct'>('all');
 
   const usedCategories = useMemo(
     () =>
@@ -180,6 +197,17 @@ export function PettyCashModule({
         ])
       ),
     [state.pettyCashExpenses, lang]
+  );
+
+  const directCategories = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...getDirectExpenseCategoryOptions(lang),
+          ...(state.directExpenses ?? []).map((e) => localizeCategory(e.category, lang)).filter(Boolean),
+        ])
+      ),
+    [state.directExpenses, lang]
   );
 
   const nextCustodyRef = () => {
@@ -232,6 +260,61 @@ export function PettyCashModule({
     setSavedNotice(null);
     setFormError(null);
     setEntry({ kind: 'expense' });
+  };
+
+  const openNewDirectExpense = () => {
+    const defaultCat = getDirectExpenseCategoryOptions(lang)[0] ?? '';
+    setExpDate(todayLocal());
+    setExpDesc('');
+    setExpCat(defaultCat);
+    setExpPayee('');
+    setExpReceipt('');
+    setExpAmount('');
+    setExpVatMode(getDefaultVatModeForCategory(defaultCat));
+    setExpNotes('');
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'direct' });
+  };
+
+  const openEditDirectExpense = (e: DirectExpense) => {
+    const amounts = getExpenseAmounts(e, vatRate);
+    const mode: ExpenseVatMode = e.vatMode ?? 'excl';
+    setExpDate(e.date);
+    setExpDesc(e.description);
+    setExpCat(localizeCategory(e.category, lang));
+    setExpPayee(e.payee ?? '');
+    setExpReceipt(e.receiptRef);
+    setExpAmount(String(mode === 'incl' ? amounts.incl : amounts.excl));
+    setExpVatMode(mode);
+    setExpNotes(e.notes);
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'direct', id: e.id });
+  };
+
+  const openDuplicateDirectExpense = (e: DirectExpense) => {
+    const amounts = getExpenseAmounts(e, vatRate);
+    const mode: ExpenseVatMode = e.vatMode ?? 'excl';
+    // Shift date forward by 1 month (clamped to today so it doesn't fail future-date check)
+    let nextDate = todayLocal();
+    const parts = e.date.split('-').map(Number);
+    if (parts.length === 3 && parts.every((n) => !Number.isNaN(n))) {
+      const d = new Date(parts[0], parts[1], Math.min(parts[2], 28));
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      nextDate = iso <= todayLocal() ? iso : todayLocal();
+    }
+    setExpDate(nextDate);
+    setExpDesc(e.description);
+    setExpCat(localizeCategory(e.category, lang));
+    setExpPayee(e.payee ?? '');
+    setExpReceipt('');
+    setExpAmount(String(mode === 'incl' ? amounts.incl : amounts.excl));
+    setExpVatMode(mode);
+    setExpNotes(e.notes);
+    setSavedNotice(null);
+    setFormError(null);
+    setEntry({ kind: 'direct' });
   };
 
   const openEditExpense = (e: PettyCashExpense) => {
@@ -758,6 +841,208 @@ export function PettyCashModule({
     );
   }
 
+  // =====================================================================
+  // ENTRY: direct administrative / overhead expense (no custody required)
+  // =====================================================================
+  if (entry?.kind === 'direct') {
+    const isEdit = !!entry.id;
+    const editing = isEdit ? (state.directExpenses ?? []).find((e) => e.id === entry.id) : undefined;
+    const fields = buildExpenseAmountFields(Number(expAmount) || 0, expVatMode, vatRate);
+    const amounts = getExpenseAmounts(fields, vatRate);
+
+    const submit = (e: React.FormEvent) => {
+      e.preventDefault();
+      setFormError(null);
+      const dErr = dateProblem(state, expDate, lang);
+      if (dErr) return setFormError(dErr);
+      if (!expDesc.trim()) return setFormError(L('اكتب بيان المصروف.', 'Enter a description.'));
+      if (amounts.incl <= 0) return setFormError(L('أدخل المبلغ.', 'Enter the amount.'));
+      if (!expCat.trim()) return setFormError(L('اختر تصنيف المصروف.', 'Choose a category.'));
+
+      const record: DirectExpense = {
+        id: editing?.id ?? `dir-${Date.now()}`,
+        serialNo: editing?.serialNo,
+        date: expDate,
+        description: expDesc.trim(),
+        category: expCat.trim(),
+        payee: expPayee.trim() || undefined,
+        receiptRef: expReceipt.trim(),
+        notes: expNotes.trim(),
+        ...fields,
+      };
+      if (isEdit) {
+        onUpdateDirectExpense?.(record);
+        toast(L('تم حفظ تعديل المصروف المباشر.', 'Direct expense updated.'));
+        close();
+        return;
+      }
+      onAddDirectExpense?.(record);
+      setSavedNotice(
+        L(
+          `تم تسجيل "${record.description}" كمصروف مباشر بمبلغ ${formatCurrency(amounts.incl, currency)}.`,
+          `Recorded direct expense "${record.description}" (${formatCurrency(amounts.incl, currency)}).`
+        )
+      );
+      setExpDesc('');
+      setExpReceipt('');
+      setExpAmount('');
+      setExpNotes('');
+    };
+
+    const vatOptions: Array<{ id: ExpenseVatMode; ar: string; en: string }> = [
+      { id: 'none', ar: 'بدون ضريبة (رواتب / رسوم حكومية)', en: 'No VAT (salaries / gov fees)' },
+      { id: 'incl', ar: 'شامل الضريبة 15% (إيجار / فواتير)', en: 'Incl. 15% VAT (rent / bills)' },
+      ...(expVatMode === 'excl' ? [{ id: 'excl' as ExpenseVatMode, ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' }] : []),
+    ];
+
+    return (
+      <FocusedEntryView
+        lang={lang}
+        isEdit={isEdit}
+        title={isEdit ? L('تعديل مصروف مباشر / إداري', 'Edit direct / admin expense') : L('تسجيل مصروف مباشر / إداري', 'Record direct / admin expense')}
+        subtitle={L('يُخصم مباشرة من خزينة المشروع دون الحاجة لعهدة مشرف', 'Paid directly from project cash without a supervisor custody')}
+        onBack={close}
+        savedNotice={savedNotice}
+        onDismissSavedNotice={() => setSavedNotice(null)}
+        preview={
+          <PositionCard
+            lang={lang}
+            title={L('المصاريف الإدارية والمباشرة', 'Direct & Admin Expenses')}
+            rows={[
+              {
+                label: L('عدد السندات', 'Entries'),
+                now: String(directSummary.count),
+                after: !isEdit && amounts.incl > 0 ? String(directSummary.count + 1) : undefined,
+              },
+              {
+                label: L('إجمالي قبل الضريبة', 'Total excl. VAT'),
+                now: formatNumber(directSummary.totalExclVat),
+                after: !isEdit && amounts.excl > 0 ? formatNumber(directSummary.totalExclVat + amounts.excl) : undefined,
+              },
+              {
+                label: L('إجمالي النقد المنصرف', 'Total cash out'),
+                now: formatNumber(directSummary.totalInclVat),
+                after: !isEdit && amounts.incl > 0 ? formatNumber(directSummary.totalInclVat + amounts.incl) : undefined,
+              },
+            ]}
+          />
+        }
+      >
+        <form onSubmit={submit} className="p-6 space-y-5" noValidate>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'expenseCategory')}</label>
+              <input
+                type="text"
+                list="mizan-dir-cats"
+                value={expCat}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setExpCat(v);
+                  if (!isEdit) setExpVatMode(getDefaultVatModeForCategory(v));
+                }}
+                placeholder={L('رواتب المهندسين، رواتب المكتب، إيجارات، رسوم حكومية', 'Salaries, rent, gov fees')}
+                className={INPUT_CLS}
+              />
+              <datalist id="mizan-dir-cats">
+                {directCategories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'date')}</label>
+              <input type="date" value={expDate} onChange={(e) => setExpDate(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'expenseDescription')}</label>
+              <input
+                type="text"
+                value={expDesc}
+                onChange={(e) => setExpDesc(e.target.value)}
+                placeholder={L('مثال: رواتب المهندسين لشهر مارس 2026', 'e.g. Engineers salaries — March 2026')}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{L('المستفيد / الجهة', 'Payee / Entity')}</label>
+              <input
+                type="text"
+                value={expPayee}
+                onChange={(e) => setExpPayee(e.target.value)}
+                placeholder={L('مثال: كشف رواتب / التأمينات / شركة الكهرباء', 'e.g. Payroll / GOSI / SEC')}
+                className={INPUT_CLS}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLS}>{L('المبلغ', 'Amount')}</label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <NumberInput
+                inputMode="decimal"
+                step="any"
+                min="0"
+                value={expAmount}
+                onChange={(e) => setExpAmount(e.target.value)}
+                onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                placeholder="0"
+                className={`${INPUT_CLS} sm:max-w-[180px] font-mono-num`}
+              />
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg" role="radiogroup">
+                {vatOptions.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={expVatMode === o.id}
+                    onClick={() => setExpVatMode(o.id)}
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
+                      expVatMode === o.id ? 'bg-white text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {lang === 'ar' ? o.ar : o.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500 font-mono-num">
+              {L('الصافي', 'Net')} {formatCurrency(amounts.excl, currency)} · {L('الضريبة', 'VAT')} {formatCurrency(amounts.vat, currency)} ·{' '}
+              <strong className="text-slate-800">
+                {L('الإجمالي', 'Total')} {formatCurrency(amounts.incl, currency)}
+              </strong>
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{L('رقم السند / الفاتورة', 'Voucher / Invoice Ref')}</label>
+              <input type="text" value={expReceipt} onChange={(e) => setExpReceipt(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{t(lang, 'notes')}</label>
+              <input type="text" value={expNotes} onChange={(e) => setExpNotes(e.target.value)} className={INPUT_CLS} />
+            </div>
+          </div>
+
+          <FieldError message={formError} />
+
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+            <button type="button" onClick={close} className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">
+              {t(lang, 'cancel')}
+            </button>
+            <button type="submit" className="px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg">
+              {isEdit ? L('حفظ التعديل', 'Save changes') : t(lang, 'saveEntryBtn')}
+            </button>
+          </div>
+        </form>
+      </FocusedEntryView>
+    );
+  }
+
   const secondaryActions = (
     <>
       <HeaderAction
@@ -766,6 +1051,13 @@ export function PettyCashModule({
         label={`${L('المشرفون', 'Supervisors')} (${activeSupervisors.length})`}
       />
       <HeaderAction icon={Plus} onClick={() => gate('issue_custody', openNewCustody)} label={t(lang, 'issueCustody')} />
+      {onAddDirectExpense && (
+        <HeaderAction
+          icon={Building2}
+          onClick={openNewDirectExpense}
+          label={L('مصروف مباشر / إداري', 'Direct / Admin Expense')}
+        />
+      )}
     </>
   );
   const recordExpenseAction = (
@@ -793,17 +1085,36 @@ export function PettyCashModule({
   // =====================================================================
   if (subView === 'details') {
     const q = searchQuery.trim().toLowerCase();
-    const filtered = state.pettyCashExpenses
-      .filter((e) => {
-        if (custodyFilter && e.custodyId !== custodyFilter) return false;
-        if (!inDateRange(e.date, dateFrom, dateTo)) return false;
-        const localizedCat = localizeCategory(e.category, lang);
-        if (q && !`${e.description} ${e.category} ${localizedCat} ${e.receiptRef} ${e.notes}`.toLowerCase().includes(q)) return false;
+    type UnifiedExpenseRow =
+      | { kind: 'custody'; item: PettyCashExpense }
+      | { kind: 'direct'; item: DirectExpense };
+    const allUnified: UnifiedExpenseRow[] = [
+      ...state.pettyCashExpenses.map((item) => ({ kind: 'custody' as const, item })),
+      ...(state.directExpenses ?? []).map((item) => ({ kind: 'direct' as const, item })),
+    ];
+    const filtered = allUnified
+      .filter((row) => {
+        if (expenseSourceFilter === 'custody' && row.kind !== 'custody') return false;
+        if (expenseSourceFilter === 'direct' && row.kind !== 'direct') return false;
+        if (custodyFilter) {
+          if (row.kind !== 'custody' || row.item.custodyId !== custodyFilter) return false;
+        }
+        if (!inDateRange(row.item.date, dateFrom, dateTo)) return false;
+        const localizedCat = localizeCategory(row.item.category, lang);
+        const payeeStr = row.kind === 'direct' ? row.item.payee ?? '' : '';
+        if (
+          q &&
+          !`${row.item.description} ${row.item.category} ${localizedCat} ${payeeStr} ${row.item.receiptRef} ${row.item.notes}`
+            .toLowerCase()
+            .includes(q)
+        ) {
+          return false;
+        }
         return true;
       })
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const fIncl = round2(filtered.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
-    const fVat = round2(filtered.reduce((s, e) => s + getExpenseAmounts(e, vatRate).vat, 0));
+      .sort((a, b) => b.item.date.localeCompare(a.item.date));
+    const fIncl = round2(filtered.reduce((s, r) => s + expenseInclVat(r.item, vatRate), 0));
+    const fVat = round2(filtered.reduce((s, r) => s + getExpenseAmounts(r.item, vatRate).vat, 0));
 
     const handleExport = async () => {
       const { exportCustomReport } = await loadExcel();
@@ -936,15 +1247,30 @@ export function PettyCashModule({
 
         <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث في البيان أو التصنيف أو رقم الإيصال', 'Search description, category, receipt')} />
-            <select value={custodyFilter} onChange={(e) => setCustodyFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg">
-              <option value="">{L('كل العهد', 'All custodies')}</option>
-              {state.pettyCashCustodies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.custodyRef}
-                </option>
-              ))}
+            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث في البيان أو التصنيف أو المستفيد أو الإيصال', 'Search description, category, payee, receipt')} />
+            <select
+              value={expenseSourceFilter}
+              onChange={(e) => {
+                const v = e.target.value as 'all' | 'custody' | 'direct';
+                setExpenseSourceFilter(v);
+                if (v === 'direct') setCustodyFilter('');
+              }}
+              className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+            >
+              <option value="all">{L('كل المصروفات (عُهد ومباشرة)', 'All expenses (custody & direct)')}</option>
+              <option value="custody">{L('مصروفات العُهد فقط', 'Custody expenses only')}</option>
+              <option value="direct">{L('المصروفات المباشرة / الإدارية فقط', 'Direct / admin expenses only')}</option>
             </select>
+            {expenseSourceFilter !== 'direct' && (
+              <select value={custodyFilter} onChange={(e) => setCustodyFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+                <option value="">{L('كل العهد', 'All custodies')}</option>
+                {state.pettyCashCustodies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.custodyRef}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <DateRangeFilter
             lang={lang}
@@ -960,7 +1286,7 @@ export function PettyCashModule({
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <span className="t-sub">
-              {L('المصروفات', 'Expenses')} ({filtered.length})
+              {L('سجل المصروفات', 'Expenses ledger')} ({filtered.length})
             </span>
             <span className="text-xs text-slate-600">
               {L('الإجمالي', 'Total')} <strong className="font-mono-num text-slate-900">{formatCurrency(fIncl, currency)}</strong> ·{' '}
@@ -974,7 +1300,7 @@ export function PettyCashModule({
                   <th className={`${TH} text-start`}>{t(lang, 'date')}</th>
                   <th className={`${TH} text-start`}>{t(lang, 'expenseDescription')}</th>
                   <th className={`${TH} text-start`}>{t(lang, 'expenseCategory')}</th>
-                  <th className={`${TH} text-start`}>{t(lang, 'custodyRef')}</th>
+                  <th className={`${TH} text-start`}>{L('المصدر / العهدة', 'Source / Custody')}</th>
                   <th className={`${TH} text-end`}>{L('الضريبة', 'VAT')}</th>
                   <th className={`${TH} text-end`}>{t(lang, 'amountInclVat')}</th>
                   <th className={`${TH} text-end no-print sticky end-0 bg-slate-50`}>{t(lang, 'actions')}</th>
@@ -988,42 +1314,74 @@ export function PettyCashModule({
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((exp) => {
+                  filtered.map((row) => {
+                    const exp = row.item;
                     const a = getExpenseAmounts(exp, vatRate);
-                    const cust = state.pettyCashCustodies.find((c) => c.id === exp.custodyId);
+                    const cust = row.kind === 'custody' ? state.pettyCashCustodies.find((c) => c.id === row.item.custodyId) : undefined;
+                    const payee = row.kind === 'direct' ? row.item.payee : undefined;
+                    const canEdit = row.kind === 'direct' ? Boolean(onUpdateDirectExpense) : cust?.status === 'Active';
+                    const canDelete = row.kind === 'direct' ? Boolean(onDeleteDirectExpense) : cust?.status === 'Active';
                     return (
-                      <tr key={exp.id} className="hover:bg-slate-50/70">
+                      <tr key={`${row.kind}-${exp.id}`} className="hover:bg-slate-50/70">
                         <td className={`${TD} font-mono-num text-xs text-slate-600 whitespace-nowrap`}>{exp.date}</td>
                         <td className={`${TD} min-w-[180px]`}>
                           <div className="font-medium text-slate-900">{exp.description}</div>
-                          {exp.receiptRef && <div className="text-[11px] text-slate-500 font-mono-num">#{exp.receiptRef}</div>}
+                          <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-2">
+                            {payee && <span>{payee}</span>}
+                            {exp.receiptRef && <span className="font-mono-num">#{exp.receiptRef}</span>}
+                          </div>
                         </td>
                         <td className={`${TD} text-xs text-slate-600 whitespace-nowrap`}>
                           {localizeCategory(exp.category, lang)}
                         </td>
-                        <td className={`${TD} font-mono-num text-xs whitespace-nowrap`}>{cust?.custodyRef ?? '—'}</td>
+                        <td className={`${TD} text-xs whitespace-nowrap`}>
+                          {row.kind === 'direct' ? (
+                            <span className="font-semibold text-teal-800">{L('مصروف مباشر', 'Direct')}</span>
+                          ) : (
+                            <span className="font-mono-num text-slate-700">{cust?.custodyRef ?? '—'}</span>
+                          )}
+                        </td>
                         <td className={`${TD} text-end font-mono-num text-xs text-slate-500 whitespace-nowrap`}>
                           {exp.vatMode === 'none' ? L('بدون', 'None') : formatCurrency(a.vat, currency)}
                         </td>
                         <td className={`${TD} text-end font-mono-num font-semibold whitespace-nowrap`}>{formatCurrency(a.incl, currency)}</td>
                         <td className={`${TD} text-end whitespace-nowrap no-print sticky end-0 bg-white`}>
-                          <RowActions
-                            lang={lang}
-                            onEdit={cust?.status === 'Active' ? () => openEditExpense(exp) : undefined}
-                            onDelete={
-                              cust?.status === 'Active'
-                                ? async () => {
-                                    const ok = await confirm({
-                                      title: L('حذف هذا المصروف؟', 'Delete this expense?'),
-                                      message: `${exp.description} · ${formatCurrency(a.incl, currency)}`,
-                                      confirmLabel: L('حذف', 'Delete'),
-                                      danger: true,
-                                    });
-                                    if (ok) onDeleteExpense(exp.id);
-                                  }
-                                : undefined
-                            }
-                          />
+                          <div className="inline-flex items-center gap-1">
+                            {row.kind === 'direct' && onAddDirectExpense && (
+                              <button
+                                type="button"
+                                onClick={() => openDuplicateDirectExpense(row.item)}
+                                title={L('تكرار للشهر التالي', 'Duplicate for next month')}
+                                className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
+                              >
+                                <CopyPlus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <RowActions
+                              lang={lang}
+                              onEdit={
+                                canEdit
+                                  ? () => (row.kind === 'direct' ? openEditDirectExpense(row.item) : openEditExpense(row.item))
+                                  : undefined
+                              }
+                              onDelete={
+                                canDelete
+                                  ? async () => {
+                                      const ok = await confirm({
+                                        title: L('حذف هذا المصروف؟', 'Delete this expense?'),
+                                        message: `${exp.description} · ${formatCurrency(a.incl, currency)}`,
+                                        confirmLabel: L('حذف', 'Delete'),
+                                        danger: true,
+                                      });
+                                      if (ok) {
+                                        if (row.kind === 'direct') onDeleteDirectExpense?.(exp.id);
+                                        else onDeleteExpense(exp.id);
+                                      }
+                                    }
+                                  : undefined
+                              }
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1069,8 +1427,12 @@ export function PettyCashModule({
       <LedgerStatStrip
         items={[
           { label: t(lang, 'activeCustodyBalance'), value: formatCurrency(summary.activeCustodyRemaining, currency), tone: 'teal' },
-          { label: t(lang, 'issuedAmount'), value: formatCurrency(summary.totalIssuedInclVat, currency) },
-          { label: t(lang, 'spentAmount'), value: formatCurrency(summary.totalSpentInclVat, currency) },
+          { label: t(lang, 'spentAmount'), value: formatCurrency(summary.totalSpentInclVat, currency), subValue: `${t(lang, 'issuedAmount')}: ${formatCurrency(summary.totalIssuedInclVat, currency)}` },
+          {
+            label: L('المصاريف الإدارية والمباشرة', 'Direct & Admin Expenses'),
+            value: formatCurrency(directSummary.totalInclVat, currency),
+            subValue: directSummary.count > 0 ? L(`${directSummary.count} سند (رواتب / إيجارات / رسوم)`, `${directSummary.count} voucher(s)`) : L('بدون عهدة مشرف', 'No custody required'),
+          },
           {
             label: t(lang, 'statusCarriedForward'),
             value: formatCurrency(summary.totalCarriedForwardInclVat, currency),
@@ -1123,6 +1485,59 @@ export function PettyCashModule({
           </div>
         }
       />
+
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-slate-900">
+            {L('المصاريف الإدارية والمباشرة', 'Direct & Admin Expenses')} ({directSummary.count})
+          </span>
+          {onAddDirectExpense && (
+            <button
+              type="button"
+              onClick={openNewDirectExpense}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {L('إضافة مصروف مباشر', 'Add direct expense')}
+            </button>
+          )}
+        </div>
+        {(state.directExpenses ?? []).length === 0 ? (
+          <div className="px-5 py-5 text-xs text-slate-500">
+            {L(
+              'سجّل رواتب المهندسين، رواتب المكتب، الإيجارات والفواتير، والرسوم الحكومية مباشرة من هنا.',
+              'Record engineers salaries, office staff payroll, rent/utilities, and government fees directly here.'
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {[...(state.directExpenses ?? [])]
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 6)
+              .map((e) => {
+                const a = getExpenseAmounts(e, vatRate);
+                return (
+                  <li key={e.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900">{e.description}</div>
+                      <div className="text-xs text-slate-500 flex flex-wrap gap-x-2">
+                        <span className="font-mono-num">{e.date}</span>
+                        <span>· {localizeCategory(e.category, lang)}</span>
+                        {e.payee && <span>· {e.payee}</span>}
+                      </div>
+                    </div>
+                    <div className="text-end shrink-0">
+                      <div className="font-mono-num text-sm font-semibold text-slate-900">{formatCurrency(a.incl, currency)}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {e.vatMode === 'none' ? L('بدون ضريبة', 'No VAT') : `${L('ضريبة', 'VAT')} ${formatCurrency(a.vat, currency)}`}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
@@ -1214,9 +1629,10 @@ export function PettyCashModule({
 
       <ViewDetailsButton
         lang={lang}
-        count={state.pettyCashExpenses.length + state.pettyCashCustodies.length}
+        count={state.pettyCashExpenses.length + state.pettyCashCustodies.length + (state.directExpenses?.length ?? 0)}
         onClick={() => {
           setCustodyFilter('');
+          setExpenseSourceFilter('all');
           onSubViewChange('details');
         }}
       />

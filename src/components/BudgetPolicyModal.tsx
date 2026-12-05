@@ -102,6 +102,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
   const pricedLabor = round2(metrics.reduce((s, m) => s + getTotalLaborCost(m.boqItem), 0));
   const spentEquipment = round2(computeEquipmentRentalMetrics(state).reduce((s, r) => s + r.totalExclVat, 0));
   const spentPetty = round2(state.pettyCashExpenses.reduce((s, e) => s + e.amountExclVat, 0));
+  const spentOverhead = round2((state.directExpenses ?? []).reduce((s, e) => s + e.amountExclVat, 0));
   const anyLaborPriced = state.boqItems.some((b) => b.laborSubcontractorName?.trim() || (b.laborSplits?.length ?? 0) > 0);
 
   const current = getEffectiveBudgetPolicy(state);
@@ -112,6 +113,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
   const [laborPct, setLaborPct] = useState(30);
   const [equipmentPct, setEquipmentPct] = useState(5);
   const [pettyPct, setPettyPct] = useState(5);
+  const [overheadPct, setOverheadPct] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -119,6 +121,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
     setProfitPct(p.minProfitPct);
     setEquipmentPct(p.equipmentCapPct);
     setPettyPct(p.pettyCashCapPct);
+    setOverheadPct(p.overheadCapPct ?? 0);
     if (p.approvedAt) {
       setMaterialsPct(p.materialsCapPct);
       setLaborPct(p.laborCapPct);
@@ -127,7 +130,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
       const pct = (a: number) => (contract > 0 ? round2((a / contract) * 100) : 0);
       const mats = laborOnlyProject ? 0 : pricedMaterials > 0 ? pct(pricedMaterials) : p.materialsCapPct;
       setMaterialsPct(mats);
-      setLaborPct(round2(Math.max(0, 100 - p.minProfitPct - mats - p.equipmentCapPct - p.pettyCashCapPct)));
+      setLaborPct(round2(Math.max(0, 100 - p.minProfitPct - mats - p.equipmentCapPct - p.pettyCashCapPct - (p.overheadCapPct ?? 0))));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -135,7 +138,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
   const pct = (amount: number) => (contract > 0 ? (amount / contract) * 100 : 0);
   const amount = (p: number) => round2((contract * p) / 100);
   const ceilingPct = round2(100 - profitPct);
-  const allocatedPct = round2((laborOnlyProject ? 0 : materialsPct) + laborPct + equipmentPct + pettyPct);
+  const allocatedPct = round2((laborOnlyProject ? 0 : materialsPct) + laborPct + equipmentPct + pettyPct + overheadPct);
   const unallocatedPct = round2(ceilingPct - allocatedPct);
   const overAllocated = unallocatedPct < -0.005;
 
@@ -147,6 +150,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
     laborCapPct: round2(laborPct),
     equipmentCapPct: round2(equipmentPct),
     pettyCashCapPct: round2(pettyPct),
+    overheadCapPct: round2(overheadPct),
     otherCapPct: 0,
     approvedAt: current.approvedAt ?? todayLocal(),
   };
@@ -174,6 +178,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
     labActual > pricedLabor + 0.01 ? usage(labActual, laborPct, 'actual') : usage(anyLaborPriced ? pricedLabor : 0, laborPct, 'priced');
   const uEq = usage(spentEquipment, equipmentPct, 'spent');
   const uPc = usage(spentPetty, pettyPct, 'spent');
+  const uOh = usage(spentOverhead, overheadPct, 'spent');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,7 +237,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           />
           <Row label={L('المصنعية ومقاولو الباطن', 'Labor and subcontractors')} value={amount(laborPct)} percent={laborPct} onChange={setLaborPct} note={uLab.note} noteTone={uLab.tone} />
           <Row label={L('تأجير المعدات', 'Equipment rental')} value={amount(equipmentPct)} percent={equipmentPct} onChange={setEquipmentPct} note={uEq.note} noteTone={uEq.tone} />
-          <Row label={L('العُهد والمصروفات', 'Petty cash and site expenses')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} note={uPc.note} noteTone={uPc.tone} />
+          <Row label={L('العُهد والمصروفات النثرية', 'Petty cash & site expenses')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} note={uPc.note} noteTone={uPc.tone} />
+          <Row label={L('المصاريف الإدارية والرواتب', 'Admin, salaries & overhead')} value={amount(overheadPct)} percent={overheadPct} onChange={setOverheadPct} note={uOh.note} noteTone={uOh.tone} />
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
             <span className="text-sm text-slate-900">{L('إجمالي الموزّع', 'Total allocated')}</span>
             <span className={`font-mono-num text-sm ${overAllocated ? 'text-red-700' : 'text-slate-900'}`}>

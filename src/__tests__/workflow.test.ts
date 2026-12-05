@@ -143,6 +143,7 @@ describe('closing a project', () => {
     s.boqItems = [item('Labor Only', 'A')];
     s.progressMeasurements = [{ id: 'p', date: '2026-01-05', boqItemId: 'b1', phaseName: 'P1', subcontractorName: 'A', newlyExecutedQty: 100, notes: '' }];
     s.subcontractorPayments = [{ id: 'sp', date: '2026-01-06', subcontractorName: 'A', amountInclVat: 2300, note: '' }];
+    s.clientReceipts = [{ id: 'cr', date: '2026-01-07', amountInclVat: 11500, note: '' }];
     return s;
   };
 
@@ -156,6 +157,68 @@ describe('closing a project', () => {
     const s = finished();
     s.subcontractorPayments = [];
     expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('مقاول باطن');
+  });
+
+  it('stops when client receivables are still uncollected', () => {
+    const s = finished();
+    s.clientReceipts = [];
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('العميل');
+  });
+
+  it('stops when warranty retention has not been released', () => {
+    const s = finished();
+    s.projectInfo.contractTerms = {
+      clientRetentionPct: 5,
+      advanceReceivedInclVat: 0,
+      advanceRecoveryPct: 0,
+      subcontractorRetentionPct: 0,
+      retentionReleased: false,
+    };
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('الضمان');
+  });
+
+  it('stops when a supply order is still open or has rejected material awaiting replacement', () => {
+    const s = finished();
+    s.procurementRequests = [
+      {
+        id: 'pr1',
+        requestNo: 'RFQ-1',
+        date: '2026-01-02',
+        revision: 1,
+        withPrices: false,
+        history: [],
+        sentTo: [{ supplierName: 'S', date: '2026-01-02', revision: 1 }],
+        lines: [{ id: 'l1', boqItemId: 'b1', materialId: 'm1', qty: 10, specs: '' }],
+        notes: '',
+        order: {
+          orderNo: 'PO-1',
+          date: '2026-01-03',
+          supplierName: 'S',
+          terms: '',
+          lines: [{ id: 'ol1', boqItemId: 'b1', materialId: 'm1', qty: 10, specs: '', unitPriceExclVat: 10 }],
+        },
+      },
+    ];
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('أمر توريد');
+    s.supplyDeliveries = [
+      {
+        id: 'd1',
+        date: '2026-01-04',
+        boqItemId: 'b1',
+        materialId: 'm1',
+        deliveredQty: 8,
+        rejectedQty: 2,
+        actualUnitPriceExclVat: 10,
+        supplierName: 'S',
+        isAlternativeSupplier: false,
+        paymentMethod: 'Single Payment',
+        payments: [{ id: 'p1', date: '2026-01-04', amountInclVat: 92, note: '' }],
+        notes: '',
+        orderId: 'pr1',
+        orderLineId: 'ol1',
+      },
+    ];
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('مرفوضة');
   });
 
   it('closes when everything is settled', () => {
@@ -196,4 +259,24 @@ describe('budget first', () => {
     s.boqItems = [item('Supply & Install', 'A')];
     expect(checkWorkflow(s, 'assign_partners').missing).toBeUndefined();
   });
+
+  it('gates set_budget behind BOQ, and variation_order / rent_equipment behind budget', () => {
+    const s = empty();
+    s.projectInfo.budgetPolicy = { ...s.projectInfo.budgetPolicy!, approvedAt: undefined };
+    expect(checkWorkflow(s, 'set_budget').missing?.id).toBe('boq');
+    expect(checkWorkflow(s, 'variation_order').missing?.id).toBe('budget');
+    expect(checkWorkflow(s, 'rent_equipment').missing?.id).toBe('budget');
+    expect(checkWorkflow(s, 'client_receipt').missing?.id).toBe('progress');
+    expect(checkWorkflow(s, 'client_receipt').continueLabelAr).toBeTruthy();
+
+    s.boqItems = [item()];
+    expect(checkWorkflow(s, 'set_budget').missing).toBeUndefined();
+    expect(checkWorkflow(s, 'variation_order').missing?.id).toBe('budget');
+    expect(checkWorkflow(s, 'rent_equipment').missing?.id).toBe('budget');
+
+    s.projectInfo.budgetPolicy!.approvedAt = '2026-01-02';
+    expect(checkWorkflow(s, 'variation_order').missing).toBeUndefined();
+    expect(checkWorkflow(s, 'rent_equipment').missing).toBeUndefined();
+  });
 });
+

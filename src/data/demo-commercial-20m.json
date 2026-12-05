@@ -1,0 +1,2410 @@
+{
+  "state": {
+    "projectInfo": {
+      "quotationRef": "ARK-2026-020",
+      "projectNameAr": "مجمع النخيل التجاري والإداري — الرياض",
+      "projectNameEn": "Al Nakheel Commercial & Office Complex — Riyadh",
+      "clientName": "شركة نخيل الرياض للتطوير العقاري",
+      "location": "الرياض — حي الملقا",
+      "projectMode": "Supply & Install",
+      "currency": "SAR",
+      "vatRate": 0.15,
+      "siteSupervisor": "م. فهد العتيبي",
+      "startDate": "2026-01-01",
+      "projectStatus": "completed",
+      "budgetPolicy": {
+        "minProfitPct": 22,
+        "maxTotalCostPct": 78,
+        "materialsCapPct": 36,
+        "laborCapPct": 27,
+        "equipmentCapPct": 4,
+        "pettyCashCapPct": 2,
+        "overheadCapPct": 9,
+        "otherCapPct": 0,
+        "approvedAt": "2026-01-02"
+      },
+      "contractTerms": {
+        "clientRetentionPct": 5,
+        "advanceReceivedInclVat": 2300000,
+        "advanceReceivedDate": "2026-01-01",
+        "advanceRecoveryPct": 10,
+        "subcontractorRetentionPct": 5,
+        "retentionReleased": true
+      }
+    },
+    "boqItems": [
+      {
+        "id": "boq-1",
+        "itemCode": "BOQ-01",
+        "descriptionAr": "أعمال الحفر والردم وتجهيز الموقع وتدعيم الجوانب",
+        "descriptionEn": "Excavation, Backfilling & Shoring Works",
+        "scopeType": "Labor Only",
+        "unit": "م³",
+        "contractQty": 2500,
+        "sellRateExclVat": 400,
+        "laborSubcontractorName": "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+        "laborUnitRate": 240,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "",
+        "pettyCashUnitAllowance": 8
+      },
+      {
+        "id": "boq-2",
+        "itemCode": "BOQ-02",
+        "descriptionAr": "أعمال الخرسانة المسلحة والهيكل الإنشائي",
+        "descriptionEn": "Reinforced Concrete & Structural Frame",
+        "scopeType": "Supply & Install",
+        "unit": "م³",
+        "contractQty": 4000,
+        "sellRateExclVat": 1350,
+        "laborSubcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+        "laborUnitRate": 270,
+        "laborRateMode": "agreed",
+        "laborSplits": [
+          {
+            "id": "sp-2a",
+            "subcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+            "allocatedQty": 2400,
+            "laborUnitRate": 270
+          },
+          {
+            "id": "sp-2b",
+            "subcontractorName": "مؤسسة الصروح الإنشائية",
+            "allocatedQty": 1600,
+            "laborUnitRate": 275
+          }
+        ],
+        "primarySupplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "pettyCashUnitAllowance": 18
+      },
+      {
+        "id": "boq-3",
+        "itemCode": "BOQ-03",
+        "descriptionAr": "أعمال المباني بالبلك المعزول واللياسة والعزل المائي",
+        "descriptionEn": "Insulated Blockwork, Plastering & Waterproofing",
+        "scopeType": "Supply & Install",
+        "unit": "م²",
+        "contractQty": 8000,
+        "sellRateExclVat": 225,
+        "laborSubcontractorName": "مؤسسة إتقان للمباني واللياسة",
+        "laborUnitRate": 62,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "pettyCashUnitAllowance": 4
+      },
+      {
+        "id": "boq-4",
+        "itemCode": "BOQ-04",
+        "descriptionAr": "الأعمال الكهربائية والإنارة ولوحات التوزيع والتيار الخفيف",
+        "descriptionEn": "Electrical, Lighting, Switchgear & Low Current MEP",
+        "scopeType": "Supply & Install",
+        "unit": "نقطة",
+        "contractQty": 1600,
+        "sellRateExclVat": 1250,
+        "laborSubcontractorName": "شركة مدار للأعمال الكهربائية",
+        "laborUnitRate": 310,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "pettyCashUnitAllowance": 15
+      },
+      {
+        "id": "boq-5",
+        "itemCode": "BOQ-05",
+        "descriptionAr": "أعمال التكييف المركزي والسباكة ومكافحة الحريق",
+        "descriptionEn": "Central HVAC, Plumbing & Fire Fighting Systems",
+        "scopeType": "Supply & Install",
+        "unit": "وحدة",
+        "contractQty": 1200,
+        "sellRateExclVat": 2000,
+        "laborSubcontractorName": "شركة نسمة للتكييف والميكانيكا",
+        "laborUnitRate": 480,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "pettyCashUnitAllowance": 20
+      },
+      {
+        "id": "boq-6",
+        "itemCode": "BOQ-06",
+        "descriptionAr": "واجهات الألمنيوم والزجاج المعماري المزدوج (شامل أمر التغيير VO-01)",
+        "descriptionEn": "Double-Glazed Curtain Wall & Aluminum Facades (incl. VO-01)",
+        "scopeType": "Supply & Install",
+        "unit": "م²",
+        "contractQty": 2000,
+        "sellRateExclVat": 2000,
+        "laborSubcontractorName": "شركة أفق للواجهات المعمارية",
+        "laborUnitRate": 460,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "مصنع النخبة للألمنيوم والزجاج المعماري",
+        "pettyCashUnitAllowance": 25
+      },
+      {
+        "id": "boq-7",
+        "itemCode": "BOQ-07",
+        "descriptionAr": "التشطيبات الداخلية (رخام، بورسلان، جبس، دهانات وأبواب)",
+        "descriptionEn": "Interior Finishes (Marble, Porcelain, Gypsum, Paint & Doors)",
+        "scopeType": "Supply & Install",
+        "unit": "م²",
+        "contractQty": 4000,
+        "sellRateExclVat": 650,
+        "laborSubcontractorName": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "laborUnitRate": 160,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+        "pettyCashUnitAllowance": 10
+      },
+      {
+        "id": "boq-8",
+        "itemCode": "BOQ-08",
+        "descriptionAr": "أعمال الموقع العام والإنترلوك والأسفلت وتنسيق الحدائق",
+        "descriptionEn": "External Works, Interlock, Asphalt & Landscaping",
+        "scopeType": "Supply & Install",
+        "unit": "م²",
+        "contractQty": 2000,
+        "sellRateExclVat": 400,
+        "laborSubcontractorName": "مؤسسة المسار لأعمال الموقع العام",
+        "laborUnitRate": 105,
+        "laborRateMode": "agreed",
+        "primarySupplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+        "pettyCashUnitAllowance": 6
+      }
+    ],
+    "materialRecipes": [
+      {
+        "id": "mat-2a",
+        "boqItemId": "boq-2",
+        "materialName": "خرسانة جاهزة مقاومة C35/C40",
+        "unit": "م³",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 270,
+        "assignedSupplierName": "شركة الراجحي لمواد البناء والمعدات"
+      },
+      {
+        "id": "mat-2b",
+        "boqItemId": "boq-2",
+        "materialName": "حديد تسليح سابك أقطار مختلفة",
+        "unit": "طن",
+        "qtyPerBoqUnit": 0.11,
+        "approvedUnitPriceExclVat": 2700,
+        "assignedSupplierName": "شركة الراجحي لمواد البناء والمعدات"
+      },
+      {
+        "id": "mat-3a",
+        "boqItemId": "boq-3",
+        "materialName": "بلك بركاني معزول ومونة أسمنتية",
+        "unit": "م²",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 65,
+        "assignedSupplierName": "شركة الراجحي لمواد البناء والمعدات"
+      },
+      {
+        "id": "mat-3b",
+        "boqItemId": "boq-3",
+        "materialName": "لفائف عزل مائي بيتوميني 4 مم",
+        "unit": "م²",
+        "qtyPerBoqUnit": 0.5,
+        "approvedUnitPriceExclVat": 36,
+        "assignedSupplierName": "شركة الراجحي لمواد البناء والمعدات"
+      },
+      {
+        "id": "mat-4a",
+        "boqItemId": "boq-4",
+        "materialName": "كابلات ولوحات توزيع ووحدات إنارة LED",
+        "unit": "مجموعة",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 450,
+        "assignedSupplierName": "شركة مدار للتجهيزات الكهروميكانيكية"
+      },
+      {
+        "id": "mat-5a",
+        "boqItemId": "boq-5",
+        "materialName": "وحدات تكييف مركزي VRF ومجاري هواء ومضخات حريق",
+        "unit": "حزمة",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 720,
+        "assignedSupplierName": "شركة مدار للتجهيزات الكهروميكانيكية"
+      },
+      {
+        "id": "mat-6a",
+        "boqItemId": "boq-6",
+        "materialName": "قطاعات ألمنيوم وزجاج مزدوج عازل للحرارة (Curtain Wall)",
+        "unit": "م²",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 700,
+        "assignedSupplierName": "مصنع النخبة للألمنيوم والزجاج المعماري"
+      },
+      {
+        "id": "mat-7a",
+        "boqItemId": "boq-7",
+        "materialName": "رخام وبورسلان إسباني وألواح جبس ودهانات وأبواب خشبية",
+        "unit": "م²",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 210,
+        "assignedSupplierName": "شركة ديار للرخام والتشطيبات الحديثة"
+      },
+      {
+        "id": "mat-8a",
+        "boqItemId": "boq-8",
+        "materialName": "بلاط إنترلوك وبردورات وأسفلت ومستلزمات تشجير",
+        "unit": "م²",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 125,
+        "assignedSupplierName": "شركة ديار للرخام والتشطيبات الحديثة"
+      }
+    ],
+    "supplyDeliveries": [
+      {
+        "id": "del-1",
+        "serialNo": "SUP-2026-001",
+        "date": "2026-02-05",
+        "boqItemId": "boq-2",
+        "materialId": "mat-2a",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 270,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-1",
+            "serialNo": "PAY-2026-001",
+            "date": "2026-03-05",
+            "amountInclVat": 621000,
+            "note": "سداد ضمن دفعة على الحساب (الأقدم أولاً)",
+            "groupRef": "lump-rajhi-q1"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1a"
+      },
+      {
+        "id": "del-2",
+        "serialNo": "SUP-2026-002",
+        "date": "2026-02-12",
+        "boqItemId": "boq-2",
+        "materialId": "mat-2b",
+        "deliveredQty": 220,
+        "actualUnitPriceExclVat": 2720,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-2",
+            "serialNo": "PAY-2026-002",
+            "date": "2026-03-05",
+            "amountInclVat": 688160,
+            "note": "سداد ضمن دفعة على الحساب (الأقدم أولاً)",
+            "groupRef": "lump-rajhi-q1"
+          }
+        ],
+        "notes": "دفعة أولى حديد تسليح — زيادة طفيفة 20 ر.س/طن معتمدة.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1b"
+      },
+      {
+        "id": "del-3",
+        "serialNo": "SUP-2026-003",
+        "date": "2026-04-02",
+        "boqItemId": "boq-2",
+        "materialId": "mat-2a",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 270,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-3",
+            "serialNo": "PAY-2026-003",
+            "date": "2026-05-05",
+            "amountInclVat": 621000,
+            "note": "سداد ضمن دفعة على الحساب (الأقدم أولاً)",
+            "groupRef": "lump-rajhi-q2"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1a"
+      },
+      {
+        "id": "del-4",
+        "serialNo": "SUP-2026-004",
+        "date": "2026-04-08",
+        "boqItemId": "boq-2",
+        "materialId": "mat-2b",
+        "deliveredQty": 220,
+        "actualUnitPriceExclVat": 2720,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-4",
+            "serialNo": "PAY-2026-004",
+            "date": "2026-05-05",
+            "amountInclVat": 688160,
+            "note": "سداد ضمن دفعة على الحساب (الأقدم أولاً)",
+            "groupRef": "lump-rajhi-q2"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1b"
+      },
+      {
+        "id": "del-5",
+        "serialNo": "SUP-2026-005",
+        "date": "2026-05-10",
+        "boqItemId": "boq-3",
+        "materialId": "mat-3a",
+        "deliveredQty": 4000,
+        "actualUnitPriceExclVat": 65,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-5",
+            "serialNo": "PAY-2026-005",
+            "date": "2026-06-10",
+            "amountInclVat": 299000,
+            "note": "سداد ضمن دفعة على الحساب (الأقدم أولاً)",
+            "groupRef": "lump-rajhi-q2b"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1c"
+      },
+      {
+        "id": "del-6",
+        "serialNo": "SUP-2026-006",
+        "date": "2026-06-05",
+        "boqItemId": "boq-3",
+        "materialId": "mat-3a",
+        "deliveredQty": 3800,
+        "rejectedQty": 200,
+        "actualUnitPriceExclVat": 65,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-6",
+            "serialNo": "PAY-2026-006",
+            "date": "2026-07-05",
+            "amountInclVat": 284050,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم رفض 200 م² بلك متكسر عند الاستلام وطُلب تعويضها.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1c"
+      },
+      {
+        "id": "del-7",
+        "serialNo": "SUP-2026-007",
+        "date": "2026-06-18",
+        "boqItemId": "boq-3",
+        "materialId": "mat-3a",
+        "deliveredQty": 200,
+        "actualUnitPriceExclVat": 65,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-7",
+            "serialNo": "PAY-2026-007",
+            "date": "2026-07-05",
+            "amountInclVat": 14950,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "توريد بديل الكمية المرفوضة (200 م²) وتم قبولها بالكامل.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1c"
+      },
+      {
+        "id": "del-8",
+        "serialNo": "SUP-2026-008",
+        "date": "2026-06-22",
+        "boqItemId": "boq-3",
+        "materialId": "mat-3b",
+        "deliveredQty": 4000,
+        "actualUnitPriceExclVat": 36,
+        "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-8",
+            "serialNo": "PAY-2026-008",
+            "date": "2026-07-20",
+            "amountInclVat": 165600,
+            "note": "سداد ضمن دفعة على الحساب (الأقدم أولاً)",
+            "groupRef": "lump-rajhi-q3"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-1",
+        "orderLineId": "pol-1d"
+      },
+      {
+        "id": "del-9",
+        "serialNo": "SUP-2026-009",
+        "date": "2026-04-20",
+        "boqItemId": "boq-4",
+        "materialId": "mat-4a",
+        "deliveredQty": 800,
+        "actualUnitPriceExclVat": 450,
+        "supplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-9",
+            "serialNo": "PAY-2026-009",
+            "date": "2026-05-15",
+            "amountInclVat": 414000,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-2",
+        "orderLineId": "pol-2a"
+      },
+      {
+        "id": "del-10",
+        "serialNo": "SUP-2026-010",
+        "date": "2026-07-15",
+        "boqItemId": "boq-4",
+        "materialId": "mat-4a",
+        "deliveredQty": 800,
+        "actualUnitPriceExclVat": 450,
+        "supplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-10",
+            "serialNo": "PAY-2026-010",
+            "date": "2026-08-10",
+            "amountInclVat": 414000,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-2",
+        "orderLineId": "pol-2a"
+      },
+      {
+        "id": "del-11",
+        "serialNo": "SUP-2026-011",
+        "date": "2026-06-10",
+        "boqItemId": "boq-5",
+        "materialId": "mat-5a",
+        "deliveredQty": 600,
+        "actualUnitPriceExclVat": 720,
+        "supplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-11",
+            "serialNo": "PAY-2026-011",
+            "date": "2026-07-08",
+            "amountInclVat": 496800,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-2",
+        "orderLineId": "pol-2b"
+      },
+      {
+        "id": "del-12",
+        "serialNo": "SUP-2026-012",
+        "date": "2026-09-05",
+        "boqItemId": "boq-5",
+        "materialId": "mat-5a",
+        "deliveredQty": 600,
+        "actualUnitPriceExclVat": 720,
+        "supplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-12",
+            "serialNo": "PAY-2026-012",
+            "date": "2026-09-25",
+            "amountInclVat": 496800,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-2",
+        "orderLineId": "pol-2b"
+      },
+      {
+        "id": "del-13",
+        "serialNo": "SUP-2026-013",
+        "date": "2026-06-25",
+        "boqItemId": "boq-6",
+        "materialId": "mat-6a",
+        "deliveredQty": 1000,
+        "actualUnitPriceExclVat": 700,
+        "supplierName": "مصنع النخبة للألمنيوم والزجاج المعماري",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-13",
+            "serialNo": "PAY-2026-013",
+            "date": "2026-07-25",
+            "amountInclVat": 805000,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-3",
+        "orderLineId": "pol-3a"
+      },
+      {
+        "id": "del-14",
+        "serialNo": "SUP-2026-014",
+        "date": "2026-09-28",
+        "boqItemId": "boq-6",
+        "materialId": "mat-6a",
+        "deliveredQty": 1000,
+        "actualUnitPriceExclVat": 700,
+        "supplierName": "مصنع النخبة للألمنيوم والزجاج المعماري",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-14",
+            "serialNo": "PAY-2026-014",
+            "date": "2026-10-25",
+            "amountInclVat": 805000,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "الدفعة الثانية شاملة كمية أمر التغيير VO-01.",
+        "orderId": "pr-3",
+        "orderLineId": "pol-3a"
+      },
+      {
+        "id": "del-15",
+        "serialNo": "SUP-2026-015",
+        "date": "2026-08-15",
+        "boqItemId": "boq-7",
+        "materialId": "mat-7a",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 210,
+        "supplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-15",
+            "serialNo": "PAY-2026-015",
+            "date": "2026-09-10",
+            "amountInclVat": 483000,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-4",
+        "orderLineId": "pol-4a"
+      },
+      {
+        "id": "del-16",
+        "serialNo": "SUP-2026-016",
+        "date": "2026-10-08",
+        "boqItemId": "boq-7",
+        "materialId": "mat-7a",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 210,
+        "supplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-16",
+            "serialNo": "PAY-2026-016",
+            "date": "2026-10-30",
+            "amountInclVat": 483000,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-4",
+        "orderLineId": "pol-4a"
+      },
+      {
+        "id": "del-17",
+        "serialNo": "SUP-2026-017",
+        "date": "2026-11-02",
+        "boqItemId": "boq-8",
+        "materialId": "mat-8a",
+        "deliveredQty": 2000,
+        "actualUnitPriceExclVat": 125,
+        "supplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+        "isAlternativeSupplier": false,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "spay-17",
+            "serialNo": "PAY-2026-017",
+            "date": "2026-11-22",
+            "amountInclVat": 287500,
+            "note": "سداد فاتورة توريد بالتحويل البنكي"
+          }
+        ],
+        "notes": "تم الفحص والمطابقة بالموقع.",
+        "orderId": "pr-4",
+        "orderLineId": "pol-4b"
+      }
+    ],
+    "procurementRequests": [
+      {
+        "id": "pr-1",
+        "requestNo": "RFQ-2026-001",
+        "date": "2026-01-12",
+        "revision": 1,
+        "withPrices": false,
+        "lines": [
+          {
+            "id": "prl-1a",
+            "boqItemId": "boq-2",
+            "materialId": "mat-2a",
+            "qty": 4000,
+            "specs": ""
+          },
+          {
+            "id": "prl-1b",
+            "boqItemId": "boq-2",
+            "materialId": "mat-2b",
+            "qty": 440,
+            "specs": ""
+          },
+          {
+            "id": "prl-1c",
+            "boqItemId": "boq-3",
+            "materialId": "mat-3a",
+            "qty": 8000,
+            "specs": ""
+          },
+          {
+            "id": "prl-1d",
+            "boqItemId": "boq-3",
+            "materialId": "mat-3b",
+            "qty": 4000,
+            "specs": ""
+          }
+        ],
+        "notes": "توريد مواد الهيكل الإنشائي والمباني والعزل على دفعات حسب الجدول الزمني.",
+        "history": [],
+        "sentTo": [
+          {
+            "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+            "date": "2026-01-12",
+            "revision": 1
+          }
+        ],
+        "order": {
+          "orderNo": "PO-2026-001",
+          "date": "2026-01-18",
+          "supplierName": "شركة الراجحي لمواد البناء والمعدات",
+          "expectedDeliveryDate": "2026-06-30",
+          "closedDate": "2026-06-28",
+          "terms": "آجل 30 يوماً — دفعات على الحساب",
+          "lines": [
+            {
+              "id": "pol-1a",
+              "boqItemId": "boq-2",
+              "materialId": "mat-2a",
+              "qty": 4000,
+              "unitPriceExclVat": 270,
+              "specs": ""
+            },
+            {
+              "id": "pol-1b",
+              "boqItemId": "boq-2",
+              "materialId": "mat-2b",
+              "qty": 440,
+              "unitPriceExclVat": 2720,
+              "specs": ""
+            },
+            {
+              "id": "pol-1c",
+              "boqItemId": "boq-3",
+              "materialId": "mat-3a",
+              "qty": 8000,
+              "unitPriceExclVat": 65,
+              "specs": ""
+            },
+            {
+              "id": "pol-1d",
+              "boqItemId": "boq-3",
+              "materialId": "mat-3b",
+              "qty": 4000,
+              "unitPriceExclVat": 36,
+              "specs": ""
+            }
+          ]
+        }
+      },
+      {
+        "id": "pr-2",
+        "requestNo": "RFQ-2026-002",
+        "date": "2026-03-10",
+        "revision": 1,
+        "withPrices": false,
+        "lines": [
+          {
+            "id": "prl-2a",
+            "boqItemId": "boq-4",
+            "materialId": "mat-4a",
+            "qty": 1600,
+            "specs": ""
+          },
+          {
+            "id": "prl-2b",
+            "boqItemId": "boq-5",
+            "materialId": "mat-5a",
+            "qty": 1200,
+            "specs": ""
+          }
+        ],
+        "notes": "توريد كافة تجهيزات الكهرباء والتكييف ومكافحة الحريق.",
+        "history": [],
+        "sentTo": [
+          {
+            "supplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+            "date": "2026-03-10",
+            "revision": 1
+          }
+        ],
+        "order": {
+          "orderNo": "PO-2026-002",
+          "date": "2026-03-18",
+          "supplierName": "شركة مدار للتجهيزات الكهروميكانيكية",
+          "expectedDeliveryDate": "2026-09-15",
+          "closedDate": "2026-09-12",
+          "terms": "تحويل بنكي خلال 15 يوماً من الاستلام",
+          "lines": [
+            {
+              "id": "pol-2a",
+              "boqItemId": "boq-4",
+              "materialId": "mat-4a",
+              "qty": 1600,
+              "unitPriceExclVat": 450,
+              "specs": ""
+            },
+            {
+              "id": "pol-2b",
+              "boqItemId": "boq-5",
+              "materialId": "mat-5a",
+              "qty": 1200,
+              "unitPriceExclVat": 720,
+              "specs": ""
+            }
+          ]
+        }
+      },
+      {
+        "id": "pr-3",
+        "requestNo": "RFQ-2026-003",
+        "date": "2026-05-05",
+        "revision": 1,
+        "withPrices": false,
+        "lines": [
+          {
+            "id": "prl-3a",
+            "boqItemId": "boq-6",
+            "materialId": "mat-6a",
+            "qty": 2000,
+            "specs": ""
+          }
+        ],
+        "notes": "توريد الواجهات الزجاجية والألمنيوم شامل الكمية الإضافية لأمر التغيير VO-01.",
+        "history": [],
+        "sentTo": [
+          {
+            "supplierName": "مصنع النخبة للألمنيوم والزجاج المعماري",
+            "date": "2026-05-05",
+            "revision": 1
+          }
+        ],
+        "order": {
+          "orderNo": "PO-2026-003",
+          "date": "2026-05-12",
+          "supplierName": "مصنع النخبة للألمنيوم والزجاج المعماري",
+          "expectedDeliveryDate": "2026-10-15",
+          "closedDate": "2026-10-10",
+          "terms": "آجل 30 يوماً",
+          "lines": [
+            {
+              "id": "pol-3a",
+              "boqItemId": "boq-6",
+              "materialId": "mat-6a",
+              "qty": 2000,
+              "unitPriceExclVat": 700,
+              "specs": ""
+            }
+          ]
+        }
+      },
+      {
+        "id": "pr-4",
+        "requestNo": "RFQ-2026-004",
+        "date": "2026-07-05",
+        "revision": 1,
+        "withPrices": false,
+        "lines": [
+          {
+            "id": "prl-4a",
+            "boqItemId": "boq-7",
+            "materialId": "mat-7a",
+            "qty": 4000,
+            "specs": ""
+          },
+          {
+            "id": "prl-4b",
+            "boqItemId": "boq-8",
+            "materialId": "mat-8a",
+            "qty": 2000,
+            "specs": ""
+          }
+        ],
+        "notes": "توريد مواد التشطيبات الداخلية وأعمال الموقع العام.",
+        "history": [],
+        "sentTo": [
+          {
+            "supplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+            "date": "2026-07-05",
+            "revision": 1
+          }
+        ],
+        "order": {
+          "orderNo": "PO-2026-004",
+          "date": "2026-07-12",
+          "supplierName": "شركة ديار للرخام والتشطيبات الحديثة",
+          "expectedDeliveryDate": "2026-11-15",
+          "closedDate": "2026-11-10",
+          "terms": "آجل 15 يوماً",
+          "lines": [
+            {
+              "id": "pol-4a",
+              "boqItemId": "boq-7",
+              "materialId": "mat-7a",
+              "qty": 4000,
+              "unitPriceExclVat": 210,
+              "specs": ""
+            },
+            {
+              "id": "pol-4b",
+              "boqItemId": "boq-8",
+              "materialId": "mat-8a",
+              "qty": 2000,
+              "unitPriceExclVat": 125,
+              "specs": ""
+            }
+          ]
+        }
+      }
+    ],
+    "progressMeasurements": [
+      {
+        "id": "pm-1",
+        "serialNo": "PRG-2026-001",
+        "date": "2026-02-25",
+        "boqItemId": "boq-1",
+        "phaseName": "المستخلص الأول",
+        "subcontractorName": "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+        "newlyExecutedQty": 2500,
+        "notes": "اكتمال أعمال الحفر وتدعيم الجوانب 100%."
+      },
+      {
+        "id": "pm-2",
+        "serialNo": "PRG-2026-002",
+        "date": "2026-02-26",
+        "boqItemId": "boq-2",
+        "phaseName": "المستخلص الأول",
+        "subcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+        "newlyExecutedQty": 1200,
+        "notes": "صب القواعد والأعمدة والأسقف السفلية (المرحلة 1)."
+      },
+      {
+        "id": "pm-3",
+        "serialNo": "PRG-2026-003",
+        "date": "2026-04-26",
+        "boqItemId": "boq-2",
+        "phaseName": "المستخلص الثاني",
+        "subcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+        "newlyExecutedQty": 1200,
+        "notes": "اكتمال حصة مؤسسة البنيان من الهيكل (2,400 م³)."
+      },
+      {
+        "id": "pm-4",
+        "serialNo": "PRG-2026-004",
+        "date": "2026-04-27",
+        "boqItemId": "boq-2",
+        "phaseName": "المستخلص الثاني",
+        "subcontractorName": "مؤسسة الصروح الإنشائية",
+        "newlyExecutedQty": 1600,
+        "notes": "اكتمال حصة مؤسسة الصروح (1,600 م³) — إنجاز الهيكل 100%."
+      },
+      {
+        "id": "pm-5",
+        "serialNo": "PRG-2026-005",
+        "date": "2026-06-25",
+        "boqItemId": "boq-3",
+        "phaseName": "المستخلص الثالث",
+        "subcontractorName": "مؤسسة إتقان للمباني واللياسة",
+        "newlyExecutedQty": 6000,
+        "notes": "إنجاز 75% من المباني واللياسة والعزل."
+      },
+      {
+        "id": "pm-6",
+        "serialNo": "PRG-2026-006",
+        "date": "2026-06-26",
+        "boqItemId": "boq-4",
+        "phaseName": "المستخلص الثالث",
+        "subcontractorName": "شركة مدار للأعمال الكهربائية",
+        "newlyExecutedQty": 800,
+        "notes": "إنجاز التأسيسات الكهربائية (50%)."
+      },
+      {
+        "id": "pm-7",
+        "serialNo": "PRG-2026-007",
+        "date": "2026-06-27",
+        "boqItemId": "boq-5",
+        "phaseName": "المستخلص الثالث",
+        "subcontractorName": "شركة نسمة للتكييف والميكانيكا",
+        "newlyExecutedQty": 500,
+        "notes": "تأسيسات مجاري التكييف والسباكة."
+      },
+      {
+        "id": "pm-8",
+        "serialNo": "PRG-2026-008",
+        "date": "2026-08-25",
+        "boqItemId": "boq-3",
+        "phaseName": "المستخلص الرابع",
+        "subcontractorName": "مؤسسة إتقان للمباني واللياسة",
+        "newlyExecutedQty": 2000,
+        "notes": "اكتمال المباني واللياسة والعزل 100%."
+      },
+      {
+        "id": "pm-9",
+        "serialNo": "PRG-2026-009",
+        "date": "2026-08-26",
+        "boqItemId": "boq-6",
+        "phaseName": "المستخلص الرابع",
+        "subcontractorName": "شركة أفق للواجهات المعمارية",
+        "newlyExecutedQty": 1000,
+        "notes": "تركيب 50% من الواجهات الزجاجية والألمنيوم."
+      },
+      {
+        "id": "pm-10",
+        "serialNo": "PRG-2026-010",
+        "date": "2026-08-27",
+        "boqItemId": "boq-7",
+        "phaseName": "المستخلص الرابع",
+        "subcontractorName": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "newlyExecutedQty": 1500,
+        "notes": "بدء التشطيبات الداخلية والرخام والبورسلان."
+      },
+      {
+        "id": "pm-11",
+        "serialNo": "PRG-2026-011",
+        "date": "2026-10-25",
+        "boqItemId": "boq-4",
+        "phaseName": "المستخلص الخامس",
+        "subcontractorName": "شركة مدار للأعمال الكهربائية",
+        "newlyExecutedQty": 800,
+        "notes": "اكتمال الأعمال الكهربائية والاختبارات 100%."
+      },
+      {
+        "id": "pm-12",
+        "serialNo": "PRG-2026-012",
+        "date": "2026-10-26",
+        "boqItemId": "boq-5",
+        "phaseName": "المستخلص الخامس",
+        "subcontractorName": "شركة نسمة للتكييف والميكانيكا",
+        "newlyExecutedQty": 700,
+        "notes": "اكتمال التكييف والسباكة ومكافحة الحريق 100%."
+      },
+      {
+        "id": "pm-13",
+        "serialNo": "PRG-2026-013",
+        "date": "2026-10-27",
+        "boqItemId": "boq-6",
+        "phaseName": "المستخلص الخامس",
+        "subcontractorName": "شركة أفق للواجهات المعمارية",
+        "newlyExecutedQty": 1000,
+        "notes": "اكتمال الواجهات الزجاجية 100% شاملاً كمية أمر التغيير VO-01."
+      },
+      {
+        "id": "pm-14",
+        "serialNo": "PRG-2026-014",
+        "date": "2026-11-26",
+        "boqItemId": "boq-7",
+        "phaseName": "المستخلص الختامي السادس",
+        "subcontractorName": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "newlyExecutedQty": 2500,
+        "notes": "اكتمال جميع التشطيبات الداخلية والتسليم للاستشاري 100%."
+      },
+      {
+        "id": "pm-15",
+        "serialNo": "PRG-2026-015",
+        "date": "2026-11-28",
+        "boqItemId": "boq-8",
+        "phaseName": "المستخلص الختامي السادس",
+        "subcontractorName": "مؤسسة المسار لأعمال الموقع العام",
+        "newlyExecutedQty": 2000,
+        "notes": "اكتمال أعمال الموقع العام والإنترلوك والتشجير 100%."
+      }
+    ],
+    "pettyCashCustodies": [
+      {
+        "id": "cust-1",
+        "serialNo": "TXN-2026-001",
+        "custodyRef": "CUST-01",
+        "date": "2026-01-05",
+        "supervisorName": "م. خالد الحربي",
+        "issuedAmountInclVat": 115000,
+        "status": "Settled",
+        "settledAmountInclVat": 112700,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 2300,
+        "settlementDate": "2026-03-31",
+        "notes": "عهدة الربع الأول — مصاريف موقع ومستهلكات."
+      },
+      {
+        "id": "cust-2",
+        "serialNo": "TXN-2026-002",
+        "custodyRef": "CUST-02",
+        "date": "2026-04-02",
+        "supervisorName": "م. خالد الحربي",
+        "issuedAmountInclVat": 100000,
+        "status": "Settled",
+        "settledAmountInclVat": 97750,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 2250,
+        "settlementDate": "2026-06-30",
+        "notes": "عهدة الربع الثاني — صُفّيت بالكامل عند تسليم العهدة."
+      },
+      {
+        "id": "cust-3",
+        "serialNo": "TXN-2026-003",
+        "custodyRef": "CUST-03",
+        "date": "2026-07-02",
+        "supervisorName": "م. فهد العتيبي",
+        "issuedAmountInclVat": 115000,
+        "status": "Settled",
+        "settledAmountInclVat": 111550,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 3450,
+        "settlementDate": "2026-12-03",
+        "notes": "عهدة مرحلتي التشطيب والتسليم — صُفّيت نهائياً."
+      }
+    ],
+    "pettyCashExpenses": [
+      {
+        "id": "pc-1",
+        "serialNo": "EXP-pc-1",
+        "custodyId": "cust-1",
+        "date": "2026-01-22",
+        "description": "مستلزمات أمن وسلامة مهنية ولوحات إرشادية للموقع",
+        "category": "safety",
+        "receiptRef": "INV-S01",
+        "amountExclVat": 25000,
+        "vatMode": "incl",
+        "amountInclVat": 28750,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-2",
+        "serialNo": "EXP-pc-2",
+        "custodyId": "cust-1",
+        "date": "2026-02-18",
+        "description": "ديزل ومستهلكات مولدات ومعدات الموقع (فبراير)",
+        "category": "fuel_transport",
+        "receiptRef": "INV-S02",
+        "amountExclVat": 36000,
+        "vatMode": "incl",
+        "amountInclVat": 41400,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-3",
+        "serialNo": "EXP-pc-3",
+        "custodyId": "cust-1",
+        "date": "2026-03-20",
+        "description": "أدوات صغيرة ومستهلكات شدات وخرسانة ونظافة موقع",
+        "category": "tools_consumables",
+        "receiptRef": "INV-S03",
+        "amountExclVat": 37000,
+        "vatMode": "incl",
+        "amountInclVat": 42550,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-4",
+        "serialNo": "EXP-pc-4",
+        "custodyId": "cust-2",
+        "date": "2026-04-25",
+        "description": "ديزل ومياه معالجة خرسانة ونقل مخلفات",
+        "category": "fuel_transport",
+        "receiptRef": "INV-S04",
+        "amountExclVat": 40000,
+        "vatMode": "incl",
+        "amountInclVat": 46000,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-5",
+        "serialNo": "EXP-pc-5",
+        "custodyId": "cust-2",
+        "date": "2026-06-12",
+        "description": "اختبارات مختبرية للخرسانة والعزل ومستهلكات موقع",
+        "category": "site_prep",
+        "receiptRef": "INV-S05",
+        "amountExclVat": 45000,
+        "vatMode": "incl",
+        "amountInclVat": 51750,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-6",
+        "serialNo": "EXP-pc-6",
+        "custodyId": "cust-3",
+        "date": "2026-08-14",
+        "description": "أدوات تشطيب ومواد لاصقة ومستهلكات تركيب",
+        "category": "tools_consumables",
+        "receiptRef": "INV-S06",
+        "amountExclVat": 47000,
+        "vatMode": "incl",
+        "amountInclVat": 54050,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-7",
+        "serialNo": "EXP-pc-7",
+        "custodyId": "cust-3",
+        "date": "2026-10-18",
+        "description": "أعمال نظافة نهائية ونقل مخلفات الموقع",
+        "category": "site_prep",
+        "receiptRef": "INV-S07",
+        "amountExclVat": 30000,
+        "vatMode": "incl",
+        "amountInclVat": 34500,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      },
+      {
+        "id": "pc-8",
+        "serialNo": "EXP-pc-8",
+        "custodyId": "cust-3",
+        "date": "2026-11-28",
+        "description": "ضيافة لجنة الاستلام الابتدائي والتصوير والتوثيق الهندسي",
+        "category": "hospitality",
+        "receiptRef": "INV-S08",
+        "amountExclVat": 20000,
+        "vatMode": "incl",
+        "amountInclVat": 23000,
+        "notes": "مرفق فاتورة ضريبية معتمدة."
+      }
+    ],
+    "directExpenses": [
+      {
+        "id": "dir-1",
+        "serialNo": "DIR-2026-001",
+        "date": "2026-01-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — يناير 2026 (مدير مشروع + مهندسين مدني وكهروميكانيك)",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E01",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-2",
+        "serialNo": "DIR-2026-002",
+        "date": "2026-02-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — فبراير 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E02",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-3",
+        "serialNo": "DIR-2026-003",
+        "date": "2026-03-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — مارس 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E03",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-4",
+        "serialNo": "DIR-2026-004",
+        "date": "2026-04-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — أبريل 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E04",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-5",
+        "serialNo": "DIR-2026-005",
+        "date": "2026-05-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — مايو 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E05",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-6",
+        "serialNo": "DIR-2026-006",
+        "date": "2026-06-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — يونيو 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E06",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-7",
+        "serialNo": "DIR-2026-007",
+        "date": "2026-07-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — يوليو 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E07",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-8",
+        "serialNo": "DIR-2026-008",
+        "date": "2026-08-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — أغسطس 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E08",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-9",
+        "serialNo": "DIR-2026-009",
+        "date": "2026-09-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — سبتمبر 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E09",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-10",
+        "serialNo": "DIR-2026-010",
+        "date": "2026-10-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — أكتوبر 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E10",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-11",
+        "serialNo": "DIR-2026-011",
+        "date": "2026-11-28",
+        "description": "رواتب المهندسين المقيمين بالموقع — نوفمبر 2026",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E11",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-12",
+        "serialNo": "DIR-2026-012",
+        "date": "2026-12-04",
+        "description": "رواتب وتسوية مستحقات المهندسين — ديسمبر 2026 (نهاية المشروع)",
+        "category": "engineer_salaries",
+        "payee": "مسير رواتب المهندسين",
+        "receiptRef": "PAYROLL-E12",
+        "amountExclVat": 65000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-13",
+        "serialNo": "DIR-2026-013",
+        "date": "2026-01-28",
+        "description": "رواتب موظفي المكتب (محاسب مشروع، مراقب وثائق، منسق مشتريات) — يناير 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O01",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-14",
+        "serialNo": "DIR-2026-014",
+        "date": "2026-02-28",
+        "description": "رواتب موظفي المكتب — فبراير 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O02",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-15",
+        "serialNo": "DIR-2026-015",
+        "date": "2026-03-28",
+        "description": "رواتب موظفي المكتب — مارس 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O03",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-16",
+        "serialNo": "DIR-2026-016",
+        "date": "2026-04-28",
+        "description": "رواتب موظفي المكتب — أبريل 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O04",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-17",
+        "serialNo": "DIR-2026-017",
+        "date": "2026-05-28",
+        "description": "رواتب موظفي المكتب — مايو 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O05",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-18",
+        "serialNo": "DIR-2026-018",
+        "date": "2026-06-28",
+        "description": "رواتب موظفي المكتب — يونيو 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O06",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-19",
+        "serialNo": "DIR-2026-019",
+        "date": "2026-07-28",
+        "description": "رواتب موظفي المكتب — يوليو 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O07",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-20",
+        "serialNo": "DIR-2026-020",
+        "date": "2026-08-28",
+        "description": "رواتب موظفي المكتب — أغسطس 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O08",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-21",
+        "serialNo": "DIR-2026-021",
+        "date": "2026-09-28",
+        "description": "رواتب موظفي المكتب — سبتمبر 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O09",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-22",
+        "serialNo": "DIR-2026-022",
+        "date": "2026-10-28",
+        "description": "رواتب موظفي المكتب — أكتوبر 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O10",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-23",
+        "serialNo": "DIR-2026-023",
+        "date": "2026-11-28",
+        "description": "رواتب موظفي المكتب — نوفمبر 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O11",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-24",
+        "serialNo": "DIR-2026-024",
+        "date": "2026-12-04",
+        "description": "رواتب وتسوية مستحقات موظفي المكتب — ديسمبر 2026",
+        "category": "office_salaries",
+        "payee": "مسير رواتب المكتب",
+        "receiptRef": "PAYROLL-O12",
+        "amountExclVat": 30000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-25",
+        "serialNo": "DIR-2026-025",
+        "date": "2026-01-15",
+        "description": "إيجار مكاتب المشروع وكرفانات الموقع وفواتير الكهرباء والماء والإنترنت — الربع الأول",
+        "category": "rent_utilities",
+        "payee": "مجموعة العقار الإداري وشركة الكهرباء",
+        "receiptRef": "RENT-Q1",
+        "amountExclVat": 70000,
+        "vatMode": "incl",
+        "amountInclVat": 80500,
+        "notes": "فاتورة ضريبية معتمدة"
+      },
+      {
+        "id": "dir-26",
+        "serialNo": "DIR-2026-026",
+        "date": "2026-04-15",
+        "description": "إيجار مكاتب المشروع وفواتير الكهرباء والماء والاتصالات — الربع الثاني",
+        "category": "rent_utilities",
+        "payee": "مجموعة العقار الإداري وشركة الكهرباء",
+        "receiptRef": "RENT-Q2",
+        "amountExclVat": 70000,
+        "vatMode": "incl",
+        "amountInclVat": 80500,
+        "notes": "فاتورة ضريبية معتمدة"
+      },
+      {
+        "id": "dir-27",
+        "serialNo": "DIR-2026-027",
+        "date": "2026-07-15",
+        "description": "إيجار مكاتب المشروع وفواتير الكهرباء والماء والاتصالات — الربع الثالث",
+        "category": "rent_utilities",
+        "payee": "مجموعة العقار الإداري وشركة الكهرباء",
+        "receiptRef": "RENT-Q3",
+        "amountExclVat": 70000,
+        "vatMode": "incl",
+        "amountInclVat": 80500,
+        "notes": "فاتورة ضريبية معتمدة"
+      },
+      {
+        "id": "dir-28",
+        "serialNo": "DIR-2026-028",
+        "date": "2026-10-15",
+        "description": "إيجار مكاتب المشروع وتصفية فواتير الكهرباء والماء — الربع الرابع",
+        "category": "rent_utilities",
+        "payee": "مجموعة العقار الإداري وشركة الكهرباء",
+        "receiptRef": "RENT-Q4",
+        "amountExclVat": 70000,
+        "vatMode": "incl",
+        "amountInclVat": 80500,
+        "notes": "فاتورة ضريبية معتمدة"
+      },
+      {
+        "id": "dir-29",
+        "serialNo": "DIR-2026-029",
+        "date": "2026-01-10",
+        "description": "رسوم حكومية: رخصة البناء، تصاريح بلدي، التأمينات الاجتماعية (الربع الأول)",
+        "category": "gov_fees",
+        "payee": "منصة سداد — جهات حكومية",
+        "receiptRef": "SADAD-G01",
+        "amountExclVat": 50000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-30",
+        "serialNo": "DIR-2026-030",
+        "date": "2026-04-10",
+        "description": "رسوم حكومية: اشتراكات التأمينات الاجتماعية وتجديد إقامات الكادر (الربع الثاني)",
+        "category": "gov_fees",
+        "payee": "منصة سداد — التأمينات والجوازات",
+        "receiptRef": "SADAD-G02",
+        "amountExclVat": 50000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-31",
+        "serialNo": "DIR-2026-031",
+        "date": "2026-07-10",
+        "description": "رسوم حكومية: التأمينات الاجتماعية وتصاريح الحفر والعمل الليلي (الربع الثالث)",
+        "category": "gov_fees",
+        "payee": "منصة سداد — جهات حكومية",
+        "receiptRef": "SADAD-G03",
+        "amountExclVat": 50000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      },
+      {
+        "id": "dir-32",
+        "serialNo": "DIR-2026-032",
+        "date": "2026-11-15",
+        "description": "رسوم حكومية: التأمينات، شهادة سلامة الدفاع المدني وشهادة إتمام البناء (الربع الرابع)",
+        "category": "gov_fees",
+        "payee": "منصة سداد — بلدي والدفاع المدني",
+        "receiptRef": "SADAD-G04",
+        "amountExclVat": 50000,
+        "vatMode": "none",
+        "notes": "معفى / خارج نطاق ضريبة القيمة المضافة"
+      }
+    ],
+    "vatRemittances": [
+      {
+        "id": "vat-1",
+        "period": "2026-Q1",
+        "date": "2026-04-20",
+        "amount": 288750,
+        "reference": "ZATCA-2026-Q1-SADAD",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q1 عبر نظام سداد"
+      },
+      {
+        "id": "vat-2",
+        "period": "2026-Q2",
+        "date": "2026-07-20",
+        "amount": 165900,
+        "reference": "ZATCA-2026-Q2-SADAD",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q2 عبر نظام سداد"
+      },
+      {
+        "id": "vat-3",
+        "period": "2026-Q3",
+        "date": "2026-10-20",
+        "amount": 4245,
+        "reference": "ZATCA-2026-Q3-SADAD",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q3 عبر نظام سداد"
+      },
+      {
+        "id": "vat-4",
+        "period": "2026-Q4",
+        "date": "2026-12-05",
+        "amount": 550185,
+        "reference": "ZATCA-2026-Q4-SADAD",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q4 عبر نظام سداد"
+      }
+    ],
+    "variationOrders": [
+      {
+        "id": "vo-1",
+        "voNo": "VO-01",
+        "date": "2026-06-15",
+        "title": "توسعة واجهات الزجاج المعماري للدور العلوي والمدخل الرئيسي",
+        "status": "approved",
+        "boqItemId": "boq-6",
+        "deltaQty": 500,
+        "amountExclVat": 1000000,
+        "appliedToBoq": true,
+        "notes": "معتمد بموجب خطاب المالك رقم NKH-2026-148 بتاريخ 2026-06-15."
+      }
+    ],
+    "subcontractorPayments": [
+      {
+        "id": "subpay-1",
+        "serialNo": "PAY-SUB-001",
+        "date": "2026-03-10",
+        "subcontractorName": "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 655500,
+        "note": "سداد مستخلص المستخلص الأول (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-2",
+        "serialNo": "PAY-SUB-002",
+        "date": "2026-12-04",
+        "subcontractorName": "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+        "amountInclVat": 34500,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-3",
+        "serialNo": "PAY-SUB-003",
+        "date": "2026-03-10",
+        "subcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 353970,
+        "note": "سداد مستخلص المستخلص الأول (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-4",
+        "serialNo": "PAY-SUB-004",
+        "date": "2026-05-10",
+        "subcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+        "phaseName": "المستخلص الثاني",
+        "amountInclVat": 353970,
+        "note": "سداد مستخلص المستخلص الثاني (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-5",
+        "serialNo": "PAY-SUB-005",
+        "date": "2026-12-04",
+        "subcontractorName": "مؤسسة البنيان للخرسانة والهياكل",
+        "amountInclVat": 37260,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-6",
+        "serialNo": "PAY-SUB-006",
+        "date": "2026-05-10",
+        "subcontractorName": "مؤسسة الصروح الإنشائية",
+        "phaseName": "المستخلص الثاني",
+        "amountInclVat": 480700,
+        "note": "سداد مستخلص المستخلص الثاني (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-7",
+        "serialNo": "PAY-SUB-007",
+        "date": "2026-12-04",
+        "subcontractorName": "مؤسسة الصروح الإنشائية",
+        "amountInclVat": 25300,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-8",
+        "serialNo": "PAY-SUB-008",
+        "date": "2026-07-10",
+        "subcontractorName": "مؤسسة إتقان للمباني واللياسة",
+        "phaseName": "المستخلص الثالث",
+        "amountInclVat": 406410,
+        "note": "سداد مستخلص المستخلص الثالث (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-9",
+        "serialNo": "PAY-SUB-009",
+        "date": "2026-09-10",
+        "subcontractorName": "مؤسسة إتقان للمباني واللياسة",
+        "phaseName": "المستخلص الرابع",
+        "amountInclVat": 135470,
+        "note": "سداد مستخلص المستخلص الرابع (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-10",
+        "serialNo": "PAY-SUB-010",
+        "date": "2026-12-04",
+        "subcontractorName": "مؤسسة إتقان للمباني واللياسة",
+        "amountInclVat": 28520,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-11",
+        "serialNo": "PAY-SUB-011",
+        "date": "2026-07-10",
+        "subcontractorName": "شركة مدار للأعمال الكهربائية",
+        "phaseName": "المستخلص الثالث",
+        "amountInclVat": 270940,
+        "note": "سداد مستخلص المستخلص الثالث (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-12",
+        "serialNo": "PAY-SUB-012",
+        "date": "2026-11-08",
+        "subcontractorName": "شركة مدار للأعمال الكهربائية",
+        "phaseName": "المستخلص الخامس",
+        "amountInclVat": 270940,
+        "note": "سداد مستخلص المستخلص الخامس (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-13",
+        "serialNo": "PAY-SUB-013",
+        "date": "2026-12-04",
+        "subcontractorName": "شركة مدار للأعمال الكهربائية",
+        "amountInclVat": 28520,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-14",
+        "serialNo": "PAY-SUB-014",
+        "date": "2026-07-10",
+        "subcontractorName": "شركة نسمة للتكييف والميكانيكا",
+        "phaseName": "المستخلص الثالث",
+        "amountInclVat": 262200,
+        "note": "سداد مستخلص المستخلص الثالث (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-15",
+        "serialNo": "PAY-SUB-015",
+        "date": "2026-11-08",
+        "subcontractorName": "شركة نسمة للتكييف والميكانيكا",
+        "phaseName": "المستخلص الخامس",
+        "amountInclVat": 367080,
+        "note": "سداد مستخلص المستخلص الخامس (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-16",
+        "serialNo": "PAY-SUB-016",
+        "date": "2026-12-04",
+        "subcontractorName": "شركة نسمة للتكييف والميكانيكا",
+        "amountInclVat": 33120,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-17",
+        "serialNo": "PAY-SUB-017",
+        "date": "2026-09-10",
+        "subcontractorName": "شركة أفق للواجهات المعمارية",
+        "phaseName": "المستخلص الرابع",
+        "amountInclVat": 502550,
+        "note": "سداد مستخلص المستخلص الرابع (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-18",
+        "serialNo": "PAY-SUB-018",
+        "date": "2026-11-08",
+        "subcontractorName": "شركة أفق للواجهات المعمارية",
+        "phaseName": "المستخلص الخامس",
+        "amountInclVat": 502550,
+        "note": "سداد مستخلص المستخلص الخامس (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-19",
+        "serialNo": "PAY-SUB-019",
+        "date": "2026-12-04",
+        "subcontractorName": "شركة أفق للواجهات المعمارية",
+        "amountInclVat": 52900,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-20",
+        "serialNo": "PAY-SUB-020",
+        "date": "2026-09-10",
+        "subcontractorName": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "phaseName": "المستخلص الرابع",
+        "amountInclVat": 262200,
+        "note": "سداد مستخلص المستخلص الرابع (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-21",
+        "serialNo": "PAY-SUB-021",
+        "date": "2026-12-02",
+        "subcontractorName": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "phaseName": "المستخلص الختامي السادس",
+        "amountInclVat": 437000,
+        "note": "سداد مستخلص المستخلص الختامي السادس (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-22",
+        "serialNo": "PAY-SUB-022",
+        "date": "2026-12-04",
+        "subcontractorName": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "amountInclVat": 36800,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      },
+      {
+        "id": "subpay-23",
+        "serialNo": "PAY-SUB-023",
+        "date": "2026-12-02",
+        "subcontractorName": "مؤسسة المسار لأعمال الموقع العام",
+        "phaseName": "المستخلص الختامي السادس",
+        "amountInclVat": 229425,
+        "note": "سداد مستخلص المستخلص الختامي السادس (صافي بعد استقطاع 5% ضمان)"
+      },
+      {
+        "id": "subpay-24",
+        "serialNo": "PAY-SUB-024",
+        "date": "2026-12-04",
+        "subcontractorName": "مؤسسة المسار لأعمال الموقع العام",
+        "amountInclVat": 12075,
+        "note": "الإفراج عن محتجز ضمان الأعمال (5%) والتسوية الختامية"
+      }
+    ],
+    "clientReceipts": [
+      {
+        "id": "cr-1",
+        "serialNo": "REC-2026-001",
+        "date": "2026-03-08",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 2561050,
+        "note": "تحصيل المستخلص الأول (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-2",
+        "serialNo": "REC-2026-002",
+        "date": "2026-05-08",
+        "phaseName": "المستخلص الثاني",
+        "amountInclVat": 3694950,
+        "note": "تحصيل المستخلص الثاني (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-3",
+        "serialNo": "REC-2026-003",
+        "date": "2026-07-08",
+        "phaseName": "المستخلص الثالث",
+        "amountInclVat": 3274625,
+        "note": "تحصيل المستخلص الثالث (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-4",
+        "serialNo": "REC-2026-004",
+        "date": "2026-09-08",
+        "phaseName": "المستخلص الرابع",
+        "amountInclVat": 3347937.5,
+        "note": "تحصيل المستخلص الرابع (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-5",
+        "serialNo": "REC-2026-005",
+        "date": "2026-11-05",
+        "phaseName": "المستخلص الخامس",
+        "amountInclVat": 4301000,
+        "note": "تحصيل المستخلص الخامس (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-6",
+        "serialNo": "REC-2026-006",
+        "date": "2026-12-01",
+        "phaseName": "المستخلص الختامي السادس",
+        "amountInclVat": 2370437.5,
+        "note": "تحصيل المستخلص الختامي السادس (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-7",
+        "serialNo": "REC-2026-007",
+        "date": "2026-12-01",
+        "phaseName": "المحتجزات",
+        "amountInclVat": 977500,
+        "note": "تحصيل المحتجزات (صافي بعد استرداد 10% دفعة مقدمة واستقطاع 5% ضمان)"
+      },
+      {
+        "id": "cr-8",
+        "serialNo": "REC-2026-008",
+        "date": "2026-12-05",
+        "amountInclVat": 172500,
+        "note": "تحصيل الإفراج النهائي عن محتجز الضمان (5%) بعد شهادة الاستلام الابتدائي"
+      }
+    ],
+    "equipmentRentals": [
+      {
+        "id": "eq-1",
+        "serialNo": "EQ-2026-001",
+        "equipmentName": "رافعة برجية 12 طن (Tower Crane)",
+        "lessorName": "شركة الراجحي لمواد البناء والمعدات",
+        "boqItemId": "boq-2",
+        "startDate": "2026-01-20",
+        "returnDate": "2026-09-16",
+        "rateType": "monthly",
+        "rateExclVat": 42000,
+        "payments": [
+          {
+            "id": "rpay-1",
+            "serialNo": "PAY-EQ-001",
+            "date": "2026-09-20",
+            "amountInclVat": 386400,
+            "note": "سداد ضمن دفعة على الحساب للمورد/المؤجر",
+            "groupRef": "lump-rajhi-q3"
+          }
+        ],
+        "notes": "شامل المشغل والصيانة الدورية — مسدد ضمن دفعة على الحساب."
+      },
+      {
+        "id": "eq-2",
+        "serialNo": "EQ-2026-002",
+        "equipmentName": "سقالات معدنية للواجهات (2,000 م²)",
+        "lessorName": "شركة الراجحي لمواد البناء والمعدات",
+        "boqItemId": "boq-6",
+        "startDate": "2026-05-01",
+        "returnDate": "2026-10-27",
+        "rateType": "monthly",
+        "rateExclVat": 18000,
+        "payments": [
+          {
+            "id": "rpay-2",
+            "serialNo": "PAY-EQ-002",
+            "date": "2026-11-02",
+            "amountInclVat": 124200,
+            "note": "سداد ضمن دفعة على الحساب للمورد/المؤجر",
+            "groupRef": "lump-rajhi-q4"
+          }
+        ],
+        "notes": "سقالات الواجهات الخارجية — أُرجعت سليمة بالكامل."
+      },
+      {
+        "id": "eq-3",
+        "serialNo": "EQ-2026-003",
+        "equipmentName": "مضخة خرسانة متحركة 42 متر",
+        "lessorName": "شركة المعدات الثقيلة المتحدة",
+        "boqItemId": "boq-2",
+        "startDate": "2026-02-01",
+        "returnDate": "2026-05-01",
+        "rateType": "daily",
+        "rateExclVat": 1200,
+        "payments": [
+          {
+            "id": "rpay-3",
+            "serialNo": "PAY-EQ-003",
+            "date": "2026-05-10",
+            "amountInclVat": 124200,
+            "note": "سداد كامل إيجار المعدة بعد الإرجاع"
+          }
+        ],
+        "notes": "تأجير يومي لأعمال صب الهيكل الإنشائي."
+      },
+      {
+        "id": "eq-4",
+        "serialNo": "EQ-2026-004",
+        "equipmentName": "مولد كهرباء كاتم للصوت 250 KVA",
+        "lessorName": "شركة المعدات الثقيلة المتحدة",
+        "boqItemId": "boq-2",
+        "startDate": "2026-01-10",
+        "returnDate": "2026-11-05",
+        "rateType": "monthly",
+        "rateExclVat": 12000,
+        "payments": [
+          {
+            "id": "rpay-4",
+            "serialNo": "PAY-EQ-004",
+            "date": "2026-11-12",
+            "amountInclVat": 138000,
+            "note": "سداد كامل إيجار المعدة بعد الإرجاع"
+          }
+        ],
+        "notes": "مصدر طاقة مؤقت للموقع قبل إطلاق التيار الدائم."
+      }
+    ],
+    "supervisors": [
+      {
+        "id": "supv-1",
+        "name": "م. خالد الحربي",
+        "mobile": "0551102233",
+        "roleTitle": "مشرف موقع — مرحلة العظم والهيكل",
+        "status": "cleared",
+        "joinedDate": "2026-01-01",
+        "clearanceDate": "2026-06-30",
+        "notes": "تم إخلاء الطرف وتسليم الموقع للمشرف م. فهد العتيبي بتاريخ 2026-06-30."
+      },
+      {
+        "id": "supv-2",
+        "name": "م. فهد العتيبي",
+        "mobile": "0504498877",
+        "roleTitle": "مشرف موقع — مرحلة التشطيب والتسليم",
+        "status": "cleared",
+        "joinedDate": "2026-06-25",
+        "clearanceDate": "2026-12-03",
+        "notes": "تم إخلاء الطرف النهائي بعد تسليم المشروع وإغلاق كافة العهد."
+      }
+    ],
+    "partners": [
+      {
+        "id": "p-sup-rajhi",
+        "role": "supplier",
+        "name": "شركة الراجحي لمواد البناء والمعدات",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "011-4821100",
+        "email": "sales@rajhibuild.sa",
+        "crNumber": "1010412091",
+        "vatNumber": "310412091000003",
+        "bankName": "مصرف الراجحي",
+        "iban": "SA0380000000608010167519",
+        "contactPersonName": "أ. عبدالله السبيعي",
+        "contactPersonPhone": "0554120910"
+      },
+      {
+        "id": "p-sup-madar",
+        "role": "supplier",
+        "name": "شركة مدار للتجهيزات الكهروميكانيكية",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "011-4932200",
+        "email": "mep@madarsupply.sa",
+        "crNumber": "1010558234",
+        "vatNumber": "310558234000003",
+        "bankName": "البنك الأهلي السعودي",
+        "iban": "SA4410000001234567890123",
+        "contactPersonName": "م. طارق الغامدي",
+        "contactPersonPhone": "0505582341"
+      },
+      {
+        "id": "p-sup-glass",
+        "role": "supplier",
+        "name": "مصنع النخبة للألمنيوم والزجاج المعماري",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "011-2654410",
+        "email": "orders@nokhbaglass.sa",
+        "crNumber": "1010672318",
+        "vatNumber": "310672318000003",
+        "bankName": "مصرف الإنماء",
+        "iban": "SA2205000068201234567890",
+        "contactPersonName": "أ. وليد الدوسري",
+        "contactPersonPhone": "0546723180"
+      },
+      {
+        "id": "p-sup-finish",
+        "role": "supplier",
+        "name": "شركة ديار للرخام والتشطيبات الحديثة",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "011-4157780",
+        "email": "projects@diyarfinish.sa",
+        "crNumber": "1010793412",
+        "vatNumber": "310793412000003",
+        "bankName": "بنك الرياض",
+        "iban": "SA1520000002345678901234",
+        "contactPersonName": "أ. سامي الشمري",
+        "contactPersonPhone": "0537934120"
+      },
+      {
+        "id": "p-sup-heavy",
+        "role": "supplier",
+        "name": "شركة المعدات الثقيلة المتحدة",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "011-2419900",
+        "email": "rentals@unitedheavy.sa",
+        "crNumber": "1010334910",
+        "vatNumber": "310334910000003",
+        "bankName": "مصرف الراجحي",
+        "iban": "SA6780000000608010998877",
+        "contactPersonName": "أ. نايف القحطاني",
+        "contactPersonPhone": "0553349100"
+      },
+      {
+        "id": "p-sub-rawasi",
+        "role": "subcontractor",
+        "name": "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0552014400",
+        "crNumber": "1010811200",
+        "vatNumber": "310811200000003",
+        "contactPersonName": "أ. بندر المطيري"
+      },
+      {
+        "id": "p-sub-bunyan",
+        "role": "subcontractor",
+        "name": "مؤسسة البنيان للخرسانة والهياكل",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0504421900",
+        "crNumber": "1010822300",
+        "vatNumber": "310822300000003",
+        "contactPersonName": "م. ماجد الزهراني"
+      },
+      {
+        "id": "p-sub-surouh",
+        "role": "subcontractor",
+        "name": "مؤسسة الصروح الإنشائية",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0548812200",
+        "crNumber": "1010833400",
+        "vatNumber": "310833400000003",
+        "contactPersonName": "م. حسن الشهري"
+      },
+      {
+        "id": "p-sub-itqan",
+        "role": "subcontractor",
+        "name": "مؤسسة إتقان للمباني واللياسة",
+        "entityType": "individual",
+        "vatRegistered": false,
+        "phone": "0563319800",
+        "nationalId": "1084523190"
+      },
+      {
+        "id": "p-sub-madar-e",
+        "role": "subcontractor",
+        "name": "شركة مدار للأعمال الكهربائية",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0507741200",
+        "crNumber": "1010844500",
+        "vatNumber": "310844500000003",
+        "contactPersonName": "م. فيصل العسيري"
+      },
+      {
+        "id": "p-sub-nasma",
+        "role": "subcontractor",
+        "name": "شركة نسمة للتكييف والميكانيكا",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0559923100",
+        "crNumber": "1010855600",
+        "vatNumber": "310855600000003",
+        "contactPersonName": "م. رامي الحازمي"
+      },
+      {
+        "id": "p-sub-ufuq",
+        "role": "subcontractor",
+        "name": "شركة أفق للواجهات المعمارية",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0541198700",
+        "crNumber": "1010866700",
+        "vatNumber": "310866700000003",
+        "contactPersonName": "م. ياسر العمري"
+      },
+      {
+        "id": "p-sub-fakhama",
+        "role": "subcontractor",
+        "name": "مؤسسة الفخامة للتشطيبات الداخلية",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0536641100",
+        "crNumber": "1010877800",
+        "vatNumber": "310877800000003",
+        "contactPersonName": "أ. تركي البقمي"
+      },
+      {
+        "id": "p-sub-masar",
+        "role": "subcontractor",
+        "name": "مؤسسة المسار لأعمال الموقع العام",
+        "entityType": "company",
+        "vatRegistered": true,
+        "phone": "0557783200",
+        "crNumber": "1010888900",
+        "vatNumber": "310888900000003",
+        "contactPersonName": "أ. سلطان الرشيدي"
+      }
+    ],
+    "projectPartnerNames": [
+      "شركة الراجحي لمواد البناء والمعدات",
+      "شركة مدار للتجهيزات الكهروميكانيكية",
+      "مصنع النخبة للألمنيوم والزجاج المعماري",
+      "شركة ديار للرخام والتشطيبات الحديثة",
+      "شركة المعدات الثقيلة المتحدة",
+      "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+      "مؤسسة البنيان للخرسانة والهياكل",
+      "مؤسسة الصروح الإنشائية",
+      "مؤسسة إتقان للمباني واللياسة",
+      "شركة مدار للأعمال الكهربائية",
+      "شركة نسمة للتكييف والميكانيكا",
+      "شركة أفق للواجهات المعمارية",
+      "مؤسسة الفخامة للتشطيبات الداخلية",
+      "مؤسسة المسار لأعمال الموقع العام"
+    ]
+  },
+  "generatedReports": [],
+  "partners": [
+    {
+      "id": "p-sup-rajhi",
+      "role": "supplier",
+      "name": "شركة الراجحي لمواد البناء والمعدات",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "011-4821100",
+      "email": "sales@rajhibuild.sa",
+      "crNumber": "1010412091",
+      "vatNumber": "310412091000003",
+      "bankName": "مصرف الراجحي",
+      "iban": "SA0380000000608010167519",
+      "contactPersonName": "أ. عبدالله السبيعي",
+      "contactPersonPhone": "0554120910"
+    },
+    {
+      "id": "p-sup-madar",
+      "role": "supplier",
+      "name": "شركة مدار للتجهيزات الكهروميكانيكية",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "011-4932200",
+      "email": "mep@madarsupply.sa",
+      "crNumber": "1010558234",
+      "vatNumber": "310558234000003",
+      "bankName": "البنك الأهلي السعودي",
+      "iban": "SA4410000001234567890123",
+      "contactPersonName": "م. طارق الغامدي",
+      "contactPersonPhone": "0505582341"
+    },
+    {
+      "id": "p-sup-glass",
+      "role": "supplier",
+      "name": "مصنع النخبة للألمنيوم والزجاج المعماري",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "011-2654410",
+      "email": "orders@nokhbaglass.sa",
+      "crNumber": "1010672318",
+      "vatNumber": "310672318000003",
+      "bankName": "مصرف الإنماء",
+      "iban": "SA2205000068201234567890",
+      "contactPersonName": "أ. وليد الدوسري",
+      "contactPersonPhone": "0546723180"
+    },
+    {
+      "id": "p-sup-finish",
+      "role": "supplier",
+      "name": "شركة ديار للرخام والتشطيبات الحديثة",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "011-4157780",
+      "email": "projects@diyarfinish.sa",
+      "crNumber": "1010793412",
+      "vatNumber": "310793412000003",
+      "bankName": "بنك الرياض",
+      "iban": "SA1520000002345678901234",
+      "contactPersonName": "أ. سامي الشمري",
+      "contactPersonPhone": "0537934120"
+    },
+    {
+      "id": "p-sup-heavy",
+      "role": "supplier",
+      "name": "شركة المعدات الثقيلة المتحدة",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "011-2419900",
+      "email": "rentals@unitedheavy.sa",
+      "crNumber": "1010334910",
+      "vatNumber": "310334910000003",
+      "bankName": "مصرف الراجحي",
+      "iban": "SA6780000000608010998877",
+      "contactPersonName": "أ. نايف القحطاني",
+      "contactPersonPhone": "0553349100"
+    },
+    {
+      "id": "p-sub-rawasi",
+      "role": "subcontractor",
+      "name": "مؤسسة رواسي للحفريات وتدعيم الجوانب",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0552014400",
+      "crNumber": "1010811200",
+      "vatNumber": "310811200000003",
+      "contactPersonName": "أ. بندر المطيري"
+    },
+    {
+      "id": "p-sub-bunyan",
+      "role": "subcontractor",
+      "name": "مؤسسة البنيان للخرسانة والهياكل",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0504421900",
+      "crNumber": "1010822300",
+      "vatNumber": "310822300000003",
+      "contactPersonName": "م. ماجد الزهراني"
+    },
+    {
+      "id": "p-sub-surouh",
+      "role": "subcontractor",
+      "name": "مؤسسة الصروح الإنشائية",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0548812200",
+      "crNumber": "1010833400",
+      "vatNumber": "310833400000003",
+      "contactPersonName": "م. حسن الشهري"
+    },
+    {
+      "id": "p-sub-itqan",
+      "role": "subcontractor",
+      "name": "مؤسسة إتقان للمباني واللياسة",
+      "entityType": "individual",
+      "vatRegistered": false,
+      "phone": "0563319800",
+      "nationalId": "1084523190"
+    },
+    {
+      "id": "p-sub-madar-e",
+      "role": "subcontractor",
+      "name": "شركة مدار للأعمال الكهربائية",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0507741200",
+      "crNumber": "1010844500",
+      "vatNumber": "310844500000003",
+      "contactPersonName": "م. فيصل العسيري"
+    },
+    {
+      "id": "p-sub-nasma",
+      "role": "subcontractor",
+      "name": "شركة نسمة للتكييف والميكانيكا",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0559923100",
+      "crNumber": "1010855600",
+      "vatNumber": "310855600000003",
+      "contactPersonName": "م. رامي الحازمي"
+    },
+    {
+      "id": "p-sub-ufuq",
+      "role": "subcontractor",
+      "name": "شركة أفق للواجهات المعمارية",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0541198700",
+      "crNumber": "1010866700",
+      "vatNumber": "310866700000003",
+      "contactPersonName": "م. ياسر العمري"
+    },
+    {
+      "id": "p-sub-fakhama",
+      "role": "subcontractor",
+      "name": "مؤسسة الفخامة للتشطيبات الداخلية",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0536641100",
+      "crNumber": "1010877800",
+      "vatNumber": "310877800000003",
+      "contactPersonName": "أ. تركي البقمي"
+    },
+    {
+      "id": "p-sub-masar",
+      "role": "subcontractor",
+      "name": "مؤسسة المسار لأعمال الموقع العام",
+      "entityType": "company",
+      "vatRegistered": true,
+      "phone": "0557783200",
+      "crNumber": "1010888900",
+      "vatNumber": "310888900000003",
+      "contactPersonName": "أ. سلطان الرشيدي"
+    }
+  ]
+}

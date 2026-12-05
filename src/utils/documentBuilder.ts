@@ -1429,17 +1429,106 @@ export type ModuleReportKind = Exclude<
   | 'supply_order'
 >;
 
+export interface ModuleReportOptions {
+  issueDate?: string;
+  senderName?: string;
+  notes?: string;
+}
+
+function describeActiveFilters(state: ProjectState, filter: ReportFilter | undefined, lang: Language): string {
+  if (!filter) return '';
+  const isAr = lang === 'ar';
+  const parts: string[] = [];
+  if (filter.specificDate) {
+    parts.push(isAr ? `التاريخ: ${filter.specificDate}` : `Date: ${filter.specificDate}`);
+  } else if (filter.dateFrom || filter.dateTo) {
+    parts.push(
+      isAr
+        ? `الفترة: ${filter.dateFrom || 'البداية'} → ${filter.dateTo || 'اليوم'}`
+        : `Period: ${filter.dateFrom || 'Start'} → ${filter.dateTo || 'Today'}`
+    );
+  }
+  if (filter.boqItemId) {
+    const boq = state.boqItems.find((b) => b.id === filter.boqItemId);
+    parts.push(isAr ? `البند: ${boq?.itemCode ?? filter.boqItemId}` : `BOQ: ${boq?.itemCode ?? filter.boqItemId}`);
+  }
+  if (filter.materialId) {
+    const mat = state.materialRecipes.find((m) => m.id === filter.materialId);
+    parts.push(isAr ? `المادة: ${mat?.materialName ?? filter.materialId}` : `Material: ${mat?.materialName ?? filter.materialId}`);
+  }
+  if (filter.phaseName) {
+    parts.push(isAr ? `المستخلص: ${filter.phaseName}` : `Certificate: ${filter.phaseName}`);
+  }
+  if (filter.supplierName) {
+    parts.push(isAr ? `المورد: ${filter.supplierName}` : `Supplier: ${filter.supplierName}`);
+  }
+  if (filter.subcontractorName) {
+    parts.push(isAr ? `المقاول: ${filter.subcontractorName}` : `Contractor: ${filter.subcontractorName}`);
+  }
+  if (filter.supervisorName) {
+    parts.push(isAr ? `المشرف: ${filter.supervisorName}` : `Supervisor: ${filter.supervisorName}`);
+  }
+  if (filter.expenseCategory) {
+    parts.push(isAr ? `التصنيف: ${localizeCategory(filter.expenseCategory, lang)}` : `Category: ${localizeCategory(filter.expenseCategory, lang)}`);
+  }
+  if (filter.expenseScope && filter.expenseScope !== 'all') {
+    parts.push(
+      filter.expenseScope === 'custody'
+        ? isAr ? 'النطاق: عهد المشرفين' : 'Scope: Site Custodies'
+        : isAr ? 'النطاق: المصاريف المباشرة' : 'Scope: Direct Expenses'
+    );
+  }
+  if (filter.scopeType && filter.scopeType !== 'all') {
+    parts.push(
+      filter.scopeType === 'Labor Only'
+        ? isAr ? 'الطبيعة: مصنعية فقط' : 'Type: Labor Only'
+        : isAr ? 'الطبيعة: توريد وتركيب' : 'Type: Supply & Install'
+    );
+  }
+  if (filter.paymentStatus && filter.paymentStatus !== 'all') {
+    const statusMap = {
+      paid: isAr ? 'الحالة: مسدّد' : 'Status: Paid',
+      unpaid: isAr ? 'الحالة: غير مسدّد' : 'Status: Unpaid',
+      partial: isAr ? 'الحالة: جزئي' : 'Status: Partial',
+    };
+    parts.push(statusMap[filter.paymentStatus]);
+  }
+  if (filter.onlyAnomalies) {
+    parts.push(isAr ? 'تجاوزات / حالات متأثرة فقط' : 'Anomalies / Overruns Only');
+  }
+  if (filter.detailLevel === 'summary') {
+    parts.push(isAr ? 'عرض ملخص' : 'Summary View');
+  }
+  return parts.join(' · ');
+}
+
+function matchesPaymentStatus(
+  paid: number,
+  remaining: number,
+  status?: 'all' | 'paid' | 'unpaid' | 'partial'
+): boolean {
+  if (!status || status === 'all') return true;
+  if (status === 'paid') return remaining <= 0.01;
+  if (status === 'unpaid') return paid <= 0.01 && remaining > 0.01;
+  if (status === 'partial') return paid > 0.01 && remaining > 0.01;
+  return true;
+}
+
 export function buildModuleReportDocument(
   state: ProjectState,
   lang: Language,
   kind: ModuleReportKind,
   sourceTab: ActiveTab,
   refNumber: string,
-  filter?: ReportFilter
+  filter?: ReportFilter,
+  opts?: ModuleReportOptions
 ): ReportDocumentData {
-  const doc = buildModuleReportDocumentRaw(state, lang, kind, sourceTab, refNumber, filter);
+  const doc = buildModuleReportDocumentRaw(state, lang, kind, sourceTab, refNumber, filter, opts);
+  const filterLine = describeActiveFilters(state, filter, lang);
   return {
     ...doc,
+    subtitle: filterLine ? `${doc.subtitle} · ${filterLine}` : doc.subtitle,
+    notes: opts?.notes?.trim() ? opts.notes.trim() : doc.notes,
     financialDirection: 'internal',
     companyDetails: extractCompanyDetails(state, lang),
     signatures: defaultSignatures(lang, state),
@@ -1452,23 +1541,36 @@ function buildModuleReportDocumentRaw(
   kind: ModuleReportKind,
   sourceTab: ActiveTab,
   refNumber: string,
-  filter?: ReportFilter
+  filter?: ReportFilter,
+  opts?: ModuleReportOptions
 ): ReportDocumentData {
   const isAr = lang === 'ar';
   const currency = state.projectInfo.currency || 'SAR';
   const vatRate = state.projectInfo.vatRate ?? 0.15;
-  const senderName = defaultSenderName(state, lang);
+  const senderName = opts?.senderName?.trim() || defaultSenderName(state, lang);
   const projectName = projectNameOf(state, lang);
-  const issueDate = todayLocal();
+  const issueDate = opts?.issueDate || todayLocal();
+  const isSummary = filter?.detailLevel === 'summary';
 
   const boqMetrics = computeAllBoqMetrics(state).filter((m) => {
     if (!filter) return true;
     if (filter.boqItemId && m.boqItem.id !== filter.boqItemId) return false;
-    if (filter.supplierName && m.boqItem.primarySupplierName !== filter.supplierName) return false;
+    if (filter.scopeType && filter.scopeType !== 'all') {
+      const effectiveScope = state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : m.boqItem.scopeType;
+      if (effectiveScope !== filter.scopeType) return false;
+    }
+    if (filter.supplierName) {
+      const primaryMatch = m.boqItem.primarySupplierName === filter.supplierName;
+      const matMatch = m.materials.some((r) => r.assignedSupplierName === filter.supplierName);
+      if (!primaryMatch && !matMatch) return false;
+    }
     if (filter.subcontractorName) {
       const main = m.boqItem.laborSubcontractorName === filter.subcontractorName;
       const split = m.boqItem.laborSplits?.some((s) => s.subcontractorName === filter.subcontractorName);
       if (!main && !split) return false;
+    }
+    if (filter.onlyAnomalies && (kind === 'boq_profitability' || kind === 'executive_summary')) {
+      if (m.riskLevel !== 'high' && m.expectedProfitExclVat >= 0 && m.costRatioPct < 80) return false;
     }
     return true;
   });
@@ -1483,18 +1585,21 @@ function buildModuleReportDocumentRaw(
       totalSellExcl > 0
         ? round2(boqMetrics.reduce((s, m) => s + m.completionPct * m.totalSellExclVat, 0) / totalSellExcl)
         : 0;
-    const alerts = computeProjectAlerts(state);
+    const alerts = computeProjectAlerts(state).filter((a) => !filter?.onlyAnomalies || a.severity === 'critical');
 
     const bucketLabels: Record<string, { ar: string; en: string }> = {
       materials: { ar: 'المواد والتوريدات', en: 'Materials & Supply' },
       labor: { ar: 'المصنعية والمقاولين', en: 'Labor & Subcontractors' },
       equipment: { ar: 'تأجير المعدات', en: 'Equipment Rentals' },
       pettyCash: { ar: 'العهد التشغيلية', en: 'Operating Petty Cash' },
+      overhead: { ar: 'المصاريف الإدارية والرواتب', en: 'Admin, Salaries & Overhead' },
       other: { ar: 'مصروفات أخرى / احتياطي', en: 'Other / Contingency' },
     };
 
     const visibleBuckets = budget.buckets.filter(
-      (b) => !(state.projectInfo.projectMode === 'Labor Only' && b.key === 'materials')
+      (b) =>
+        !(state.projectInfo.projectMode === 'Labor Only' && b.key === 'materials') &&
+        (!filter?.onlyAnomalies || b.overrunAmountExclVat > 0.01 || b.isExceeded || b.isWarning)
     );
 
     const tables: ReportDocumentTable[] = [
@@ -1525,7 +1630,7 @@ function buildModuleReportDocumentRaw(
           { key: 'overrun', label: isAr ? 'التجاوز' : 'Overrun', align: 'end', format: 'currency' },
         ],
         rows: visibleBuckets.map((b) => ({
-          bucket: isAr ? bucketLabels[b.key].ar : bucketLabels[b.key].en,
+          bucket: isAr ? (bucketLabels[b.key]?.ar ?? b.key) : (bucketLabels[b.key]?.en ?? b.key),
           budget: b.capAmountExclVat,
           actual: b.actualAmountExclVat,
           reserved: budget.isProjectClosed
@@ -1543,7 +1648,10 @@ function buildModuleReportDocumentRaw(
           overrun: budget.totalOverrunsExclVat,
         },
       },
-      {
+    ];
+
+    if (!isSummary) {
+      tables.push({
         title: isAr ? 'ملخص بنود العقد والتكلفة المباشرة والإنجاز' : 'BOQ Direct Cost & Execution Summary',
         columns: [
           { key: 'code', label: isAr ? 'البند' : 'Code', align: 'start' },
@@ -1568,8 +1676,8 @@ function buildModuleReportDocumentRaw(
           profit: totalDirectSpreadExcl,
           pct: progressPct,
         },
-      },
-    ];
+      });
+    }
 
     if (alerts.length > 0) {
       tables.push({
@@ -1606,7 +1714,6 @@ function buildModuleReportDocumentRaw(
       senderName,
       recipientName: state.projectInfo.clientName || undefined,
       kpis: (() => {
-        const vatRate = state.projectInfo.vatRate ?? 0.15;
         const totalSellVat = round2(totalSellIncl - totalSellExcl);
         const forecastCostIncl = round2(budget.forecastTotalCostExclVat * (1 + vatRate));
         const forecastCostVat = round2(forecastCostIncl - budget.forecastTotalCostExclVat);
@@ -1657,8 +1764,8 @@ function buildModuleReportDocumentRaw(
                 ? 'صافي الهامش الفعلي'
                 : 'صافي الهامش التقديري'
               : budget.isProjectClosed
-              ? 'Final Realized Profit'
-              : 'Estimated net profit',
+              ? 'Final Realized Margin'
+              : 'Estimated Net Margin',
             value: formatCurrency(budget.projectedProfitExclVat, currency),
             lines: [
               {
@@ -1691,60 +1798,32 @@ function buildModuleReportDocumentRaw(
     const totalCostExcl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostExclVat, 0));
     const totalCostIncl = round2(boqMetrics.reduce((s, m) => s + m.totalDirectCostInclVat, 0));
     const totalProfitExcl = round2(boqMetrics.reduce((s, m) => s + m.expectedProfitExclVat, 0));
-    const vatRate = state.projectInfo.vatRate ?? 0.15;
     const totalSellVat = round2(totalSellIncl - totalSellExcl);
 
-    return {
-      id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      refNumber,
-      kind,
-      category: 'report',
-      sourceTab,
-      createdAt: new Date().toISOString(),
-      issueDate,
-      lang,
-      title: isAr ? 'تقرير جدول الكميات وتحليل الهوامش' : 'BOQ & Profitability Analysis Report',
-      subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
-      currency,
-      projectName,
-      quotationRef: state.projectInfo.quotationRef,
-      senderName,
-      kpis: [
-        {
-          label: isAr ? 'إجمالي العقد' : 'Total Contract',
-          value: formatCurrency(totalSellIncl, currency),
-          lines: [
-            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(totalSellVat, currency) },
-            { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalSellExcl, currency) },
+    const boqTable: ReportDocumentTable = isSummary
+      ? {
+          title: isAr ? 'ملخص هوامش البنود' : 'BOQ Margins Summary',
+          columns: [
+            { key: 'code', label: isAr ? 'البند' : 'Code', align: 'start' },
+            { key: 'desc', label: isAr ? 'الوصف' : 'Description', align: 'start' },
+            { key: 'ratio', label: isAr ? 'التكلفة %' : 'Cost %', align: 'end', format: 'percent' },
+            { key: 'totalSell', label: isAr ? 'إجمالي العقد' : 'Total', align: 'end', format: 'currency' },
+            { key: 'profit', label: isAr ? 'الهامش (قبل الضريبة)' : 'Margin (before VAT)', align: 'end', format: 'currency' },
           ],
-        },
-        {
-          label: isAr ? 'التكلفة المباشرة' : 'Direct Cost',
-          value: formatCurrency(totalCostIncl, currency),
-          lines: [
-            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(round2(totalCostIncl - totalCostExcl), currency) },
-            { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalCostExcl, currency) },
-          ],
-        },
-        {
-          label: isAr ? 'عدد البنود' : 'BOQ Items',
-          value: String(boqMetrics.length),
-          tone: 'teal',
-        },
-        {
-          label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross profit',
-          value: formatCurrency(totalProfitExcl, currency),
-          lines: [
-            {
-              label: isAr ? 'نسبة الهامش الإجمالي' : 'Gross margin %',
-              value: totalSellExcl > 0 ? `${round2((totalProfitExcl / totalSellExcl) * 100)}%` : '0%',
-            },
-          ],
-          tone: totalProfitExcl >= 0 ? 'emerald' : 'red',
-        },
-      ],
-      tables: [
-        {
+          rows: boqMetrics.map((m) => ({
+            code: m.boqItem.itemCode,
+            desc: isAr ? m.boqItem.descriptionAr : m.boqItem.descriptionEn,
+            ratio: m.costRatioPct,
+            totalSell: m.totalSellInclVat,
+            profit: m.expectedProfitExclVat,
+          })),
+          totalsRow: {
+            code: isAr ? 'الإجمالي' : 'Total',
+            totalSell: totalSellIncl,
+            profit: totalProfitExcl,
+          },
+        }
+      : {
           title: isAr ? 'تحليل تكاليف وهوامش البنود (الأسعار شاملة الضريبة)' : 'Item costs and margins (prices incl. VAT)',
           columns: [
             { key: 'code', label: isAr ? 'البند' : 'Code', align: 'start' },
@@ -1773,10 +1852,60 @@ function buildModuleReportDocumentRaw(
             totalSell: totalSellIncl,
             profit: totalProfitExcl,
           },
+        };
+
+    return {
+      id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      refNumber,
+      kind,
+      category: 'report',
+      sourceTab,
+      createdAt: new Date().toISOString(),
+      issueDate,
+      lang,
+      title: isAr ? 'تقرير جدول الكميات وتحليل الهوامش' : 'BOQ & Margin Analysis Report',
+      subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
+      currency,
+      projectName,
+      quotationRef: state.projectInfo.quotationRef,
+      senderName,
+      kpis: [
+        {
+          label: isAr ? 'إجمالي العقد' : 'Total Contract',
+          value: formatCurrency(totalSellIncl, currency),
+          lines: [
+            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(totalSellVat, currency) },
+            { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalSellExcl, currency) },
+          ],
+        },
+        {
+          label: isAr ? 'التكلفة المباشرة' : 'Direct Cost',
+          value: formatCurrency(totalCostIncl, currency),
+          lines: [
+            { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(round2(totalCostIncl - totalCostExcl), currency) },
+            { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalCostExcl, currency) },
+          ],
+        },
+        {
+          label: isAr ? 'عدد البنود' : 'BOQ Items',
+          value: String(boqMetrics.length),
+          tone: 'teal',
+        },
+        {
+          label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross margin',
+          value: formatCurrency(totalProfitExcl, currency),
+          lines: [
+            {
+              label: isAr ? 'نسبة الهامش الإجمالي' : 'Gross margin %',
+              value: totalSellExcl > 0 ? `${round2((totalProfitExcl / totalSellExcl) * 100)}%` : '0%',
+            },
+          ],
+          tone: totalProfitExcl >= 0 ? 'emerald' : 'red',
         },
       ],
+      tables: [boqTable],
       grandTotalValue: totalProfitExcl,
-      grandTotalLabel: isAr ? 'مجموع الهامش الإجمالي المخطط' : 'Total planned gross profit',
+      grandTotalLabel: isAr ? 'مجموع الهامش الإجمالي المخطط' : 'Total planned gross margin',
       signatures: defaultSignatures(lang),
     };
   }
@@ -1784,7 +1913,15 @@ function buildModuleReportDocumentRaw(
   if (kind === 'materials_plan') {
     const filteredIds = new Set(boqMetrics.map((m) => m.boqItem.id));
     const matRows = state.materialRecipes
-      .filter((r) => filteredIds.has(r.boqItemId))
+      .filter((r) => {
+        if (!filteredIds.has(r.boqItemId)) return false;
+        if (filter?.materialId && r.id !== filter.materialId) return false;
+        const boq = state.boqItems.find((b) => b.id === r.boqItemId);
+        const effSupplier = (r.assignedSupplierName || boq?.primarySupplierName || '').trim();
+        if (filter?.supplierName && effSupplier !== filter.supplierName) return false;
+        if (filter?.onlyAnomalies && effSupplier && r.approvedUnitPriceExclVat > 0) return false;
+        return true;
+      })
       .map((r) => {
         const boq = state.boqItems.find((b) => b.id === r.boqItemId);
         const totalQty = round2((boq?.contractQty ?? 0) * r.qtyPerBoqUnit);
@@ -1834,16 +1971,24 @@ function buildModuleReportDocumentRaw(
       tables: [
         {
           title: isAr ? 'تفصيل كميات وأسعار المواد (الأسعار شاملة الضريبة)' : 'Material quantities and approved rates (incl. VAT)',
-          columns: [
-            { key: 'code', label: isAr ? 'البند' : 'BOQ', align: 'start' },
-            { key: 'material', label: isAr ? 'المادة' : 'Material', align: 'start' },
-            { key: 'supplier', label: isAr ? 'المورد' : 'Supplier', align: 'start' },
-            { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
-            { key: 'perUnit', label: isAr ? 'المعامل' : 'Per Unit', align: 'end', format: 'number' },
-            { key: 'totalQty', label: isAr ? 'إجمالي الاحتياج' : 'Total Needed', align: 'end', format: 'number' },
-            { key: 'rate', label: isAr ? 'السعر المعتمد' : 'Approved rate', align: 'end', format: 'currency' },
-            { key: 'totalEst', label: isAr ? 'القيمة' : 'Total', align: 'end', format: 'currency' },
-          ],
+          columns: isSummary
+            ? [
+                { key: 'code', label: isAr ? 'البند' : 'BOQ', align: 'start' },
+                { key: 'material', label: isAr ? 'المادة' : 'Material', align: 'start' },
+                { key: 'supplier', label: isAr ? 'المورد' : 'Supplier', align: 'start' },
+                { key: 'totalQty', label: isAr ? 'إجمالي الاحتياج' : 'Total Needed', align: 'end', format: 'number' },
+                { key: 'totalEst', label: isAr ? 'القيمة' : 'Total', align: 'end', format: 'currency' },
+              ]
+            : [
+                { key: 'code', label: isAr ? 'البند' : 'BOQ', align: 'start' },
+                { key: 'material', label: isAr ? 'المادة' : 'Material', align: 'start' },
+                { key: 'supplier', label: isAr ? 'المورد' : 'Supplier', align: 'start' },
+                { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
+                { key: 'perUnit', label: isAr ? 'المعامل' : 'Per Unit', align: 'end', format: 'number' },
+                { key: 'totalQty', label: isAr ? 'إجمالي الاحتياج' : 'Total Needed', align: 'end', format: 'number' },
+                { key: 'rate', label: isAr ? 'السعر المعتمد' : 'Approved rate', align: 'end', format: 'currency' },
+                { key: 'totalEst', label: isAr ? 'القيمة' : 'Total', align: 'end', format: 'currency' },
+              ],
           rows: matRows,
           totalsRow: {
             code: isAr ? 'الإجمالي' : 'Total',
@@ -1862,19 +2007,42 @@ function buildModuleReportDocumentRaw(
       if (!filter) return true;
       if (!matchesDateFilter(sm.delivery.date, filter)) return false;
       if (filter.boqItemId && sm.delivery.boqItemId !== filter.boqItemId) return false;
+      if (filter.materialId && sm.delivery.materialId !== filter.materialId) return false;
       if (filter.supplierName && sm.delivery.supplierName !== filter.supplierName) return false;
+      if (!matchesPaymentStatus(sm.paidAmountInclVat, sm.remainingBalanceInclVat, filter.paymentStatus)) return false;
+      if (filter.onlyAnomalies) {
+        const priceOver =
+          sm.material && sm.delivery.actualUnitPriceExclVat > sm.material.approvedUnitPriceExclVat + 0.01;
+        const isRej = (sm.delivery.rejectedQty ?? 0) > 0;
+        if (!priceOver && !isRej && sm.remainingBalanceInclVat <= 0.01) return false;
+      }
       return true;
     });
     const rentals = computeEquipmentRentalMetrics(state).filter((rm) => {
       if (!filter) return true;
       if (!matchesDateFilter(rm.rental.startDate, filter)) return false;
       if (filter.boqItemId && rm.rental.boqItemId !== filter.boqItemId) return false;
+      if (filter.materialId) return false; // material filter applies to material deliveries only
       if (filter.supplierName && rm.rental.lessorName !== filter.supplierName) return false;
+      if (!matchesPaymentStatus(rm.paidAmountInclVat, rm.remainingBalanceInclVat, filter.paymentStatus)) return false;
+      if (filter.onlyAnomalies && rm.remainingBalanceInclVat <= 0.01 && !rm.isActive) return false;
       return true;
     });
-    const variances = computeMaterialVariances(state).filter(
-      (v) => !filter?.boqItemId || v.boqItemId === filter.boqItemId
-    );
+    const variances = computeMaterialVariances(state).filter((v) => {
+      if (filter?.boqItemId && v.boqItemId !== filter.boqItemId) return false;
+      if (filter?.materialId && v.materialId !== filter.materialId) return false;
+      if (filter?.supplierName) {
+        const mat = state.materialRecipes.find((r) => r.id === v.materialId);
+        const boq = state.boqItems.find((b) => b.id === v.boqItemId);
+        const effSup = mat?.assignedSupplierName || boq?.primarySupplierName;
+        const deliveredBySup = state.supplyDeliveries.some(
+          (d) => d.materialId === v.materialId && d.supplierName === filter.supplierName
+        );
+        if (effSup !== filter.supplierName && !deliveredBySup) return false;
+      }
+      if (filter?.onlyAnomalies && !v.isOverConsumed) return false;
+      return true;
+    });
     const totalSupplyIncl = round2(supplies.reduce((s, r) => s + r.totalInclVat, 0));
     const totalSupplyPaid = round2(supplies.reduce((s, r) => s + r.paidAmountInclVat, 0));
     const totalSupplyRem = round2(supplies.reduce((s, r) => s + r.remainingBalanceInclVat, 0));
@@ -1978,6 +2146,45 @@ function buildModuleReportDocumentRaw(
     const ledgerTables: ReportDocumentTable[] = [];
     if (kind === 'supply_variance') {
       ledgerTables.push(varianceTable);
+    } else if (isSummary) {
+      // Group supplies + rentals by supplier/lessor for a crisp summary
+      const bySupplier = new Map<string, { count: number; incl: number; paid: number; rem: number }>();
+      for (const sm of supplies) {
+        const key = sm.delivery.supplierName || '—';
+        const cur = bySupplier.get(key) ?? { count: 0, incl: 0, paid: 0, rem: 0 };
+        cur.count += 1;
+        cur.incl = round2(cur.incl + sm.totalInclVat);
+        cur.paid = round2(cur.paid + sm.paidAmountInclVat);
+        cur.rem = round2(cur.rem + sm.remainingBalanceInclVat);
+        bySupplier.set(key, cur);
+      }
+      for (const rm of rentals) {
+        const key = rm.rental.lessorName || '—';
+        const cur = bySupplier.get(key) ?? { count: 0, incl: 0, paid: 0, rem: 0 };
+        cur.count += 1;
+        cur.incl = round2(cur.incl + rm.totalInclVat);
+        cur.paid = round2(cur.paid + rm.paidAmountInclVat);
+        cur.rem = round2(cur.rem + rm.remainingBalanceInclVat);
+        bySupplier.set(key, cur);
+      }
+      ledgerTables.push({
+        title: isAr ? 'ملخص التوريدات والمعدات حسب المورد / المؤجّر' : 'Supply & Equipment Summary by Supplier / Lessor',
+        columns: [
+          { key: 'supplier', label: isAr ? 'المورد / المؤجّر' : 'Supplier / Lessor', align: 'start' },
+          { key: 'count', label: isAr ? 'العمليات' : 'Entries', align: 'end', format: 'number' },
+          { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
+          { key: 'paid', label: isAr ? 'المدفوع' : 'Paid', align: 'end', format: 'currency' },
+          { key: 'rem', label: isAr ? 'المتبقي' : 'Balance', align: 'end', format: 'currency' },
+        ],
+        rows: [...bySupplier.entries()].map(([supplier, v]) => ({ supplier, ...v })),
+        totalsRow: {
+          supplier: isAr ? 'الإجمالي' : 'Total',
+          count: supplies.length + rentals.length,
+          incl: totalIncl,
+          paid: totalPaid,
+          rem: totalRem,
+        },
+      });
     } else {
       if (supplies.length > 0) ledgerTables.push(supplyTable);
       if (rentals.length > 0) ledgerTables.push(rentalTable);
@@ -2020,11 +2227,14 @@ function buildModuleReportDocumentRaw(
   }
 
   if (kind === 'progress_report') {
+    const allowedBoqIds = new Set(boqMetrics.map((m) => m.boqItem.id));
     const measurements = state.progressMeasurements.filter((p) => {
       if (!filter) return true;
       if (!matchesDateFilter(p.date, filter)) return false;
       if (filter.boqItemId && p.boqItemId !== filter.boqItemId) return false;
+      if (filter.scopeType && filter.scopeType !== 'all' && !allowedBoqIds.has(p.boqItemId)) return false;
       if (filter.subcontractorName && p.subcontractorName !== filter.subcontractorName) return false;
+      if (filter.phaseName && p.phaseName !== filter.phaseName) return false;
       return true;
     });
     const totalPayExcl = round2(measurements.reduce((s, p) => s + getMeasurementPayable(state, p).excl, 0));
@@ -2035,29 +2245,36 @@ function buildModuleReportDocumentRaw(
         ? round2(boqMetrics.reduce((s, m) => s + m.completionPct * m.totalSellExclVat, 0) / totalSell)
         : 0;
 
-    return {
-      id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      refNumber,
-      kind,
-      category: 'report',
-      sourceTab,
-      createdAt: new Date().toISOString(),
-      issueDate,
-      lang,
-      title: isAr ? 'تقرير الإنجاز ومستحقات المقاولين' : 'Site Progress & Subcontractor Payables Report',
-      subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
-      currency,
-      projectName,
-      quotationRef: state.projectInfo.quotationRef,
-      senderName,
-      kpis: [
-        { label: isAr ? 'نسبة الإنجاز' : 'Weighted Progress', value: `${weightedPct}%`, tone: 'teal' },
-        { label: isAr ? 'عدد القياسات' : 'Measurements', value: String(measurements.length) },
-        { label: isAr ? 'المستحق (قبل الضريبة)' : 'Payables (Excl. VAT)', value: formatCurrency(totalPayExcl, currency) },
-        { label: isAr ? 'إجمالي مستحق المقاولين' : 'Total Payables', value: formatCurrency(totalPayIncl, currency), tone: 'emerald' },
-      ],
-      tables: [
-        {
+    const progressTable: ReportDocumentTable = isSummary
+      ? (() => {
+          const byPhase = new Map<string, { entries: number; excl: number; incl: number }>();
+          for (const p of measurements) {
+            const ph = p.phaseName || (isAr ? 'عام' : 'General');
+            const pay = getMeasurementPayable(state, p);
+            const cur = byPhase.get(ph) ?? { entries: 0, excl: 0, incl: 0 };
+            cur.entries += 1;
+            cur.excl = round2(cur.excl + pay.excl);
+            cur.incl = round2(cur.incl + pay.incl);
+            byPhase.set(ph, cur);
+          }
+          return {
+            title: isAr ? 'ملخص الإنجاز حسب المستخلص' : 'Progress Summary by Certificate',
+            columns: [
+              { key: 'phase', label: isAr ? 'المستخلص' : 'Certificate', align: 'start' },
+              { key: 'entries', label: isAr ? 'عدد القياسات' : 'Measurements', align: 'end', format: 'number' },
+              { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
+              { key: 'incl', label: isAr ? 'الإجمالي المستحق' : 'Total Payable', align: 'end', format: 'currency' },
+            ],
+            rows: [...byPhase.entries()].map(([phase, v]) => ({ phase, ...v })),
+            totalsRow: {
+              phase: isAr ? 'الإجمالي' : 'Total',
+              entries: measurements.length,
+              excl: totalPayExcl,
+              incl: totalPayIncl,
+            },
+          };
+        })()
+      : {
           title: isAr ? 'سجل قياسات الإنجاز الميداني' : 'Site Progress Measurement Log',
           columns: [
             { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
@@ -2086,8 +2303,30 @@ function buildModuleReportDocumentRaw(
             excl: totalPayExcl,
             incl: totalPayIncl,
           },
-        },
+        };
+
+    return {
+      id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      refNumber,
+      kind,
+      category: 'report',
+      sourceTab,
+      createdAt: new Date().toISOString(),
+      issueDate,
+      lang,
+      title: isAr ? 'تقرير الإنجاز ومستحقات المقاولين' : 'Site Progress & Subcontractor Payables Report',
+      subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
+      currency,
+      projectName,
+      quotationRef: state.projectInfo.quotationRef,
+      senderName,
+      kpis: [
+        { label: isAr ? 'نسبة الإنجاز' : 'Weighted Progress', value: `${weightedPct}%`, tone: 'teal' },
+        { label: isAr ? 'عدد القياسات' : 'Measurements', value: String(measurements.length) },
+        { label: isAr ? 'المستحق (قبل الضريبة)' : 'Payables (Excl. VAT)', value: formatCurrency(totalPayExcl, currency) },
+        { label: isAr ? 'إجمالي مستحق المقاولين' : 'Total Payables', value: formatCurrency(totalPayIncl, currency), tone: 'emerald' },
       ],
+      tables: [progressTable],
       grandTotalValue: totalPayIncl,
       grandTotalLabel: isAr ? 'إجمالي مستحقات المقاولين' : 'Total Subcontractor Payables',
       signatures: defaultSignatures(lang),
@@ -2096,13 +2335,58 @@ function buildModuleReportDocumentRaw(
 
   if (kind === 'petty_cash_report') {
     const summary = computePettyCashSummary(state);
-    const expenses = state.pettyCashExpenses.filter((e) => !filter || matchesDateFilter(e.date, filter));
+    const scope = filter?.expenseScope ?? 'all';
+    const filteredCustodies = state.pettyCashCustodies.filter((c) => {
+      if (scope === 'direct') return false;
+      if (filter && !matchesDateFilter(c.date, filter)) return false;
+      if (filter?.supervisorName && c.supervisorName.trim() !== filter.supervisorName.trim()) return false;
+      if (filter?.paymentStatus && filter.paymentStatus !== 'all') {
+        if (filter.paymentStatus === 'paid' && c.status !== 'Settled') return false;
+        if (filter.paymentStatus === 'unpaid' && c.status !== 'Active') return false;
+        if (filter.paymentStatus === 'partial' && c.status !== 'Carried Forward') return false;
+      }
+      return true;
+    });
+    const allowedCustodyIds = new Set(filteredCustodies.map((c) => c.id));
+    const hasCustodyStatusOrSupFilter = Boolean(
+      filter?.supervisorName || (filter?.paymentStatus && filter.paymentStatus !== 'all')
+    );
+
+    const expenses = scope === 'direct'
+      ? []
+      : state.pettyCashExpenses.filter((e) => {
+          if (filter && !matchesDateFilter(e.date, filter)) return false;
+          if (hasCustodyStatusOrSupFilter && !allowedCustodyIds.has(e.custodyId)) return false;
+          if (filter?.expenseCategory && localizeCategory(e.category, lang) !== localizeCategory(filter.expenseCategory, lang)) {
+            return false;
+          }
+          return true;
+        });
+
+    const directExpenses = scope === 'custody' || filter?.supervisorName
+      ? []
+      : (state.directExpenses ?? []).filter((e) => {
+          if (filter && !matchesDateFilter(e.date, filter)) return false;
+          if (filter?.expenseCategory && localizeCategory(e.category, lang) !== localizeCategory(filter.expenseCategory, lang)) {
+            return false;
+          }
+          return true;
+        });
+
+    const totalIssuedFiltered = round2(filteredCustodies.reduce((s, c) => s + c.issuedAmountInclVat, 0));
     const totalExpExcl = round2(expenses.reduce((s, e) => s + e.amountExclVat, 0));
     const totalExpIncl = round2(expenses.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
-    const supervisors = state.supervisors ?? [];
+    const totalDirectExcl = round2(directExpenses.reduce((s, e) => s + e.amountExclVat, 0));
+    const totalDirectIncl = round2(directExpenses.reduce((s, e) => s + expenseInclVat(e, vatRate), 0));
+    const grandSpentIncl = round2(totalExpIncl + totalDirectIncl);
+    const supervisors = (state.supervisors ?? []).filter(
+      (s) => !filter?.supervisorName || s.name.trim() === filter.supervisorName.trim()
+    );
 
-    const tables: ReportDocumentTable[] = [
-      {
+    const tables: ReportDocumentTable[] = [];
+
+    if (scope !== 'direct' && filteredCustodies.length > 0) {
+      tables.push({
         title: isAr ? 'سجل العهد المصدرة' : 'Issued Custodies Ledger',
         columns: [
           { key: 'ref', label: isAr ? 'رقم العهدة' : 'Custody Ref', align: 'start' },
@@ -2113,7 +2397,7 @@ function buildModuleReportDocumentRaw(
           { key: 'status', label: isAr ? 'الحالة' : 'Status', align: 'center' },
           { key: 'notes', label: isAr ? 'ملاحظات' : 'Notes', align: 'start' },
         ],
-        rows: state.pettyCashCustodies.map((c) => {
+        rows: filteredCustodies.map((c) => {
           const sp = round2(
             state.pettyCashExpenses
               .filter((e) => e.custodyId === c.id)
@@ -2127,106 +2411,161 @@ function buildModuleReportDocumentRaw(
             spent: sp,
             status:
               c.status === 'Active'
-                ? isAr
-                  ? 'نشطة'
-                  : 'Active'
+                ? isAr ? 'نشطة' : 'Active'
                 : c.status === 'Settled'
-                ? isAr
-                  ? 'مصفاة'
-                  : 'Settled'
-                : isAr
-                ? 'مرحّلة'
-                : 'Carried Forward',
+                ? isAr ? 'مصفاة' : 'Settled'
+                : isAr ? 'مرحّلة' : 'Carried Forward',
             notes: c.notes || '—',
           };
         }),
         totalsRow: {
           ref: isAr ? 'الإجمالي' : 'Total',
-          issued: summary.totalIssuedInclVat,
-          spent: summary.totalSpentInclVat,
+          issued: totalIssuedFiltered,
+          spent: totalExpIncl,
         },
-      },
-      {
-        title: isAr ? 'تفصيل المصروفات النثرية' : 'Itemized Petty Cash Expenses',
-        columns: [
-          { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
-          { key: 'custRef', label: isAr ? 'العهدة' : 'Custody', align: 'start' },
-          { key: 'desc', label: isAr ? 'البيان' : 'Description', align: 'start' },
-          { key: 'cat', label: isAr ? 'التصنيف' : 'Category', align: 'start' },
-          { key: 'receipt', label: isAr ? 'الإيصال' : 'Receipt', align: 'start' },
-          { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
-          { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
-        ],
-        rows: expenses.map((e) => {
-          const c = state.pettyCashCustodies.find((x) => x.id === e.custodyId);
-          const amt = getExpenseAmounts(e, vatRate);
-          return {
-            date: e.date,
-            custRef: c?.custodyRef ?? '—',
-            desc: e.description,
-            cat: localizeCategory(e.category, lang),
-            receipt: e.receiptRef || '—',
-            excl: amt.excl,
-            incl: amt.incl,
-          };
-        }),
-        totalsRow: {
-          date: isAr ? 'الإجمالي' : 'Total',
-          excl: totalExpExcl,
-          incl: totalExpIncl,
-        },
-      },
-    ];
-
-    if (supervisors.length > 0) {
-      tables.push({
-        title: isAr ? 'سجل المشرفين وتصفيات العهد' : 'Supervisors & Clearance Register',
-        columns: [
-          { key: 'name', label: isAr ? 'المشرف' : 'Supervisor', align: 'start' },
-          { key: 'status', label: isAr ? 'الحالة' : 'Status', align: 'center' },
-          { key: 'joined', label: isAr ? 'تاريخ التعيين' : 'Joined', align: 'start' },
-          { key: 'cleared', label: isAr ? 'تاريخ التصفية' : 'Clearance Date', align: 'start' },
-          { key: 'issued', label: isAr ? 'إجمالي العهد' : 'Total Custodies', align: 'end', format: 'currency' },
-          { key: 'spent', label: isAr ? 'المصروف' : 'Spent', align: 'end', format: 'currency' },
-          { key: 'notes', label: isAr ? 'ملاحظات' : 'Notes', align: 'start' },
-        ],
-        rows: supervisors.map((s) => {
-          const supCusts = state.pettyCashCustodies.filter(
-            (c) => c.supervisorName.trim() === s.name.trim()
-          );
-          const supCustIds = new Set(supCusts.map((c) => c.id));
-          const supIssued = round2(supCusts.reduce((sum, c) => sum + c.issuedAmountInclVat, 0));
-          const supSpent = round2(
-            state.pettyCashExpenses
-              .filter((e) => supCustIds.has(e.custodyId))
-              .reduce((sum, e) => sum + expenseInclVat(e, vatRate), 0)
-          );
-          return {
-            name: s.name,
-            status:
-              s.status === 'cleared'
-                ? isAr
-                  ? 'تم إخلاء الطرف نهائياً'
-                  : 'Final Clearance'
-                : s.status === 'preliminary_cleared'
-                ? isAr
-                  ? `تصفية مبدئية (بذمته ${formatCurrency(s.outstandingDebtInclVat ?? 0, currency)})`
-                  : `Preliminary (Owes ${formatCurrency(s.outstandingDebtInclVat ?? 0, currency)})`
-                : s.status === 'on_leave'
-                ? isAr
-                  ? 'في إجازة'
-                  : 'On Leave'
-                : isAr
-                ? 'نشط'
-                : 'Active',
-            joined: s.joinedDate || '—',
-            cleared: s.clearanceDate || '—',
-            issued: supIssued,
-            spent: supSpent,
-            notes: s.notes || '—',
-          };
-        }),
       });
+    }
+
+    if (isSummary) {
+      // Group all filtered expenses (custody + direct) by category
+      const byCat = new Map<string, { count: number; excl: number; incl: number }>();
+      for (const e of [...expenses, ...directExpenses]) {
+        const cat = localizeCategory(e.category, lang);
+        const amt = getExpenseAmounts(e, vatRate);
+        const cur = byCat.get(cat) ?? { count: 0, excl: 0, incl: 0 };
+        cur.count += 1;
+        cur.excl = round2(cur.excl + amt.excl);
+        cur.incl = round2(cur.incl + amt.incl);
+        byCat.set(cat, cur);
+      }
+      if (byCat.size > 0) {
+        tables.push({
+          title: isAr ? 'ملخص المصروفات حسب التصنيف' : 'Expenses Summary by Category',
+          columns: [
+            { key: 'cat', label: isAr ? 'التصنيف' : 'Category', align: 'start' },
+            { key: 'count', label: isAr ? 'العدد' : 'Count', align: 'end', format: 'number' },
+            { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
+            { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
+          ],
+          rows: [...byCat.entries()].map(([cat, v]) => ({ cat, ...v })),
+          totalsRow: {
+            cat: isAr ? 'الإجمالي' : 'Total',
+            count: expenses.length + directExpenses.length,
+            excl: round2(totalExpExcl + totalDirectExcl),
+            incl: grandSpentIncl,
+          },
+        });
+      }
+    } else {
+      if (scope !== 'direct' && expenses.length > 0) {
+        tables.push({
+          title: isAr ? 'تفصيل المصروفات النثرية' : 'Itemized Petty Cash Expenses',
+          columns: [
+            { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
+            { key: 'custRef', label: isAr ? 'العهدة' : 'Custody', align: 'start' },
+            { key: 'desc', label: isAr ? 'البيان' : 'Description', align: 'start' },
+            { key: 'cat', label: isAr ? 'التصنيف' : 'Category', align: 'start' },
+            { key: 'receipt', label: isAr ? 'الإيصال' : 'Receipt', align: 'start' },
+            { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
+            { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
+          ],
+          rows: expenses.map((e) => {
+            const c = state.pettyCashCustodies.find((x) => x.id === e.custodyId);
+            const amt = getExpenseAmounts(e, vatRate);
+            return {
+              date: e.date,
+              custRef: c?.custodyRef ?? '—',
+              desc: e.description,
+              cat: localizeCategory(e.category, lang),
+              receipt: e.receiptRef || '—',
+              excl: amt.excl,
+              incl: amt.incl,
+            };
+          }),
+          totalsRow: {
+            date: isAr ? 'الإجمالي' : 'Total',
+            excl: totalExpExcl,
+            incl: totalExpIncl,
+          },
+        });
+      }
+
+      if (scope !== 'direct' && supervisors.length > 0) {
+        tables.push({
+          title: isAr ? 'سجل المشرفين وتصفيات العهد' : 'Supervisors & Clearance Register',
+          columns: [
+            { key: 'name', label: isAr ? 'المشرف' : 'Supervisor', align: 'start' },
+            { key: 'status', label: isAr ? 'الحالة' : 'Status', align: 'center' },
+            { key: 'joined', label: isAr ? 'تاريخ التعيين' : 'Joined', align: 'start' },
+            { key: 'cleared', label: isAr ? 'تاريخ التصفية' : 'Clearance Date', align: 'start' },
+            { key: 'issued', label: isAr ? 'إجمالي العهد' : 'Total Custodies', align: 'end', format: 'currency' },
+            { key: 'spent', label: isAr ? 'المصروف' : 'Spent', align: 'end', format: 'currency' },
+            { key: 'notes', label: isAr ? 'ملاحظات' : 'Notes', align: 'start' },
+          ],
+          rows: supervisors.map((s) => {
+            const supCusts = state.pettyCashCustodies.filter(
+              (c) => c.supervisorName.trim() === s.name.trim()
+            );
+            const supCustIds = new Set(supCusts.map((c) => c.id));
+            const supIssued = round2(supCusts.reduce((sum, c) => sum + c.issuedAmountInclVat, 0));
+            const supSpent = round2(
+              state.pettyCashExpenses
+                .filter((e) => supCustIds.has(e.custodyId))
+                .reduce((sum, e) => sum + expenseInclVat(e, vatRate), 0)
+            );
+            return {
+              name: s.name,
+              status:
+                s.status === 'cleared'
+                  ? isAr ? 'تم إخلاء الطرف نهائياً' : 'Final Clearance'
+                  : s.status === 'preliminary_cleared'
+                  ? isAr
+                    ? `تصفية مبدئية (بذمته ${formatCurrency(s.outstandingDebtInclVat ?? 0, currency)})`
+                    : `Preliminary (Owes ${formatCurrency(s.outstandingDebtInclVat ?? 0, currency)})`
+                  : s.status === 'on_leave'
+                  ? isAr ? 'في إجازة' : 'On Leave'
+                  : isAr ? 'نشط' : 'Active',
+              joined: s.joinedDate || '—',
+              cleared: s.clearanceDate || '—',
+              issued: supIssued,
+              spent: supSpent,
+              notes: s.notes || '—',
+            };
+          }),
+        });
+      }
+
+      if (directExpenses.length > 0) {
+        tables.push({
+          title: isAr ? 'المصاريف المباشرة والإدارية والرواتب' : 'Direct, Admin & Overhead Expenses',
+          columns: [
+            { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
+            { key: 'desc', label: isAr ? 'البيان' : 'Description', align: 'start' },
+            { key: 'cat', label: isAr ? 'التصنيف' : 'Category', align: 'start' },
+            { key: 'payee', label: isAr ? 'المستفيد' : 'Payee', align: 'start' },
+            { key: 'receipt', label: isAr ? 'المرجع' : 'Ref', align: 'start' },
+            { key: 'excl', label: isAr ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
+            { key: 'incl', label: isAr ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
+          ],
+          rows: directExpenses.map((e) => {
+            const amt = getExpenseAmounts(e, vatRate);
+            return {
+              date: e.date,
+              desc: e.description,
+              cat: localizeCategory(e.category, lang),
+              payee: e.payee || '—',
+              receipt: e.receiptRef || '—',
+              excl: amt.excl,
+              incl: amt.incl,
+            };
+          }),
+          totalsRow: {
+            date: isAr ? 'الإجمالي' : 'Total',
+            excl: totalDirectExcl,
+            incl: totalDirectIncl,
+          },
+        });
+      }
     }
 
     return {
@@ -2238,25 +2577,25 @@ function buildModuleReportDocumentRaw(
       createdAt: new Date().toISOString(),
       issueDate,
       lang,
-      title: isAr ? 'تقرير العهد والمصروفات النثرية وتصفيات المشرفين' : 'Petty Cash, Expenses & Clearances Report',
+      title: isAr ? 'تقرير العهد والمصروفات المباشرة وتصفيات المشرفين' : 'Petty Cash, Direct Expenses & Clearances Report',
       subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
       currency,
       projectName,
       quotationRef: state.projectInfo.quotationRef,
       senderName,
       kpis: [
-        { label: isAr ? 'السقف المعتمد' : 'Approved Cap', value: formatCurrency(summary.maxPhaseInclVat, currency) },
-        { label: isAr ? 'إجمالي العهد المصدرة' : 'Total Issued', value: formatCurrency(summary.totalIssuedInclVat, currency), tone: 'teal' },
-        { label: isAr ? 'إجمالي المصروفات' : 'Total Expenses', value: formatCurrency(totalExpIncl, currency) },
+        { label: isAr ? 'إجمالي العهد المصدرة' : 'Total Issued', value: formatCurrency(totalIssuedFiltered, currency), tone: 'teal' },
+        { label: isAr ? 'مصروفات العهد' : 'Custody Expenses', value: formatCurrency(totalExpIncl, currency) },
+        { label: isAr ? 'المصاريف المباشرة والإدارية' : 'Direct & Admin Expenses', value: formatCurrency(totalDirectIncl, currency) },
         { label: isAr ? 'الرصيد النشط / المرحّل' : 'Active / Carried Balance', value: formatCurrency(summary.activeCustodyRemaining, currency), tone: summary.isOverPhaseLimit ? 'red' : 'emerald' },
       ],
       tables,
-      grandTotalValue: totalExpIncl > 0.01 ? totalExpIncl : summary.totalIssuedInclVat,
+      grandTotalValue: grandSpentIncl > 0.01 ? grandSpentIncl : totalIssuedFiltered,
       grandTotalLabel:
-        totalExpIncl > 0.01
+        grandSpentIncl > 0.01
           ? isAr
-            ? 'إجمالي المصروفات النثرية'
-            : 'Total Petty Cash Spent'
+            ? 'إجمالي المصروفات (العهد + المباشرة)'
+            : 'Total Expenses (Custody + Direct)'
           : isAr
           ? 'إجمالي العهد المصدرة'
           : 'Total Custodies Issued',
@@ -2264,49 +2603,116 @@ function buildModuleReportDocumentRaw(
     };
   }
 
-  // accounts_summary (only non-zero parties)
-  const contractorNames = getProjectPartnerNames(state, 'subcontractor');
-  const supplierNames = getProjectPartnerNames(state, 'supplier');
-  const supplies = computeSupplyMetrics(state);
-  const rentals = computeEquipmentRentalMetrics(state);
+  // accounts_summary
+  const contractorNames = getProjectPartnerNames(state, 'subcontractor').filter(
+    (n) => !filter?.subcontractorName || n === filter.subcontractorName
+  );
+  const supplierNames = getProjectPartnerNames(state, 'supplier').filter(
+    (n) => !filter?.supplierName || n === filter.supplierName
+  );
+  const supplies = computeSupplyMetrics(state).filter(
+    (sm) => !filter || matchesDateFilter(sm.delivery.date, filter)
+  );
+  const rentals = computeEquipmentRentalMetrics(state).filter(
+    (rm) => !filter || matchesDateFilter(rm.rental.startDate, filter)
+  );
+  const clientSummary = computeClientCollectionsSummary(state);
 
-  const subRows = contractorNames
-    .map((name) => {
-      const earned = round2(
-        state.progressMeasurements
-          .filter((p) => p.subcontractorName.trim() === name)
-          .reduce((s, p) => s + getMeasurementPayable(state, p).incl, 0)
-      );
-      const paid = round2(
-        (state.subcontractorPayments ?? [])
-          .filter((p) => p.subcontractorName.trim() === name)
-          .reduce((s, p) => s + p.amountInclVat, 0)
-      );
-      return { name, earned, paid, balance: round2(earned - paid) };
-    })
-    .filter((r) => r.earned > 0.01 || r.paid > 0.01 || Math.abs(r.balance) > 0.01);
+  const subRows = filter?.supplierName && !filter?.subcontractorName
+    ? []
+    : contractorNames
+        .map((name) => {
+          const earned = round2(
+            state.progressMeasurements
+              .filter(
+                (p) =>
+                  p.subcontractorName.trim() === name &&
+                  (!filter || matchesDateFilter(p.date, filter)) &&
+                  (!filter?.phaseName || p.phaseName === filter.phaseName)
+              )
+              .reduce((s, p) => s + getMeasurementPayable(state, p).incl, 0)
+          );
+          const paid = round2(
+            (state.subcontractorPayments ?? [])
+              .filter(
+                (p) =>
+                  p.subcontractorName.trim() === name &&
+                  (!filter || matchesDateFilter(p.date, filter)) &&
+                  (!filter?.phaseName || p.phaseName === filter.phaseName)
+              )
+              .reduce((s, p) => s + p.amountInclVat, 0)
+          );
+          return { name, earned, paid, balance: round2(earned - paid) };
+        })
+        .filter((r) => {
+          if (!(r.earned > 0.01 || r.paid > 0.01 || Math.abs(r.balance) > 0.01)) return false;
+          if (!matchesPaymentStatus(r.paid, Math.max(0, r.balance), filter?.paymentStatus)) return false;
+          if (filter?.onlyAnomalies && Math.abs(r.balance) <= 0.01) return false;
+          return true;
+        });
 
-  const supRows = supplierNames
-    .map((name) => {
-      const list = supplies.filter((sm) => sm.delivery.supplierName.trim() === name);
-      const rentList = rentals.filter((rm) => rm.rental.lessorName.trim() === name);
-      const billed = round2(
-        list.reduce((s, sm) => s + sm.totalInclVat, 0) +
-          rentList.reduce((s, rm) => s + rm.totalInclVat, 0)
-      );
-      const paid = round2(
-        list.reduce((s, sm) => s + sm.paidAmountInclVat, 0) +
-          rentList.reduce((s, rm) => s + rm.paidAmountInclVat, 0)
-      );
-      return { name, billed, paid, balance: round2(billed - paid) };
-    })
-    .filter((r) => r.billed > 0.01 || r.paid > 0.01 || Math.abs(r.balance) > 0.01);
+  const supRows = filter?.subcontractorName && !filter?.supplierName
+    ? []
+    : supplierNames
+        .map((name) => {
+          const list = supplies.filter((sm) => sm.delivery.supplierName.trim() === name);
+          const rentList = rentals.filter((rm) => rm.rental.lessorName.trim() === name);
+          const billed = round2(
+            list.reduce((s, sm) => s + sm.totalInclVat, 0) +
+              rentList.reduce((s, rm) => s + rm.totalInclVat, 0)
+          );
+          const paid = round2(
+            list.reduce((s, sm) => s + sm.paidAmountInclVat, 0) +
+              rentList.reduce((s, rm) => s + rm.paidAmountInclVat, 0)
+          );
+          return { name, billed, paid, balance: round2(billed - paid) };
+        })
+        .filter((r) => {
+          if (!(r.billed > 0.01 || r.paid > 0.01 || Math.abs(r.balance) > 0.01)) return false;
+          if (!matchesPaymentStatus(r.paid, Math.max(0, r.balance), filter?.paymentStatus)) return false;
+          if (filter?.onlyAnomalies && Math.abs(r.balance) <= 0.01) return false;
+          return true;
+        });
 
   const subDue = round2(subRows.reduce((s, r) => s + r.balance, 0));
   const supDue = round2(supRows.reduce((s, r) => s + r.balance, 0));
   const totalDue = round2(subDue + supDue);
 
   const accountTables: ReportDocumentTable[] = [];
+
+  // Client collections overview table when not narrowed to a specific supplier/contractor
+  if (!filter?.supplierName && !filter?.subcontractorName && (clientSummary.totalGrossInclVat > 0.01 || clientSummary.totalCollectedInclVat > 0.01)) {
+    const clientPhases = clientSummary.phases.filter((ph) => {
+      if (filter?.phaseName && ph.phaseName !== filter.phaseName) return false;
+      if (!matchesPaymentStatus(ph.collectedInclVat, ph.remainingInclVat, filter?.paymentStatus)) return false;
+      if (filter?.onlyAnomalies && ph.remainingInclVat <= 0.01) return false;
+      return true;
+    });
+    if (clientPhases.length > 0) {
+      accountTables.push({
+        title: isAr ? 'تحصيلات المالك والمستخلصات' : 'Client Certificates & Collections',
+        columns: [
+          { key: 'phase', label: isAr ? 'المستخلص' : 'Certificate', align: 'start' },
+          { key: 'billed', label: isAr ? 'قيمة المستخلص' : 'Certificate Value', align: 'end', format: 'currency' },
+          { key: 'collected', label: isAr ? 'المحصّل' : 'Collected', align: 'end', format: 'currency' },
+          { key: 'remaining', label: isAr ? 'المتبقي' : 'Remaining', align: 'end', format: 'currency' },
+        ],
+        rows: clientPhases.map((ph) => ({
+          phase: ph.phaseName,
+          billed: ph.netInclVat,
+          collected: ph.collectedInclVat,
+          remaining: ph.remainingInclVat,
+        })),
+        totalsRow: {
+          phase: isAr ? 'الإجمالي' : 'Total',
+          billed: round2(clientPhases.reduce((s, p) => s + p.netInclVat, 0)),
+          collected: round2(clientPhases.reduce((s, p) => s + p.collectedInclVat, 0)),
+          remaining: round2(clientPhases.reduce((s, p) => s + p.remainingInclVat, 0)),
+        },
+      });
+    }
+  }
+
   if (subRows.length > 0) {
     accountTables.push({
       title: isAr ? 'أرصدة مقاولي الباطن' : 'Subcontractor Balances',
@@ -2327,9 +2733,9 @@ function buildModuleReportDocumentRaw(
   }
   if (supRows.length > 0) {
     accountTables.push({
-      title: isAr ? 'أرصدة الموردين' : 'Supplier Balances',
+      title: isAr ? 'أرصدة الموردين والمؤجّرين' : 'Supplier & Lessor Balances',
       columns: [
-        { key: 'name', label: isAr ? 'المورد' : 'Supplier', align: 'start' },
+        { key: 'name', label: isAr ? 'المورد / المؤجّر' : 'Supplier / Lessor', align: 'start' },
         { key: 'billed', label: isAr ? 'الفواتير' : 'Billed', align: 'end', format: 'currency' },
         { key: 'paid', label: isAr ? 'المدفوع' : 'Paid', align: 'end', format: 'currency' },
         { key: 'balance', label: isAr ? 'المتبقي' : 'Balance Due', align: 'end', format: 'currency' },
@@ -2356,7 +2762,7 @@ function buildModuleReportDocumentRaw(
     createdAt: new Date().toISOString(),
     issueDate,
     lang,
-    title: isAr ? 'ملخص حسابات المقاولين والموردين والأرصدة المستحقة' : 'Subcontractors & Suppliers Payables Summary',
+    title: isAr ? 'ملخص حسابات المالك والمقاولين والموردين' : 'Client, Subcontractors & Suppliers Accounts Summary',
     subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
     currency,
     projectName,
@@ -2367,6 +2773,11 @@ function buildModuleReportDocumentRaw(
       ? extractBankDetails(state, { transferRef: refNumber })
       : undefined,
     kpis: [
+      {
+        label: isAr ? 'المحصّل من المالك' : 'Collected from Client',
+        value: formatCurrency(clientSummary.totalCollectedInclVat, currency),
+        tone: clientSummary.totalRemainingInclVat <= 0.01 ? 'emerald' : 'teal',
+      },
       { label: isAr ? 'ذمم المقاولين المتبقية' : 'Subcontractors Due', value: formatCurrency(subDue, currency), tone: subDue > 0 ? 'amber' : 'emerald' },
       { label: isAr ? 'ذمم الموردين المتبقية' : 'Suppliers Due', value: formatCurrency(supDue, currency), tone: supDue > 0 ? 'amber' : 'emerald' },
       { label: isAr ? 'إجمالي الالتزامات المتبقية' : 'Total Payables Due', value: formatCurrency(totalDue, currency), tone: totalDue > 0 ? 'red' : 'emerald' },
@@ -2374,7 +2785,7 @@ function buildModuleReportDocumentRaw(
     tables: accountTables,
     grandTotalValue: totalDue,
     grandTotalLabel: isAr ? 'إجمالي الأرصدة المستحقة' : 'Total Outstanding Payables',
-    amountInWords: amountToWords(totalDue, currency, lang),
+    amountInWords: totalDue > 0.01 ? amountToWords(totalDue, currency, lang) : undefined,
     signatures: defaultSignatures(lang),
   };
 }
@@ -2717,13 +3128,15 @@ export function buildLiveProjectReports(
     }
   });
 
-  // 2. Live Petty Cash, Custodies & Clearances Report (only when financial value > 0)
+  // 2. Live Petty Cash, Direct Expenses & Clearances Report (only when financial value > 0)
   const pcSummary = computePettyCashSummary(state);
-  if (pcSummary.totalIssuedInclVat > 0.01 || pcSummary.totalSpentInclVat > 0.01) {
+  const directExpList = state.directExpenses ?? [];
+  if (pcSummary.totalIssuedInclVat > 0.01 || pcSummary.totalSpentInclVat > 0.01 || directExpList.length > 0) {
     const pcDate = latestDate(
       [
         ...state.pettyCashCustodies.map((c) => c.settlementDate || c.date),
         ...state.pettyCashExpenses.map((e) => e.date),
+        ...directExpList.map((e) => e.date),
         ...clearedSupervisors.map((s) => s.clearanceDate),
       ],
       today

@@ -494,7 +494,7 @@ export function AccountsModule({
     setSubPayModalOpen(true);
   };
 
-  const openNewClientReceipt = (presetPhase = '') => {
+  const openNewClientReceiptNow = (presetPhase = '') => {
     const validPhase =
       presetPhase && clientSummary.eligiblePhases.some((p) => p.phaseName === presetPhase)
         ? presetPhase
@@ -510,6 +510,10 @@ export function AccountsModule({
     setFormError(null);
     setSavedNotice(null);
     setClientReceiptModalOpen(true);
+  };
+
+  const openNewClientReceipt = (presetPhase = '') => {
+    gate('client_receipt', () => openNewClientReceiptNow(presetPhase));
   };
 
   const openEditClientReceipt = (r: ClientReceipt) => {
@@ -1522,18 +1526,35 @@ export function AccountsModule({
     );
   }
 
-  // Lump-sum supplier payment spread over open invoices (oldest first)
+  // Lump-sum supplier/lessor payment spread over open supply deliveries & equipment rentals (oldest first)
   if (lumpSupplier) {
-    const open = supplyMetrics
-      .filter((sm) => sm.delivery.supplierName === lumpSupplier && sm.remainingBalanceInclVat > 0.005)
-      .sort((a, b) => a.delivery.date.localeCompare(b.delivery.date));
-    const totalOpen = round2(open.reduce((s, sm) => s + sm.remainingBalanceInclVat, 0));
+    const open = [
+      ...supplyMetrics
+        .filter((sm) => sm.delivery.supplierName === lumpSupplier && sm.remainingBalanceInclVat > 0.005)
+        .map((sm) => ({
+          id: sm.delivery.id,
+          kind: 'supply' as const,
+          date: sm.delivery.date,
+          label: sm.material?.materialName ?? L('توريد مواد', 'Material delivery'),
+          remaining: sm.remainingBalanceInclVat,
+        })),
+      ...rentalMetrics
+        .filter((rm) => rm.rental.lessorName === lumpSupplier && rm.remainingBalanceInclVat > 0.005)
+        .map((rm) => ({
+          id: rm.rental.id,
+          kind: 'rental' as const,
+          date: rm.rental.startDate,
+          label: `${L('تأجير معدة', 'Equipment rental')}: ${rm.rental.equipmentName}`,
+          remaining: rm.remainingBalanceInclVat,
+        })),
+    ].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    const totalOpen = round2(open.reduce((s, item) => s + item.remaining, 0));
     const amt = Number(lumpAmount) || 0;
     let left = amt;
-    const plan = open.map((sm) => {
-      const part = round2(Math.max(0, Math.min(left, sm.remainingBalanceInclVat)));
+    const plan = open.map((item) => {
+      const part = round2(Math.max(0, Math.min(left, item.remaining)));
       left = round2(left - part);
-      return { sm, part };
+      return { item, part };
     });
     const submitLump = (e: React.FormEvent) => {
       e.preventDefault();
@@ -1555,15 +1576,15 @@ export function AccountsModule({
         preview={
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-3 bg-slate-100/60 border-b border-slate-200 text-xs font-bold text-slate-700">
-              {L('توزيع الدفعة على الفواتير المفتوحة (الأقدم أولاً)', 'Allocation over open invoices (oldest first)')}
+              {L('توزيع الدفعة على الفواتير والمعدات المفتوحة (الأقدم أولاً)', 'Allocation over open invoices & rentals (oldest first)')}
             </div>
             <ul className="divide-y divide-slate-100 text-xs">
-              {plan.map(({ sm, part }) => (
-                <li key={sm.delivery.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
+              {plan.map(({ item, part }) => (
+                <li key={`${item.kind}-${item.id}`} className="px-4 py-2.5 flex items-center justify-between gap-3">
                   <span className="min-w-0">
-                    <span className="font-mono-num text-slate-500">{sm.delivery.date}</span> · {sm.material?.materialName ?? ''}
+                    <span className="font-mono-num text-slate-500">{item.date}</span> · {item.label}
                     <span className="block text-slate-500 font-mono-num">
-                      {L('متبقي', 'Due')} {formatCurrency(sm.remainingBalanceInclVat, currency)}
+                      {L('متبقي', 'Due')} {formatCurrency(item.remaining, currency)}
                     </span>
                   </span>
                   <span className={`font-mono-num font-bold ${part > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
@@ -1577,8 +1598,8 @@ export function AccountsModule({
       >
         <form onSubmit={submitLump} className="p-6 space-y-5" noValidate>
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
-            {L('إجمالي المتبقي للمورد', 'Total owed')}: <strong className="font-mono-num">{formatCurrency(totalOpen, currency)}</strong> ·{' '}
-            {open.length} {L('فاتورة مفتوحة', 'open invoices')}
+            {L('إجمالي المتبقي للمورد / المؤجّر', 'Total owed')}: <strong className="font-mono-num">{formatCurrency(totalOpen, currency)}</strong> ·{' '}
+            {open.length} {L('بند مفتوح', 'open items')}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

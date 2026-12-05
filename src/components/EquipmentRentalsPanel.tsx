@@ -40,7 +40,7 @@ import {
 import { FieldError, RowActions, TD, TH } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
 import { dateProblem } from '../utils/workflowRules';
-import { useDeleteGuard } from './ui/WorkflowGate';
+import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
 import { ImpactPreviewCard } from './ui/ImpactPreviewCard';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { NumberInput } from './ui/NumberInput';
@@ -66,6 +66,7 @@ export function EquipmentRentalsPanel({
 }: EquipmentRentalsPanelProps) {
   const { confirm, toast } = useFeedback();
   const isDeleteBlocked = useDeleteGuard();
+  const gate = useWorkflowGate();
   const [briefData, setBriefData] = useState<QuickBriefData | null>(null);
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const currency = state.projectInfo.currency || 'SAR';
@@ -110,7 +111,7 @@ export function EquipmentRentalsPanel({
   const [payNote, setPayNote] = useState('');
   const [payError, setPayError] = useState<string | null>(null);
 
-  const openNew = () => {
+  const openNewNow = () => {
     setEquipmentName('');
     setLessorName('');
     setBoqItemId('');
@@ -121,6 +122,10 @@ export function EquipmentRentalsPanel({
     setNotes('');
     setFormError(null);
     setEditingId('new');
+  };
+
+  const openNew = () => {
+    gate('rent_equipment', openNewNow);
   };
 
   const openEdit = (r: EquipmentRental) => {

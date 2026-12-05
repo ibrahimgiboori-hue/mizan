@@ -3,6 +3,7 @@ import { ContractTerms, Language, ProjectInfo, ProjectState } from '../types';
 import { getContractTerms } from '../utils/calculations';
 import { todayLocal } from '../utils/date';
 import { SlideDrawer } from './ui/ArchitecturalKit';
+import { NumberInput } from './ui/NumberInput';
 
 interface ContractTermsDrawerProps {
   open: boolean;
@@ -32,6 +33,7 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
     ...state.progressMeasurements.map((x) => x.date),
     ...state.supplyDeliveries.map((x) => x.date),
     ...state.pettyCashCustodies.map((x) => x.date),
+    ...(state.directExpenses ?? []).map((x) => x.date),
     ...(state.clientReceipts ?? []).map((x) => x.date),
     ...(state.subcontractorPayments ?? []).map((x) => x.date),
   ]
@@ -39,14 +41,13 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
     .sort()[0];
   const startTooLate = Boolean(startDate && firstEntryDate && startDate > firstEntryDate);
 
-  const num = (key: keyof ContractTerms, max?: number) => ({
-    type: 'number' as const,
+  const numProps = (key: keyof ContractTerms, max?: number) => ({
     min: 0,
     max,
-    step: 'any',
+    step: 'any' as const,
     inputMode: 'decimal' as const,
     value: String(draft[key] as number),
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+    onChange: (e: { target: { value: string } }) => {
       const v = Math.max(0, Number(e.target.value) || 0);
       setDraft((d) => ({ ...d, [key]: max !== undefined ? Math.min(max, v) : v }));
     },
@@ -89,15 +90,15 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label>
               <span className={LABEL}>{L('محتجزات الضمان %', 'Retention %')}</span>
-              <input {...num('clientRetentionPct', 100)} />
+              <NumberInput {...numProps('clientRetentionPct', 100)} />
             </label>
             <label>
               <span className={LABEL}>{L(`الدفعة المقدمة المستلمة (${currency})`, `Advance received (${currency})`)}</span>
-              <input {...num('advanceReceivedInclVat')} />
+              <NumberInput {...numProps('advanceReceivedInclVat')} />
             </label>
             <label>
               <span className={LABEL}>{L('نسبة الاسترداد من كل مستخلص %', 'Recovery per certificate %')}</span>
-              <input {...num('advanceRecoveryPct', 100)} disabled={draft.advanceReceivedInclVat <= 0} />
+              <NumberInput {...numProps('advanceRecoveryPct', 100)} disabled={draft.advanceReceivedInclVat <= 0} />
             </label>
             {draft.advanceReceivedInclVat > 0 && (
               <label>
@@ -123,7 +124,7 @@ export function ContractTermsDrawer({ open, state, lang, onClose, onSave }: Cont
           <legend className="t-sub mb-2">{L('مقاولو الباطن', 'Subcontractors')}</legend>
           <label className="block sm:w-1/3">
             <span className={LABEL}>{L('محتجزات الضمان %', 'Retention %')}</span>
-            <input {...num('subcontractorRetentionPct', 100)} />
+            <NumberInput {...numProps('subcontractorRetentionPct', 100)} />
           </label>
         </fieldset>
 

@@ -66,7 +66,25 @@ export const STANDARD_EXPENSE_CATEGORIES: BilingualCategory[] = [
     key: 'gov_fees',
     ar: 'رسوم حكومية',
     en: 'Government Fees',
-    aliases: ['رسوم حكومية', 'government fees', 'permits'],
+    aliases: ['رسوم حكومية', 'government fees', 'permits', 'تأمينات', 'إقامات', 'رخص', 'gosi', 'iqama'],
+  },
+  {
+    key: 'engineer_salaries',
+    ar: 'رواتب المهندسين',
+    en: 'Engineers Salaries',
+    aliases: ['رواتب المهندسين', 'رواتب مهندسين', 'راتب مهندس', 'engineers salaries', 'engineer salary'],
+  },
+  {
+    key: 'office_salaries',
+    ar: 'رواتب موظفي المكتب',
+    en: 'Office Staff Salaries',
+    aliases: ['رواتب موظفي المكتب', 'رواتب المكتب', 'رواتب إدارية', 'office salaries', 'office staff salaries', 'staff salaries'],
+  },
+  {
+    key: 'rent_utilities',
+    ar: 'إيجارات وفواتير',
+    en: 'Rent & Utilities',
+    aliases: ['إيجارات وفواتير', 'إيجارات', 'إيجار', 'فواتير', 'كهرباء ومياه', 'rent & utilities', 'rent', 'utilities'],
   },
   {
     key: 'other',
@@ -75,6 +93,16 @@ export const STANDARD_EXPENSE_CATEGORIES: BilingualCategory[] = [
     aliases: ['أخرى', 'اخرى', 'other', 'misc'],
   },
 ];
+
+const DIRECT_CATEGORY_KEYS = new Set([
+  'engineer_salaries',
+  'office_salaries',
+  'rent_utilities',
+  'gov_fees',
+  'transport',
+  'tools',
+  'other',
+]);
 
 /**
  * Translates any known expense category (whether saved in Arabic or English)
@@ -96,7 +124,31 @@ export function localizeCategory(raw: string | undefined, lang: Language): strin
 }
 
 export function getExpenseCategoryOptions(lang: Language): string[] {
-  return STANDARD_EXPENSE_CATEGORIES.map((c) => (lang === 'ar' ? c.ar : c.en));
+  return STANDARD_EXPENSE_CATEGORIES.filter(
+    (c) => c.key !== 'engineer_salaries' && c.key !== 'office_salaries' && c.key !== 'rent_utilities'
+  ).map((c) => (lang === 'ar' ? c.ar : c.en));
+}
+
+export function getDirectExpenseCategoryOptions(lang: Language): string[] {
+  return STANDARD_EXPENSE_CATEGORIES.filter((c) => DIRECT_CATEGORY_KEYS.has(c.key)).map((c) =>
+    lang === 'ar' ? c.ar : c.en
+  );
+}
+
+/** Suggests default VAT mode: salaries & government fees are VAT-exempt ('none'); commercial bills carry VAT ('incl'). */
+export function getDefaultVatModeForCategory(category: string): 'incl' | 'excl' | 'none' {
+  const low = (category || '').trim().toLowerCase();
+  const match = STANDARD_EXPENSE_CATEGORIES.find(
+    (c) =>
+      c.key === low ||
+      c.ar.toLowerCase() === low ||
+      c.en.toLowerCase() === low ||
+      c.aliases.some((a) => a.toLowerCase() === low)
+  );
+  if (match && (match.key === 'engineer_salaries' || match.key === 'office_salaries' || match.key === 'gov_fees')) {
+    return 'none';
+  }
+  return 'incl';
 }
 
 export function getBoqUnitOptions(lang: Language): string[] {

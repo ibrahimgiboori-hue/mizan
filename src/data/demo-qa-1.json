@@ -1,0 +1,1611 @@
+{
+  "state": {
+    "projectInfo": {
+      "projectNameAr": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض",
+      "projectNameEn": "QA Project 1: Al Yasmin Villa Renovation — Riyadh",
+      "clientName": "الأستاذ فهد بن عبدالعزيز المنصور",
+      "location": "الرياض — حي الياسمين",
+      "quotationRef": "QA1-2026-001",
+      "startDate": "2026-01-10",
+      "siteSupervisor": "م. طارق السبيعي",
+      "currency": "SAR",
+      "vatRate": 0.15,
+      "companyNameAr": "مؤسسة اركان المكان",
+      "companyNameEn": "Arkan Al Makan Est.",
+      "projectMode": "Supply & Install",
+      "projectStatus": "completed",
+      "budgetPolicy": {
+        "minProfitPct": 22,
+        "maxTotalCostPct": 78,
+        "materialsCapPct": 34,
+        "laborCapPct": 30,
+        "equipmentCapPct": 2,
+        "pettyCashCapPct": 4,
+        "overheadCapPct": 8,
+        "otherCapPct": 0,
+        "approvedAt": "2026-01-10T09:00:00.000Z"
+      }
+    },
+    "boqItems": [
+      {
+        "id": "qa1-b1",
+        "itemCode": "B-01",
+        "descriptionAr": "أعمال الهدم والإزالة والترحيل",
+        "descriptionEn": "Demolition & Debris Removal",
+        "scopeType": "Labor Only",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 60000,
+        "laborUnitRate": 36000,
+        "laborSubcontractorName": "مقاولات الإتقان للتشطيبات",
+        "primarySupplierName": "",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa1-b2",
+        "itemCode": "B-02",
+        "descriptionAr": "أعمال اللياسة والدهانات الداخلية والخارجية",
+        "descriptionEn": "Plastering & Painting Works",
+        "scopeType": "Supply & Install",
+        "unit": "م2",
+        "contractQty": 1000,
+        "sellRateExclVat": 180,
+        "laborUnitRate": 55,
+        "laborSubcontractorName": "مقاولات الإتقان للتشطيبات",
+        "primarySupplierName": "مؤسسة الروافد لمواد البناء",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa1-b3",
+        "itemCode": "B-03",
+        "descriptionAr": "توريد وتركيب أرضيات بورسلين إسباني",
+        "descriptionEn": "Spanish Porcelain Flooring",
+        "scopeType": "Supply & Install",
+        "unit": "م2",
+        "contractQty": 600,
+        "sellRateExclVat": 350,
+        "laborUnitRate": 75,
+        "laborSubcontractorName": "مقاولات الإتقان للتشطيبات",
+        "primarySupplierName": "معرض السيراميك الحديث",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa1-b4",
+        "itemCode": "B-04",
+        "descriptionAr": "تحديث تأسيسات الكهرباء والسباكة والإنارة",
+        "descriptionEn": "MEP Upgrade & Lighting",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 150000,
+        "laborUnitRate": 45000,
+        "laborSubcontractorName": "فنيو النخبة للكهرباء والسباكة",
+        "primarySupplierName": "مؤسسة الروافد لمواد البناء",
+        "pettyCashUnitAllowance": 0
+      }
+    ],
+    "materialRecipes": [
+      {
+        "id": "qa1-m1",
+        "boqItemId": "qa1-b2",
+        "materialName": "أسمنت ودهانات جوتن داخلية وخارجية",
+        "unit": "م2",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 50,
+        "assignedSupplierName": "مؤسسة الروافد لمواد البناء"
+      },
+      {
+        "id": "qa1-m2",
+        "boqItemId": "qa1-b3",
+        "materialName": "بلاط بورسلين إسباني 120×60 + غراء",
+        "unit": "م2",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 145,
+        "assignedSupplierName": "معرض السيراميك الحديث"
+      },
+      {
+        "id": "qa1-m3",
+        "boqItemId": "qa1-b4",
+        "materialName": "كيابل الرياض وأنابيب حرارية وإنارة LED",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 52000,
+        "assignedSupplierName": "مؤسسة الروافد لمواد البناء"
+      }
+    ],
+    "supplyDeliveries": [
+      {
+        "id": "qa1-del1",
+        "date": "2026-01-25",
+        "boqItemId": "qa1-b2",
+        "materialId": "qa1-m1",
+        "supplierName": "مؤسسة الروافد لمواد البناء",
+        "isAlternativeSupplier": false,
+        "orderId": "qa1-rfq1",
+        "orderLineId": "qa1-pl1",
+        "deliveredQty": 1000,
+        "actualUnitPriceExclVat": 49,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa1-sp1",
+            "date": "2026-02-05",
+            "amountInclVat": 56350,
+            "note": "سداد فاتورة مواد اللياسة والدهانات"
+          }
+        ],
+        "notes": "تم التوريد بسعر أقل 1 ريال/م2"
+      },
+      {
+        "id": "qa1-del2",
+        "date": "2026-02-10",
+        "boqItemId": "qa1-b4",
+        "materialId": "qa1-m3",
+        "supplierName": "مؤسسة الروافد لمواد البناء",
+        "isAlternativeSupplier": false,
+        "orderId": "qa1-rfq1",
+        "orderLineId": "qa1-pl2",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 52000,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa1-sp2",
+            "date": "2026-02-20",
+            "amountInclVat": 59800,
+            "note": "سداد فاتورة مواد الكهرباء والسباكة"
+          }
+        ],
+        "notes": "توريد كامل ومطابق"
+      },
+      {
+        "id": "qa1-del3",
+        "date": "2026-02-18",
+        "boqItemId": "qa1-b3",
+        "materialId": "qa1-m2",
+        "supplierName": "معرض السيراميك الحديث",
+        "isAlternativeSupplier": false,
+        "orderId": "qa1-rfq2",
+        "orderLineId": "qa1-pl3",
+        "deliveredQty": 600,
+        "actualUnitPriceExclVat": 145,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "qa1-sp3",
+            "date": "2026-02-22",
+            "amountInclVat": 50000,
+            "note": "دفعة أولى بورسلين"
+          },
+          {
+            "id": "qa1-sp4",
+            "date": "2026-03-12",
+            "amountInclVat": 50050,
+            "note": "تسوية نهائية بورسلين"
+          }
+        ],
+        "notes": "توريد 600 م2 نخب أول"
+      }
+    ],
+    "procurementRequests": [
+      {
+        "id": "qa1-rfq1",
+        "requestNo": "RFQ-QA1-001",
+        "date": "2026-01-12",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "مؤسسة الروافد لمواد البناء",
+            "date": "2026-01-12",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد مواد الدهانات والتأسيسات",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa1-pl1",
+            "boqItemId": "qa1-b2",
+            "materialId": "qa1-m1",
+            "qty": 1000,
+            "specs": "معتمد جوتن",
+            "unitPriceExclVat": 50
+          },
+          {
+            "id": "qa1-pl2",
+            "boqItemId": "qa1-b4",
+            "materialId": "qa1-m3",
+            "qty": 1,
+            "specs": "معتمد ساسو",
+            "unitPriceExclVat": 52000
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA1-001",
+          "date": "2026-01-14",
+          "supplierName": "مؤسسة الروافد لمواد البناء",
+          "terms": "السداد خلال 15 يوماً من التوريد",
+          "lines": [
+            {
+              "id": "qa1-pl1",
+              "boqItemId": "qa1-b2",
+              "materialId": "qa1-m1",
+              "qty": 1000,
+              "specs": "معتمد جوتن",
+              "unitPriceExclVat": 50
+            },
+            {
+              "id": "qa1-pl2",
+              "boqItemId": "qa1-b4",
+              "materialId": "qa1-m3",
+              "qty": 1,
+              "specs": "معتمد ساسو",
+              "unitPriceExclVat": 52000
+            }
+          ],
+          "closedDate": "2026-03-20"
+        }
+      },
+      {
+        "id": "qa1-rfq2",
+        "requestNo": "RFQ-QA1-002",
+        "date": "2026-01-15",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "معرض السيراميك الحديث",
+            "date": "2026-01-15",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد البورسلين الإسباني",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa1-pl3",
+            "boqItemId": "qa1-b3",
+            "materialId": "qa1-m2",
+            "qty": 600,
+            "specs": "نخب أول",
+            "unitPriceExclVat": 145
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA1-002",
+          "date": "2026-01-18",
+          "supplierName": "معرض السيراميك الحديث",
+          "terms": "دفعة عند التوريد",
+          "lines": [
+            {
+              "id": "qa1-pl3",
+              "boqItemId": "qa1-b3",
+              "materialId": "qa1-m2",
+              "qty": 600,
+              "specs": "نخب أول",
+              "unitPriceExclVat": 145
+            }
+          ],
+          "closedDate": "2026-03-10"
+        }
+      }
+    ],
+    "equipmentRentals": [],
+    "progressMeasurements": [
+      {
+        "id": "qa1-pr1",
+        "date": "2026-02-25",
+        "boqItemId": "qa1-b1",
+        "subcontractorName": "مقاولات الإتقان للتشطيبات",
+        "phaseName": "المستخلص الأول",
+        "newlyExecutedQty": 1,
+        "notes": "إتمام الهدم والترحيل 100%"
+      },
+      {
+        "id": "qa1-pr2",
+        "date": "2026-02-25",
+        "boqItemId": "qa1-b2",
+        "subcontractorName": "مقاولات الإتقان للتشطيبات",
+        "phaseName": "المستخلص الأول",
+        "newlyExecutedQty": 500,
+        "notes": "إنجاز 50% لياسة ودهانات"
+      },
+      {
+        "id": "qa1-pr3",
+        "date": "2026-02-25",
+        "boqItemId": "qa1-b4",
+        "subcontractorName": "فنيو النخبة للكهرباء والسباكة",
+        "phaseName": "المستخلص الأول",
+        "newlyExecutedQty": 0.5,
+        "notes": "تأسيسات أولية 50%"
+      },
+      {
+        "id": "qa1-pr4",
+        "date": "2026-04-20",
+        "boqItemId": "qa1-b2",
+        "subcontractorName": "مقاولات الإتقان للتشطيبات",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 500,
+        "notes": "استكمال الدهانات النهائية 100%"
+      },
+      {
+        "id": "qa1-pr5",
+        "date": "2026-04-20",
+        "boqItemId": "qa1-b3",
+        "subcontractorName": "مقاولات الإتقان للتشطيبات",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 600,
+        "notes": "تركيب البورسلين 100%"
+      },
+      {
+        "id": "qa1-pr6",
+        "date": "2026-04-20",
+        "boqItemId": "qa1-b4",
+        "subcontractorName": "فنيو النخبة للكهرباء والسباكة",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 0.5,
+        "notes": "تركيب الإنارة والتشغيل النهائي"
+      }
+    ],
+    "pettyCashCustodies": [
+      {
+        "id": "qa1-c1",
+        "custodyRef": "PC-QA1-01",
+        "date": "2026-01-15",
+        "supervisorName": "م. طارق السبيعي",
+        "issuedAmountInclVat": 15000,
+        "status": "Settled",
+        "settledAmountInclVat": 13800,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 1200,
+        "settlementDate": "2026-04-25",
+        "notes": "عهدة مصاريف الموقع والنظافة"
+      }
+    ],
+    "pettyCashExpenses": [
+      {
+        "id": "qa1-pe1",
+        "custodyId": "qa1-c1",
+        "date": "2026-02-02",
+        "description": "حاويات مخلفات ونظافة موقع",
+        "category": "مصاريف الموقع",
+        "receiptRef": "R-101",
+        "amountExclVat": 6000,
+        "vatMode": "excl",
+        "notes": ""
+      },
+      {
+        "id": "qa1-pe2",
+        "custodyId": "qa1-c1",
+        "date": "2026-03-15",
+        "description": "مستلزمات حماية أرضيات وشريط لاصق",
+        "category": "مواد مساعدة",
+        "receiptRef": "R-102",
+        "amountExclVat": 6000,
+        "vatMode": "excl",
+        "notes": ""
+      }
+    ],
+    "directExpenses": [
+      {
+        "id": "qa1-de1",
+        "date": "2026-01-31",
+        "description": "راتب مهندس الموقع — يناير 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. طارق السبيعي",
+        "receiptRef": "PAY-01",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa1-de2",
+        "date": "2026-02-28",
+        "description": "راتب مهندس الموقع — فبراير 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. طارق السبيعي",
+        "receiptRef": "PAY-02",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa1-de3",
+        "date": "2026-03-31",
+        "description": "راتب مهندس الموقع — مارس 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. طارق السبيعي",
+        "receiptRef": "PAY-03",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa1-de4",
+        "date": "2026-04-28",
+        "description": "راتب مهندس الموقع — أبريل 2026",
+        "category": "رواتب المهندسين",
+        "payee": "م. طارق السبيعي",
+        "receiptRef": "PAY-04",
+        "amountExclVat": 9000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa1-de5",
+        "date": "2026-01-12",
+        "description": "رخصة ترميم بلدي ورسوم حاويات",
+        "category": "رسوم حكومية وتراخيص",
+        "payee": "أمانة منطقة الرياض",
+        "receiptRef": "BAL-901",
+        "amountExclVat": 3500,
+        "vatMode": "none",
+        "notes": ""
+      }
+    ],
+    "vatRemittances": [
+      {
+        "id": "vat-qa1-2026-Q2",
+        "period": "2026-Q2",
+        "date": "2026-04-30",
+        "amount": 32850,
+        "reference": "SADAD-QA1-2026-Q2",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q2"
+      }
+    ],
+    "variationOrders": [],
+    "supervisors": [
+      {
+        "id": "supv-qa1-1",
+        "name": "م. طارق السبيعي",
+        "mobile": "0541002001",
+        "roleTitle": "مهندس موقع",
+        "status": "cleared",
+        "joinedDate": "2026-01-10",
+        "clearanceDate": "2026-04-28",
+        "finalClearanceDate": "2026-04-28",
+        "clearanceStage": "final",
+        "returnedAmountInclVat": 1200,
+        "notes": "تم إخلاء الطرف بعد تصفية العهدة بالكامل"
+      }
+    ],
+    "subcontractorPayments": [
+      {
+        "id": "qa1-subp1",
+        "date": "2026-03-02",
+        "subcontractorName": "مقاولات الإتقان للتشطيبات",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 73025,
+        "note": "سداد المستخلص الأول"
+      },
+      {
+        "id": "qa1-subp2",
+        "date": "2026-04-26",
+        "subcontractorName": "مقاولات الإتقان للتشطيبات",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 83375,
+        "note": "تسوية المستخلص الختامي"
+      },
+      {
+        "id": "qa1-subp3",
+        "date": "2026-03-03",
+        "subcontractorName": "فنيو النخبة للكهرباء والسباكة",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 25875,
+        "note": "سداد التأسيسات 50%"
+      },
+      {
+        "id": "qa1-subp4",
+        "date": "2026-04-26",
+        "subcontractorName": "فنيو النخبة للكهرباء والسباكة",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 25875,
+        "note": "تسوية التشغيل النهائي"
+      }
+    ],
+    "clientReceipts": [
+      {
+        "id": "qa1-cr1",
+        "date": "2026-03-01",
+        "phaseName": "المستخلص الأول",
+        "amountInclVat": 258750,
+        "note": "تحصيل المستخلص الأول"
+      },
+      {
+        "id": "qa1-cr2",
+        "date": "2026-04-27",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 431250,
+        "note": "تحصيل المستخلص الختامي بالكامل"
+      }
+    ],
+    "projectPartnerNames": {
+      "subcontractors": [
+        "مقاولات الإتقان للتشطيبات",
+        "فنيو النخبة للكهرباء والسباكة"
+      ],
+      "suppliers": [
+        "مؤسسة الروافد لمواد البناء",
+        "معرض السيراميك الحديث"
+      ]
+    },
+    "partners": [
+      {
+        "id": "p-qa1-sup1",
+        "name": "مؤسسة الروافد لمواد البناء",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0501112201"
+      },
+      {
+        "id": "p-qa1-sup2",
+        "name": "معرض السيراميك الحديث",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0501112202"
+      },
+      {
+        "id": "p-qa1-sub1",
+        "name": "مقاولات الإتقان للتشطيبات",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0551112203"
+      },
+      {
+        "id": "p-qa1-sub2",
+        "name": "فنيو النخبة للكهرباء والسباكة",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0551112204"
+      }
+    ],
+    "companyProfile": {
+      "tradeNameAr": "مؤسسة اركان المكان",
+      "tradeNameEn": "Arkan Al Makan Est.",
+      "companyCode": "ARK",
+      "crNumber": "7042008503",
+      "vatNumber": "",
+      "nationalAddress": "",
+      "generalManager": "",
+      "bankName": "مصرف الراجحي",
+      "beneficiaryName": "مؤسسة اركان المكان",
+      "accountNumber": "344000010006080596653",
+      "iban": "SA7180000344608010596653"
+    }
+  },
+  "generatedReports": [
+    {
+      "id": "doc-1796461852616-vns0",
+      "refNumber": "RPT-QA1-001",
+      "kind": "executive_summary",
+      "category": "report",
+      "sourceTab": "overview",
+      "createdAt": "2026-12-05T09:10:52.616Z",
+      "issueDate": "2026-04-30",
+      "lang": "ar",
+      "title": "التقرير التنفيذي الشامل للمشروع",
+      "subtitle": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض · QA1-2026-001 · الأستاذ فهد بن عبدالعزيز المنصور",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض",
+      "quotationRef": "QA1-2026-001",
+      "senderName": "مؤسسة اركان المكان",
+      "recipientName": "الأستاذ فهد بن عبدالعزيز المنصور",
+      "kpis": [
+        {
+          "label": "إجمالي العقد",
+          "value": "690,000.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "90,000.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "600,000.00 SAR"
+            }
+          ]
+        },
+        {
+          "label": "إجمالي التكاليف الفعلية",
+          "value": "483,575.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "63,075.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "420,500.00 SAR"
+            }
+          ],
+          "tone": "default"
+        },
+        {
+          "label": "نسبة الإنجاز حتى تاريخه",
+          "value": "100%",
+          "tone": "teal"
+        },
+        {
+          "label": "صافي الهامش الفعلي",
+          "value": "179,500.00 SAR",
+          "lines": [
+            {
+              "label": "نسبة صافي الهامش",
+              "value": "29.92%"
+            },
+            {
+              "label": "فائض تكاليف محرّر",
+              "value": "+47,500.00 SAR"
+            }
+          ],
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تسوية الميزانية والتكاليف الفعلية (مشروع مغلق)",
+          "columns": [
+            {
+              "key": "bucket",
+              "label": "بند التكلفة",
+              "align": "start"
+            },
+            {
+              "key": "budget",
+              "label": "المخصص بالميزانية",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "actual",
+              "label": "المسجل / الفعلي",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "reserved",
+              "label": "الفائض المحرّر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "overrun",
+              "label": "التجاوز",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "bucket": "المواد والتوريدات",
+              "budget": 204000,
+              "actual": 188000,
+              "reserved": 16000,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصنعية والمقاولين",
+              "budget": 180000,
+              "actual": 181000,
+              "reserved": 0,
+              "overrun": 0
+            },
+            {
+              "bucket": "تأجير المعدات",
+              "budget": 12000,
+              "actual": 0,
+              "reserved": 12000,
+              "overrun": 0
+            },
+            {
+              "bucket": "العهد التشغيلية",
+              "budget": 24000,
+              "actual": 12000,
+              "reserved": 12000,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصاريف الإدارية والرواتب",
+              "budget": 48000,
+              "actual": 39500,
+              "reserved": 8500,
+              "overrun": 0
+            }
+          ],
+          "totalsRow": {
+            "bucket": "إجمالي التكاليف",
+            "budget": 468000,
+            "actual": 420500,
+            "reserved": 47500,
+            "overrun": 0
+          }
+        },
+        {
+          "title": "ملخص بنود العقد والتكلفة المباشرة والإنجاز",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "الوصف",
+              "align": "start"
+            },
+            {
+              "key": "sell",
+              "label": "قيمة العقد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "cost",
+              "label": "التكلفة المباشرة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "profit",
+              "label": "فائض البند المباشر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            }
+          ],
+          "rows": [
+            {
+              "code": "B-01",
+              "desc": "أعمال الهدم والإزالة والترحيل",
+              "sell": 60000,
+              "cost": 36000,
+              "profit": 24000,
+              "pct": 100
+            },
+            {
+              "code": "B-02",
+              "desc": "أعمال اللياسة والدهانات الداخلية والخارجية",
+              "sell": 180000,
+              "cost": 105000,
+              "profit": 75000,
+              "pct": 100
+            },
+            {
+              "code": "B-03",
+              "desc": "توريد وتركيب أرضيات بورسلين إسباني",
+              "sell": 210000,
+              "cost": 132000,
+              "profit": 78000,
+              "pct": 100
+            },
+            {
+              "code": "B-04",
+              "desc": "تحديث تأسيسات الكهرباء والسباكة والإنارة",
+              "sell": 150000,
+              "cost": 97000,
+              "profit": 53000,
+              "pct": 100
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي",
+            "sell": 600000,
+            "cost": 370000,
+            "profit": 230000,
+            "pct": 100
+          }
+        }
+      ],
+      "grandTotalValue": 690000,
+      "grandTotalLabel": "إجمالي قيمة العقد",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852645-qert",
+      "refNumber": "RPT-QA1-002",
+      "kind": "petty_cash_report",
+      "category": "report",
+      "sourceTab": "pettyCash",
+      "createdAt": "2026-12-05T09:10:52.645Z",
+      "issueDate": "2026-04-30",
+      "lang": "ar",
+      "title": "تقرير العهد والمصروفات المباشرة وتصفيات المشرفين",
+      "subtitle": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض · QA1-2026-001",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض",
+      "quotationRef": "QA1-2026-001",
+      "senderName": "مؤسسة اركان المكان",
+      "kpis": [
+        {
+          "label": "إجمالي العهد المصدرة",
+          "value": "15,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "مصروفات العهد",
+          "value": "13,800.00 SAR"
+        },
+        {
+          "label": "المصاريف المباشرة والإدارية",
+          "value": "39,500.00 SAR"
+        },
+        {
+          "label": "الرصيد النشط / المرحّل",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "سجل العهد المصدرة",
+          "columns": [
+            {
+              "key": "ref",
+              "label": "رقم العهدة",
+              "align": "start"
+            },
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "sup",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "قيمة العهدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "ref": "PC-QA1-01",
+              "date": "2026-01-15",
+              "sup": "م. طارق السبيعي",
+              "issued": 15000,
+              "spent": 13800,
+              "status": "مصفاة",
+              "notes": "عهدة مصاريف الموقع والنظافة"
+            }
+          ],
+          "totalsRow": {
+            "ref": "الإجمالي",
+            "issued": 15000,
+            "spent": 13800
+          }
+        },
+        {
+          "title": "تفصيل المصروفات النثرية",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "custRef",
+              "label": "العهدة",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "الإيصال",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-02-02",
+              "custRef": "PC-QA1-01",
+              "desc": "حاويات مخلفات ونظافة موقع",
+              "cat": "مصاريف الموقع",
+              "receipt": "R-101",
+              "excl": 6000,
+              "incl": 6900
+            },
+            {
+              "date": "2026-03-15",
+              "custRef": "PC-QA1-01",
+              "desc": "مستلزمات حماية أرضيات وشريط لاصق",
+              "cat": "مواد مساعدة",
+              "receipt": "R-102",
+              "excl": 6000,
+              "incl": 6900
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 12000,
+            "incl": 13800
+          }
+        },
+        {
+          "title": "سجل المشرفين وتصفيات العهد",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "joined",
+              "label": "تاريخ التعيين",
+              "align": "start"
+            },
+            {
+              "key": "cleared",
+              "label": "تاريخ التصفية",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "إجمالي العهد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "name": "م. طارق السبيعي",
+              "status": "تم إخلاء الطرف نهائياً",
+              "joined": "2026-01-10",
+              "cleared": "2026-04-28",
+              "issued": 15000,
+              "spent": 13800,
+              "notes": "تم إخلاء الطرف بعد تصفية العهدة بالكامل"
+            }
+          ]
+        },
+        {
+          "title": "المصاريف المباشرة والإدارية والرواتب",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "payee",
+              "label": "المستفيد",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "المرجع",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-01-31",
+              "desc": "راتب مهندس الموقع — يناير 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. طارق السبيعي",
+              "receipt": "PAY-01",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-02-28",
+              "desc": "راتب مهندس الموقع — فبراير 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. طارق السبيعي",
+              "receipt": "PAY-02",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-03-31",
+              "desc": "راتب مهندس الموقع — مارس 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. طارق السبيعي",
+              "receipt": "PAY-03",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-04-28",
+              "desc": "راتب مهندس الموقع — أبريل 2026",
+              "cat": "رواتب المهندسين",
+              "payee": "م. طارق السبيعي",
+              "receipt": "PAY-04",
+              "excl": 9000,
+              "incl": 9000
+            },
+            {
+              "date": "2026-01-12",
+              "desc": "رخصة ترميم بلدي ورسوم حاويات",
+              "cat": "رسوم حكومية وتراخيص",
+              "payee": "أمانة منطقة الرياض",
+              "receipt": "BAL-901",
+              "excl": 3500,
+              "incl": 3500
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 39500,
+            "incl": 39500
+          }
+        }
+      ],
+      "grandTotalValue": 53300,
+      "grandTotalLabel": "إجمالي المصروفات (العهد + المباشرة)",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852650-2cyk",
+      "refNumber": "RPT-QA1-003",
+      "kind": "accounts_summary",
+      "category": "report",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.650Z",
+      "issueDate": "2026-04-30",
+      "lang": "ar",
+      "title": "ملخص حسابات المالك والمقاولين والموردين",
+      "subtitle": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض · QA1-2026-001",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض",
+      "quotationRef": "QA1-2026-001",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "kpis": [
+        {
+          "label": "المحصّل من المالك",
+          "value": "690,000.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم المقاولين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم الموردين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "إجمالي الالتزامات المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تحصيلات المالك والمستخلصات",
+          "columns": [
+            {
+              "key": "phase",
+              "label": "المستخلص",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "قيمة المستخلص",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "collected",
+              "label": "المحصّل",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "remaining",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "phase": "المستخلص الأول",
+              "billed": 258750,
+              "collected": 258750,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص الختامي",
+              "billed": 431250,
+              "collected": 431250,
+              "remaining": 0
+            }
+          ],
+          "totalsRow": {
+            "phase": "الإجمالي",
+            "billed": 690000,
+            "collected": 690000,
+            "remaining": 0
+          }
+        },
+        {
+          "title": "أرصدة مقاولي الباطن",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المقاول",
+              "align": "start"
+            },
+            {
+              "key": "earned",
+              "label": "المستحق",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مقاولات الإتقان للتشطيبات",
+              "earned": 156400,
+              "paid": 156400,
+              "balance": 0
+            },
+            {
+              "name": "فنيو النخبة للكهرباء والسباكة",
+              "earned": 51750,
+              "paid": 51750,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "earned": 208150,
+            "paid": 208150,
+            "balance": 0
+          }
+        },
+        {
+          "title": "أرصدة الموردين والمؤجّرين",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المورد / المؤجّر",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "الفواتير",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مؤسسة الروافد لمواد البناء",
+              "billed": 116150,
+              "paid": 116150,
+              "balance": 0
+            },
+            {
+              "name": "معرض السيراميك الحديث",
+              "billed": 100050,
+              "paid": 100050,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "billed": 216200,
+            "paid": 216200,
+            "balance": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "إجمالي الأرصدة المستحقة",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal"
+    },
+    {
+      "id": "doc-1796461852652-ukdi",
+      "refNumber": "CLM-QA1-004",
+      "kind": "client_claim",
+      "category": "letter",
+      "financialDirection": "receivable",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.652Z",
+      "issueDate": "2026-04-30",
+      "lang": "ar",
+      "title": "خطاب مطالبة مالية — مستخلص تراكمي (الدفعة الثالثة)",
+      "subtitle": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض · العقد QA1-2026-001 · حتى تاريخه · الدفعة الثالثة",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض",
+      "quotationRef": "QA1-2026-001",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "paymentBankDetails": {
+        "bankName": "مصرف الراجحي",
+        "beneficiaryName": "مؤسسة اركان المكان",
+        "accountNumber": "344000010006080596653",
+        "iban": "SA71 8000 0344 6080 1059 6653",
+        "transferRef": "CLM-QA1-004"
+      },
+      "recipientName": "الأستاذ فهد بن عبدالعزيز المنصور",
+      "recipientMeta": "الرياض — حي الياسمين",
+      "claimMode": "cumulative",
+      "claimNumber": "CLM-QA1-004",
+      "phaseLabel": "تراكمي — الدفعة الثالثة",
+      "letterSalutation": "السادة / الأستاذ فهد بن عبدالعزيز المنصور المحترمين",
+      "letterIntro": "تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «الدفعة الثالثة» من المستخلص التراكمي للأعمال المنفذة حتى تاريخ 2026-04-30 بمشروع «مشروع تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض» وفق العقد رقم (QA1-2026-001) بعد خصم الدفعات المحصّلة سابقاً (690,000.00 SAR)، ونأمل اعتماد صرف صافي المتبقي وقدره 0.00 SAR.",
+      "letterClosing": "وتفضلوا بقبول فائق الاحترام والتقدير،،،",
+      "kpis": [
+        {
+          "label": "قيمة العقد شامل الضريبة",
+          "value": "690,000.00 SAR",
+          "subValue": "قبل الضريبة 600,000.00 SAR"
+        },
+        {
+          "label": "الإنجاز التراكمي",
+          "value": "100%",
+          "subValue": "690,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "المحصّل سابقاً",
+          "value": "690,000.00 SAR",
+          "subValue": "2 دفعة"
+        },
+        {
+          "label": "صافي المتبقي — الدفعة الثالثة",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "حصر الأعمال المنفذة بأسعار العقد (شاملة الضريبة)",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "بيان الأعمال",
+              "align": "start"
+            },
+            {
+              "key": "unit",
+              "label": "الوحدة",
+              "align": "center"
+            },
+            {
+              "key": "contractQty",
+              "label": "كمية العقد",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "cumQty",
+              "label": "المنفذ التراكمي",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            },
+            {
+              "key": "rate",
+              "label": "سعر الوحدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "claimExcl",
+              "label": "القيمة",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "code": "B-01",
+              "desc": "أعمال الهدم والإزالة والترحيل",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 69000,
+              "claimExcl": 69000
+            },
+            {
+              "code": "B-02",
+              "desc": "أعمال اللياسة والدهانات الداخلية والخارجية",
+              "unit": "م2",
+              "contractQty": 1000,
+              "prevQty": 0,
+              "currentQty": 1000,
+              "cumQty": 1000,
+              "pct": 100,
+              "rate": 207,
+              "claimExcl": 207000
+            },
+            {
+              "code": "B-03",
+              "desc": "توريد وتركيب أرضيات بورسلين إسباني",
+              "unit": "م2",
+              "contractQty": 600,
+              "prevQty": 0,
+              "currentQty": 600,
+              "cumQty": 600,
+              "pct": 100,
+              "rate": 402.5,
+              "claimExcl": 241500
+            },
+            {
+              "code": "B-04",
+              "desc": "تحديث تأسيسات الكهرباء والسباكة والإنارة",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 172500,
+              "claimExcl": 172500
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي شامل الضريبة",
+            "desc": "",
+            "claimExcl": 690000
+          }
+        },
+        {
+          "title": "ملخص المطالبة المالية",
+          "columns": [
+            {
+              "key": "item",
+              "label": "البيان المالي",
+              "align": "start"
+            },
+            {
+              "key": "amount",
+              "label": "القيمة (SAR)",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "item": "إجمالي قيمة الأعمال المنفذة (قبل الضريبة)",
+              "amount": 600000
+            },
+            {
+              "item": "ضريبة القيمة المضافة (15%)",
+              "amount": 90000
+            },
+            {
+              "item": "الإجمالي شامل الضريبة",
+              "amount": 690000
+            },
+            {
+              "item": "يُخصم: الدفعات المحصّلة سابقاً (2 دفعة)",
+              "amount": -690000
+            }
+          ],
+          "totalsRow": {
+            "item": "صافي المتبقي المستحق للصرف (الدفعة الثالثة)",
+            "amount": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "صافي المستحق — الدفعة الثالثة",
+      "amountInWords": "فقط صفر ريال سعودي لا غير",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "id": "p-qa1-sup1",
+      "name": "مؤسسة الروافد لمواد البناء",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0501112201"
+    },
+    {
+      "id": "p-qa1-sup2",
+      "name": "معرض السيراميك الحديث",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0501112202"
+    },
+    {
+      "id": "p-qa1-sub1",
+      "name": "مقاولات الإتقان للتشطيبات",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0551112203"
+    },
+    {
+      "id": "p-qa1-sub2",
+      "name": "فنيو النخبة للكهرباء والسباكة",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0551112204"
+    }
+  ]
+}

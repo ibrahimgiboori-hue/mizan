@@ -71,10 +71,11 @@ export function getEffectiveBudgetPolicy(state: ProjectState): BudgetPolicy {
         laborCapPct: 60,
         equipmentCapPct: 10,
         pettyCashCapPct: 5,
+        overheadCapPct: 0,
         otherCapPct: 0,
       };
     }
-    return { ...DEFAULT_BUDGET_POLICY };
+    return { ...DEFAULT_BUDGET_POLICY, overheadCapPct: 0 };
   }
   const minProfitPct = Math.max(0, Math.min(95, Number(p.minProfitPct) || 0));
   const maxTotalCostPct = round2(100 - minProfitPct);
@@ -86,6 +87,7 @@ export function getEffectiveBudgetPolicy(state: ProjectState): BudgetPolicy {
     equipmentCapPct: Math.max(0, Number(p.equipmentCapPct) || 0),
     // There is no separate "other expenses" budget: an old one is kept as petty cash
     pettyCashCapPct: Math.max(0, Number(p.pettyCashCapPct) || 0) + Math.max(0, Number(p.otherCapPct) || 0),
+    overheadCapPct: Math.max(0, Number(p.overheadCapPct) || 0),
     otherCapPct: 0,
     approvedAt: p.approvedAt || undefined,
   };
@@ -99,11 +101,11 @@ export function isBudgetApproved(state: ProjectState): boolean {
 /**
  * Share of the owner's rate available for materials + labor on each item.
  * Approved budget: materials % + labor % (anything left unallocated stays protected).
- * Not approved yet: everything under the ceiling except the equipment and petty-cash budgets.
+ * Not approved yet: everything under the ceiling except the equipment, petty-cash, and overhead budgets.
  */
 export function getDirectCostPct(state: ProjectState): number {
   const p = getEffectiveBudgetPolicy(state);
-  const room = Math.max(0, 100 - p.minProfitPct - p.equipmentCapPct - p.pettyCashCapPct);
+  const room = Math.max(0, 100 - p.minProfitPct - p.equipmentCapPct - p.pettyCashCapPct - (p.overheadCapPct ?? 0));
   if (!p.approvedAt) return round2(room);
   return round2(Math.max(0, Math.min(room, p.materialsCapPct + p.laborCapPct)));
 }
@@ -175,7 +177,10 @@ export function getExpenseAmounts(
   return { excl, vat: round2(incl - excl), incl };
 }
 
-export function expenseInclVat(e: PettyCashExpense, vatRate: number): number {
+export function expenseInclVat(
+  e: Pick<PettyCashExpense, 'amountExclVat' | 'vatMode' | 'amountInclVat'>,
+  vatRate: number
+): number {
   return getExpenseAmounts(e, vatRate).incl;
 }
 
@@ -273,7 +278,7 @@ export function getMaterialUnitCost(state: ProjectState, item: Pick<BoqItem, 'sc
  */
 export function getIndirectAllowancePct(state: ProjectState): number {
   const p = getEffectiveBudgetPolicy(state);
-  const sum = p.equipmentCapPct + p.pettyCashCapPct;
+  const sum = p.equipmentCapPct + p.pettyCashCapPct + (p.overheadCapPct ?? 0);
   return round2(Math.max(0, Math.min(100 - p.minProfitPct, sum)));
 }
 
@@ -649,12 +654,12 @@ export function computeBudgetControlSummary(
 
   const equipmentActual = round2(rentalMetrics.reduce((s, rm) => s + rm.totalExclVat, 0));
 
-  // Every site expense (whatever its category) is charged to the petty-cash budget
-  const otherExpenseExcl = 0;
+  // Every site custody expense is charged to the petty-cash budget; direct admin/overhead expenses go to overhead
   const pettyCashActual = round2(state.pettyCashExpenses.reduce((s, e) => s + e.amountExclVat, 0));
+  const overheadActual = round2((state.directExpenses ?? []).reduce((s, e) => s + e.amountExclVat, 0));
 
   const actualTotalCostExclVat = round2(
-    materialsActual + laborActual + equipmentActual + pettyCashActual + otherExpenseExcl
+    materialsActual + laborActual + equipmentActual + pettyCashActual + overheadActual
   );
   const actualCostPct =
     contractValueExclVat > 0
@@ -726,6 +731,7 @@ export function computeBudgetControlSummary(
       b.overrunAmountExclVat = 0;
     }
   }
+  const overheadCapPct = policy.overheadCapPct ?? 0;
   const rawBuckets = [
     materialsBucket,
     laborBucket,
@@ -735,6 +741,11 @@ export function computeBudgetControlSummary(
     makeBucket('equipment', policy.equipmentCapPct, equipmentActual, pctOfContractAmount(policy.equipmentCapPct), undefined, true),
     makeBucket('pettyCash', policy.pettyCashCapPct, pettyCashActual, pctOfContractAmount(policy.pettyCashCapPct), undefined, true),
   ];
+  if (overheadCapPct > 0 || (state.directExpenses ?? []).length > 0) {
+    rawBuckets.push(
+      makeBucket('overhead', overheadCapPct, overheadActual, pctOfContractAmount(overheadCapPct), undefined, true)
+    );
+  }
   const buckets: BudgetBucketStatus[] = rawBuckets.map(({ forecastExclVat: _f, ...b }) => b);
 
   const totalOverrunsExclVat = round2(buckets.reduce((s, b) => s + b.overrunAmountExclVat, 0));
@@ -1071,6 +1082,27 @@ export function computePettyCashSummary(state: ProjectState) {
   };
 }
 
+/** Totals for direct administrative / overhead expenses (paid straight from project cash). */
+export function computeDirectExpensesSummary(state: ProjectState) {
+  const vatRate = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
+  const list = state.directExpenses ?? [];
+  let totalExclVat = 0;
+  let totalVat = 0;
+  let totalInclVat = 0;
+  for (const e of list) {
+    const a = getExpenseAmounts(e, vatRate);
+    totalExclVat += a.excl;
+    totalVat += a.vat;
+    totalInclVat += a.incl;
+  }
+  return {
+    count: list.length,
+    totalExclVat: round2(totalExclVat),
+    totalVat: round2(totalVat),
+    totalInclVat: round2(totalInclVat),
+  };
+}
+
 export function formatCurrency(value: number, currency = 'SAR'): string {
   const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
@@ -1108,10 +1140,11 @@ export function computeProjectAlerts(
   const pettySummary = computePettyCashSummary(state);
 
   const alerts: ProjectAlert[] = [];
+  const isClosed = state.projectInfo.projectStatus === 'completed';
 
   // 1. Materials: real over-supply (beyond what the whole contract needs) is critical;
   //    materials simply delivered ahead of progress are a warning, not "waste".
-  for (const v of variances) {
+  if (!isClosed) for (const v of variances) {
     if (!v.isOverConsumed) continue;
     const beyondNeed = round2(v.cumulativeDeliveredQty - v.totalRequiredContractQty);
     const overNeed = v.totalRequiredContractQty > 0 && beyondNeed > v.totalRequiredContractQty * 0.05;
@@ -1158,10 +1191,10 @@ export function computeProjectAlerts(
     }
   }
 
-  // 2. Material Approved Price Overruns
+  // 2. Material Approved Price Overruns (active projects only; closed projects are historical)
   // One alert per material and supplier, however many deliveries came in above the approved price
   const priceGroups = new Map<string, { sm: ComputedSupplyMetrics; count: number; maxPrice: number; extraExcl: number }>();
-  for (const sm of supplyMetrics) {
+  if (!isClosed) for (const sm of supplyMetrics) {
     const mat = sm.material;
     if (!mat || mat.approvedUnitPriceExclVat <= 0) continue;
     if (sm.delivery.actualUnitPriceExclVat <= mat.approvedUnitPriceExclVat + 0.01) continue;
@@ -1173,7 +1206,7 @@ export function computeProjectAlerts(
     priceGroups.set(key, g);
   }
   const vatOf = (sm: ComputedSupplyMetrics) => getPartnerVatRate(state, 'supplier', sm.delivery.supplierName);
-  for (const [key, g] of priceGroups) {
+  if (!isClosed) for (const [key, g] of priceGroups) {
     const { sm } = g;
     const mat = sm.material!;
     const diffPct = round2(((g.maxPrice - mat.approvedUnitPriceExclVat) / mat.approvedUnitPriceExclVat) * 100);
@@ -1199,8 +1232,8 @@ export function computeProjectAlerts(
     });
   }
 
-  // 3. BOQ Cost Risk, Loss, Unassigned Partners & Split Mismatches
-  for (const m of boqMetrics) {
+  // 3. BOQ Cost Risk, Loss, Unassigned Partners & Split Mismatches (active projects only)
+  if (!isClosed) for (const m of boqMetrics) {
     const item = m.boqItem;
     if (m.riskLevel === 'loss' || m.riskLevel === 'high') {
       alerts.push({
@@ -1283,9 +1316,9 @@ export function computeProjectAlerts(
     }
   }
 
-  // 4. Progress Delays (Not started or stalled incomplete items)
+  // 4. Progress Delays (Not started or stalled incomplete items — active projects only)
   const daysSinceProjectStart = diffDaysSafe(state.projectInfo.startDate, todayIso);
-  for (const m of boqMetrics) {
+  if (!isClosed) for (const m of boqMetrics) {
     if (m.completionPct >= 100 || m.remainingQty <= 0) continue;
     const item = m.boqItem;
     const itemMeasurements = state.progressMeasurements.filter(
@@ -1344,7 +1377,7 @@ export function computeProjectAlerts(
   }
 
   // 5. Supply Delays (Missing materials on active/started BOQ items or lagging supply vs. progress)
-  for (const m of boqMetrics) {
+  if (!isClosed) for (const m of boqMetrics) {
     const item = m.boqItem;
     const isLaborOnly =
       state.projectInfo.projectMode === 'Labor Only' || item.scopeType === 'Labor Only';
@@ -1661,9 +1694,9 @@ export function computeProjectAlerts(
     }
   }
 
-  // 9. Project Budget Policy Guardrails (Percentage Caps & Min Profit)
+  // 9. Project Budget Policy Guardrails (Percentage Caps & Min Profit — active projects only)
   const budget = computeBudgetControlSummary(state, todayIso);
-  if (budget.contractValueExclVat > 0) {
+  if (!isClosed && budget.contractValueExclVat > 0) {
     if (budget.isTotalCostExceeded || budget.isProfitBelowTarget) {
       alerts.push({
         id: 'budget-profit-breach',
@@ -1690,6 +1723,7 @@ export function computeProjectAlerts(
       labor: { ar: 'المصنعية', en: 'Labor', tab: 'boq' },
       equipment: { ar: 'تأجير المعدات', en: 'Equipment Rentals', tab: 'supply' },
       pettyCash: { ar: 'العهد التشغيلية', en: 'Petty Cash', tab: 'pettyCash' },
+      overhead: { ar: 'المصاريف الإدارية والرواتب', en: 'Admin & Overhead', tab: 'pettyCash' },
       other: { ar: 'المصاريف الأخرى', en: 'Other Expenses', tab: 'pettyCash' },
     };
 
@@ -1718,7 +1752,7 @@ export function computeProjectAlerts(
   }
 
   // 10. Executed qty above contract qty (not billable until the contract qty is raised)
-  for (const m of boqMetrics) {
+  if (!isClosed) for (const m of boqMetrics) {
     const excess = round2(m.cumulativeExecutedQty - m.boqItem.contractQty);
     if (excess <= 0.001) continue;
     alerts.push({

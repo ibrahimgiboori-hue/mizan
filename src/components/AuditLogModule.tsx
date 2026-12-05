@@ -61,6 +61,7 @@ interface AuditLogModuleProps {
   demos?: Array<{ key: string; title: string; description: string; exists: boolean }>;
   onOpenDemo?: (key: string) => void;
   onResetDemo?: (key: string) => void;
+  onOpenAllQaDemos?: () => void;
 }
 
 export function AuditLogModule({
@@ -84,6 +85,7 @@ export function AuditLogModule({
   demos = [],
   onOpenDemo,
   onResetDemo,
+  onOpenAllQaDemos,
 }: AuditLogModuleProps) {
   const { confirm, toast } = useFeedback();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
@@ -497,9 +499,19 @@ export function AuditLogModule({
       {/* Built-in demo projects */}
       {onOpenDemo && demos.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-            <FlaskConical className="w-3.5 h-3.5 text-teal-700" />
-            <h3 className="t-section">{L('المشاريع التجريبية', 'Demo projects')}</h3>
+          <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <FlaskConical className="w-3.5 h-3.5 text-teal-700" />
+              <h3 className="t-section">{L('المشاريع التجريبية', 'Demo projects')}</h3>
+            </div>
+            {onOpenAllQaDemos && (
+              <HeaderAction
+                icon={FlaskConical}
+                tone="primary"
+                onClick={onOpenAllQaDemos}
+                label={L('إضافة كل مشاريع التجربة الـ 5', 'Add all 5 QA projects')}
+              />
+            )}
           </div>
           <ul className="divide-y divide-slate-200">
             {demos.map((demo) => (

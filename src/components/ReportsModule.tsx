@@ -1,12 +1,23 @@
 import { Eye, FileSpreadsheet, FileText, Loader2, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
-import { ActiveTab, DocumentStudioRequest, FinancialDirection, Language, ProjectState, ReportDocumentData } from '../types';
+import {
+  ActiveTab,
+  DocumentStudioRequest,
+  FinancialDirection,
+  GeneratedReportKind,
+  Language,
+  ModuleReportKind,
+  ProjectState,
+  ReportDocumentData,
+} from '../types';
 import { formatCurrency } from '../utils/calculations';
 import { exportDocumentToLuxuryExcel, exportDocumentToLuxuryWord } from '../utils/luxuryExporters';
+import { computeReportEligibility } from '../utils/reportEligibility';
 import { SectionHeader } from './ui/ArchitecturalKit';
 import { DateRangeFilter, inDateRange, SearchBox } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
+import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 
 interface ReportsModuleProps {
   state: ProjectState;
@@ -48,10 +59,28 @@ export function ReportsModule({
   // Archive filters
   const [archiveSearch, setArchiveSearch] = useState('');
   const [archiveSource, setArchiveSource] = useState<ActiveTab | 'all'>('all');
+  const [archiveKind, setArchiveKind] = useState<GeneratedReportKind | 'all'>('all');
   const [archiveDirection, setArchiveDirection] = useState<'all' | FinancialDirection>('all');
   const [archiveFrom, setArchiveFrom] = useState('');
   const [archiveTo, setArchiveTo] = useState('');
   const [busyDocId, setBusyDocId] = useState<string | null>(null);
+  const eligibility = useMemo(() => computeReportEligibility(state), [state]);
+
+  const moduleReportCatalog: Array<{
+    kind: ModuleReportKind;
+    sourceTab: ActiveTab;
+    ar: string;
+    en: string;
+  }> = [
+    { kind: 'executive_summary', sourceTab: 'overview', ar: 'التقرير التنفيذي للمشروع', en: 'Executive Project Report' },
+    { kind: 'boq_profitability', sourceTab: 'boq', ar: 'تقرير جدول الكميات والهوامش', en: 'BOQ & Margins Report' },
+    { kind: 'materials_plan', sourceTab: 'boq', ar: 'جدول احتياجات المواد', en: 'Materials Requirement Plan' },
+    { kind: 'supply_ledger', sourceTab: 'supply', ar: 'تقرير التوريدات والمعدات', en: 'Supplies & Equipment Ledger' },
+    { kind: 'supply_variance', sourceTab: 'supply', ar: 'تقرير فروقات الاستهلاك', en: 'Consumption Variance Report' },
+    { kind: 'progress_report', sourceTab: 'progress', ar: 'تقرير الإنجاز والمقاولين', en: 'Progress & Contractors Report' },
+    { kind: 'petty_cash_report', sourceTab: 'pettyCash', ar: 'تقرير العهد والمصاريف المباشرة', en: 'Petty Cash & Direct Expenses' },
+    { kind: 'accounts_summary', sourceTab: 'accounts', ar: 'ملخص الحسابات والأرصدة', en: 'Accounts & Balances Summary' },
+  ];
 
   const resolveDocDirection = (doc: ReportDocumentData): FinancialDirection => {
     if (doc.financialDirection) return doc.financialDirection;
@@ -85,6 +114,7 @@ export function ReportsModule({
     const q = archiveSearch.trim().toLowerCase();
     return allReportsFeed.filter((doc) => {
       if (archiveSource !== 'all' && doc.sourceTab !== archiveSource) return false;
+      if (archiveKind !== 'all' && doc.kind !== archiveKind) return false;
       if (archiveDirection !== 'all' && resolveDocDirection(doc) !== archiveDirection) return false;
       if (!inDateRange(doc.issueDate, archiveFrom, archiveTo)) return false;
       if (q) {
@@ -93,7 +123,35 @@ export function ReportsModule({
       }
       return true;
     });
-  }, [allReportsFeed, archiveSource, archiveDirection, archiveFrom, archiveTo, archiveSearch]);
+  }, [allReportsFeed, archiveSource, archiveKind, archiveDirection, archiveFrom, archiveTo, archiveSearch]);
+
+  const presentKinds = useMemo(
+    () => Array.from(new Set(allReportsFeed.map((d) => d.kind))),
+    [allReportsFeed]
+  );
+
+  const kindLabel = (k: GeneratedReportKind): string => {
+    const map: Record<GeneratedReportKind, [string, string]> = {
+      client_claim: ['مستخلص للمالك', 'Client IPC'],
+      contractor_recovery_claim: ['مطالبة تعويض مقاول', 'Contractor Recovery'],
+      supplier_recovery_claim: ['مطالبة هالك مورد', 'Supplier Recovery'],
+      contractor_statement: ['كشف حساب مقاول', 'Contractor Statement'],
+      supplier_statement: ['كشف حساب مورد', 'Supplier Statement'],
+      executive_summary: ['التقرير التنفيذي', 'Executive Summary'],
+      boq_profitability: ['جدول الكميات والهوامش', 'BOQ & Margins'],
+      materials_plan: ['احتياجات المواد', 'Materials Plan'],
+      supply_ledger: ['سجل التوريدات والمعدات', 'Supply & Equipment'],
+      supply_variance: ['فروقات الاستهلاك', 'Consumption Variance'],
+      progress_report: ['تقرير الإنجاز', 'Progress Report'],
+      petty_cash_report: ['العهد والمصاريف', 'Petty Cash & Overhead'],
+      supervisor_clearance: ['إخلاء طرف مشرف', 'Supervisor Clearance'],
+      custody_settlement: ['تصفية عهدة', 'Custody Settlement'],
+      procurement_request: ['طلب عرض سعر', 'RFQ'],
+      supply_order: ['أمر توريد', 'Supply Order'],
+      accounts_summary: ['ملخص الحسابات', 'Accounts Summary'],
+    };
+    return L(map[k][0], map[k][1]);
+  };
 
   const handleArchiveDownload = async (doc: ReportDocumentData, format: 'excel' | 'word' | 'pdf') => {
     if (format === 'pdf') {
@@ -139,6 +197,23 @@ export function ReportsModule({
         ]}
         activeTab={archiveDirection}
         onTabChange={(id) => setArchiveDirection(id as typeof archiveDirection)}
+        reports={
+          <ModuleReportsMenu
+            lang={lang}
+            items={moduleReportCatalog.map((item) => ({
+              id: `gen-${item.kind}`,
+              kind: 'report',
+              label: L(item.ar, item.en),
+              disabled: !eligibility.moduleReports[item.kind]?.available,
+              onSelect: () =>
+                onOpenStudio({
+                  kind: 'module_report',
+                  reportKind: item.kind,
+                  sourceTab: item.sourceTab,
+                }),
+            }))}
+          />
+        }
       />
 
       {/* ==================== TAB 1: GENERATED REPORTS ARCHIVE ==================== */}
@@ -167,12 +242,27 @@ export function ReportsModule({
                   </option>
                 ))}
               </select>
-              {(archiveSearch || archiveSource !== 'all' || archiveDirection !== 'all' || archiveFrom || archiveTo) && (
+              {presentKinds.length > 1 && (
+                <select
+                  value={archiveKind}
+                  onChange={(e) => setArchiveKind(e.target.value as GeneratedReportKind | 'all')}
+                  className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="all">{L('كل أنواع المستندات', 'All Document Types')}</option>
+                  {presentKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {kindLabel(k)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(archiveSearch || archiveSource !== 'all' || archiveKind !== 'all' || archiveDirection !== 'all' || archiveFrom || archiveTo) && (
                 <button
                   type="button"
                   onClick={() => {
                     setArchiveSearch('');
                     setArchiveSource('all');
+                    setArchiveKind('all');
                     setArchiveDirection('all');
                     setArchiveFrom('');
                     setArchiveTo('');

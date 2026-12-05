@@ -1,0 +1,1339 @@
+{
+  "state": {
+    "projectInfo": {
+      "projectNameAr": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة",
+      "projectNameEn": "QA Project 2: Al Rawdah Building Labor Works — Jeddah",
+      "clientName": "شركة الروضة للتطوير العقاري",
+      "location": "جدة — حي الروضة",
+      "quotationRef": "QA2-2026-002",
+      "startDate": "2026-02-01",
+      "siteSupervisor": "م. عمر الغامدي",
+      "currency": "SAR",
+      "vatRate": 0.15,
+      "companyNameAr": "مؤسسة اركان المكان",
+      "companyNameEn": "Arkan Al Makan Est.",
+      "projectMode": "Labor Only",
+      "projectStatus": "completed",
+      "contractTerms": {
+        "clientRetentionPct": 5,
+        "advanceReceivedInclVat": 77625,
+        "advanceReceivedDate": "2026-02-03",
+        "advanceRecoveryPct": 15,
+        "subcontractorRetentionPct": 0,
+        "retentionReleased": true
+      },
+      "budgetPolicy": {
+        "minProfitPct": 24,
+        "maxTotalCostPct": 76,
+        "materialsCapPct": 0,
+        "laborCapPct": 60,
+        "equipmentCapPct": 2,
+        "pettyCashCapPct": 4,
+        "overheadCapPct": 10,
+        "otherCapPct": 0,
+        "approvedAt": "2026-02-01T09:00:00.000Z"
+      }
+    },
+    "boqItems": [
+      {
+        "id": "qa2-b1",
+        "itemCode": "L-01",
+        "descriptionAr": "مصنعية لياسة داخلية وخارجية للأدوار الأربعة",
+        "descriptionEn": "Interior & Exterior Plastering Labor",
+        "scopeType": "Labor Only",
+        "unit": "م2",
+        "contractQty": 5000,
+        "sellRateExclVat": 36,
+        "laborUnitRate": 21,
+        "laborSubcontractorName": "مؤسسة جدة للمصنعيات واللياسة",
+        "primarySupplierName": "",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa2-b2",
+        "itemCode": "L-02",
+        "descriptionAr": "مصنعية تركيب بلاط وسيراميك ورخام الدرج",
+        "descriptionEn": "Tiling & Staircase Marble Labor",
+        "scopeType": "Labor Only",
+        "unit": "م2",
+        "contractQty": 3000,
+        "sellRateExclVat": 50,
+        "laborUnitRate": 30,
+        "laborSubcontractorName": "مجموعة المدار للتبليط والدهان",
+        "primarySupplierName": "",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa2-b3",
+        "itemCode": "L-03",
+        "descriptionAr": "مصنعية معجون ودهان نهائي 3 أوجه",
+        "descriptionEn": "Putty & 3-Coat Painting Labor",
+        "scopeType": "Labor Only",
+        "unit": "م2",
+        "contractQty": 4000,
+        "sellRateExclVat": 30,
+        "laborUnitRate": 18,
+        "laborSubcontractorName": "مجموعة المدار للتبليط والدهان",
+        "primarySupplierName": "",
+        "pettyCashUnitAllowance": 0
+      }
+    ],
+    "materialRecipes": [],
+    "supplyDeliveries": [],
+    "procurementRequests": [],
+    "equipmentRentals": [],
+    "progressMeasurements": [
+      {
+        "id": "qa2-pr1",
+        "date": "2026-03-15",
+        "boqItemId": "qa2-b1",
+        "subcontractorName": "مؤسسة جدة للمصنعيات واللياسة",
+        "phaseName": "المستخلص 1",
+        "newlyExecutedQty": 3000,
+        "notes": "لياسة الأدوار الأول والثاني والثالث"
+      },
+      {
+        "id": "qa2-pr2",
+        "date": "2026-04-30",
+        "boqItemId": "qa2-b1",
+        "subcontractorName": "مؤسسة جدة للمصنعيات واللياسة",
+        "phaseName": "المستخلص 2",
+        "newlyExecutedQty": 2000,
+        "notes": "إتمام اللياسة بالكامل"
+      },
+      {
+        "id": "qa2-pr3",
+        "date": "2026-04-30",
+        "boqItemId": "qa2-b2",
+        "subcontractorName": "مجموعة المدار للتبليط والدهان",
+        "phaseName": "المستخلص 2",
+        "newlyExecutedQty": 2000,
+        "notes": "تبليط الشقق"
+      },
+      {
+        "id": "qa2-pr4",
+        "date": "2026-06-05",
+        "boqItemId": "qa2-b2",
+        "subcontractorName": "مجموعة المدار للتبليط والدهان",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 1000,
+        "notes": "إتمام الرخام والدرج"
+      },
+      {
+        "id": "qa2-pr5",
+        "date": "2026-06-05",
+        "boqItemId": "qa2-b3",
+        "subcontractorName": "مجموعة المدار للتبليط والدهان",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 4000,
+        "notes": "الدهان النهائي بالكامل"
+      }
+    ],
+    "pettyCashCustodies": [
+      {
+        "id": "qa2-c1",
+        "custodyRef": "PC-QA2-01",
+        "date": "2026-02-05",
+        "supervisorName": "م. عمر الغامدي",
+        "issuedAmountInclVat": 12000,
+        "status": "Settled",
+        "settledAmountInclVat": 11500,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 500,
+        "settlementDate": "2026-06-10",
+        "notes": "عهدة مستلزمات إشراف وعدد يدوية"
+      }
+    ],
+    "pettyCashExpenses": [
+      {
+        "id": "qa2-pe1",
+        "custodyId": "qa2-c1",
+        "date": "2026-02-20",
+        "description": "أدوات قياس ليزر وسقالات خفيفة",
+        "category": "عدد ومستهلكات",
+        "receiptRef": "R-201",
+        "amountExclVat": 5000,
+        "vatMode": "excl",
+        "notes": ""
+      },
+      {
+        "id": "qa2-pe2",
+        "custodyId": "qa2-c1",
+        "date": "2026-04-12",
+        "description": "مياه وضيافة عمال ومصاريف تنقل",
+        "category": "مصاريف الموقع",
+        "receiptRef": "R-202",
+        "amountExclVat": 5000,
+        "vatMode": "excl",
+        "notes": ""
+      }
+    ],
+    "directExpenses": [
+      {
+        "id": "qa2-de1",
+        "date": "2026-02-28",
+        "description": "راتب مشرف التنفيذ — فبراير",
+        "category": "رواتب المهندسين",
+        "payee": "م. عمر الغامدي",
+        "receiptRef": "SAL-201",
+        "amountExclVat": 8000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa2-de2",
+        "date": "2026-03-31",
+        "description": "راتب مشرف التنفيذ — مارس",
+        "category": "رواتب المهندسين",
+        "payee": "م. عمر الغامدي",
+        "receiptRef": "SAL-202",
+        "amountExclVat": 8000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa2-de3",
+        "date": "2026-04-30",
+        "description": "راتب مشرف التنفيذ — أبريل",
+        "category": "رواتب المهندسين",
+        "payee": "م. عمر الغامدي",
+        "receiptRef": "SAL-203",
+        "amountExclVat": 8000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa2-de4",
+        "date": "2026-05-31",
+        "description": "راتب مشرف التنفيذ — مايو",
+        "category": "رواتب المهندسين",
+        "payee": "م. عمر الغامدي",
+        "receiptRef": "SAL-204",
+        "amountExclVat": 8000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa2-de5",
+        "date": "2026-06-10",
+        "description": "مكافأة إنجاز وإغلاق المشروع",
+        "category": "رواتب المهندسين",
+        "payee": "م. عمر الغامدي",
+        "receiptRef": "SAL-205",
+        "amountExclVat": 4000,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa2-de6",
+        "date": "2026-02-06",
+        "description": "تأمينات ورسوم سلامة موقع",
+        "category": "رسوم حكومية وتراخيص",
+        "payee": "شركة التعاونية للتأمين",
+        "receiptRef": "INS-201",
+        "amountExclVat": 4000,
+        "vatMode": "excl",
+        "notes": ""
+      }
+    ],
+    "vatRemittances": [
+      {
+        "id": "vat-qa2-2026-Q1",
+        "period": "2026-Q1",
+        "date": "2026-04-20",
+        "amount": 13095,
+        "reference": "SADAD-QA2-2026-Q1",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q1"
+      },
+      {
+        "id": "vat-qa2-2026-Q2",
+        "period": "2026-Q2",
+        "date": "2026-06-15",
+        "amount": 12255,
+        "reference": "SADAD-QA2-2026-Q2",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q2"
+      }
+    ],
+    "variationOrders": [],
+    "supervisors": [
+      {
+        "id": "supv-qa2-1",
+        "name": "م. عمر الغامدي",
+        "mobile": "0542003001",
+        "roleTitle": "مشرف تنفيذ",
+        "status": "cleared",
+        "joinedDate": "2026-02-01",
+        "clearanceDate": "2026-06-12",
+        "finalClearanceDate": "2026-06-12",
+        "clearanceStage": "final",
+        "returnedAmountInclVat": 500,
+        "notes": "تصفية نهائية كاملة"
+      }
+    ],
+    "subcontractorPayments": [
+      {
+        "id": "qa2-subp1",
+        "date": "2026-03-20",
+        "subcontractorName": "مؤسسة جدة للمصنعيات واللياسة",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 72450,
+        "note": "سداد المستخلص 1"
+      },
+      {
+        "id": "qa2-subp2",
+        "date": "2026-05-05",
+        "subcontractorName": "مؤسسة جدة للمصنعيات واللياسة",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 48300,
+        "note": "تسوية المستخلص 2 بالكامل"
+      },
+      {
+        "id": "qa2-subp3",
+        "date": "2026-05-06",
+        "subcontractorName": "مجموعة المدار للتبليط والدهان",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 69000,
+        "note": "سداد مستخلص التبليط"
+      },
+      {
+        "id": "qa2-subp4",
+        "date": "2026-06-10",
+        "subcontractorName": "مجموعة المدار للتبليط والدهان",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 117300,
+        "note": "تسوية المستخلص الختامي"
+      }
+    ],
+    "clientReceipts": [
+      {
+        "id": "qa2-cr1",
+        "date": "2026-03-18",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 99360,
+        "note": "تحصيل المستخلص 1 بعد حسم المقدمة والضمان"
+      },
+      {
+        "id": "qa2-cr2",
+        "date": "2026-05-03",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 158240,
+        "note": "تحصيل المستخلص 2"
+      },
+      {
+        "id": "qa2-cr3",
+        "date": "2026-06-08",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 156400,
+        "note": "تحصيل المستخلص الختامي"
+      },
+      {
+        "id": "qa2-cr4",
+        "date": "2026-06-13",
+        "amountInclVat": 25875,
+        "note": "تحصيل الإفراج عن محتجز الضمان 5%"
+      }
+    ],
+    "projectPartnerNames": {
+      "subcontractors": [
+        "مؤسسة جدة للمصنعيات واللياسة",
+        "مجموعة المدار للتبليط والدهان"
+      ],
+      "suppliers": []
+    },
+    "partners": [
+      {
+        "id": "p-qa2-sub1",
+        "name": "مؤسسة جدة للمصنعيات واللياسة",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0502223301"
+      },
+      {
+        "id": "p-qa2-sub2",
+        "name": "مجموعة المدار للتبليط والدهان",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0502223302"
+      }
+    ],
+    "companyProfile": {
+      "tradeNameAr": "مؤسسة اركان المكان",
+      "tradeNameEn": "Arkan Al Makan Est.",
+      "companyCode": "ARK",
+      "crNumber": "7042008503",
+      "vatNumber": "",
+      "nationalAddress": "",
+      "generalManager": "",
+      "bankName": "مصرف الراجحي",
+      "beneficiaryName": "مؤسسة اركان المكان",
+      "accountNumber": "344000010006080596653",
+      "iban": "SA7180000344608010596653"
+    }
+  },
+  "generatedReports": [
+    {
+      "id": "doc-1796461852658-el33",
+      "refNumber": "RPT-QA2-001",
+      "kind": "executive_summary",
+      "category": "report",
+      "sourceTab": "overview",
+      "createdAt": "2026-12-05T09:10:52.658Z",
+      "issueDate": "2026-06-15",
+      "lang": "ar",
+      "title": "التقرير التنفيذي الشامل للمشروع",
+      "subtitle": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة · QA2-2026-002 · شركة الروضة للتطوير العقاري",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة",
+      "quotationRef": "QA2-2026-002",
+      "senderName": "مؤسسة اركان المكان",
+      "recipientName": "شركة الروضة للتطوير العقاري",
+      "kpis": [
+        {
+          "label": "إجمالي العقد",
+          "value": "517,500.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "67,500.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "450,000.00 SAR"
+            }
+          ]
+        },
+        {
+          "label": "إجمالي التكاليف الفعلية",
+          "value": "364,550.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "47,550.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "317,000.00 SAR"
+            }
+          ],
+          "tone": "default"
+        },
+        {
+          "label": "نسبة الإنجاز حتى تاريخه",
+          "value": "100%",
+          "tone": "teal"
+        },
+        {
+          "label": "صافي الهامش الفعلي",
+          "value": "133,000.00 SAR",
+          "lines": [
+            {
+              "label": "نسبة صافي الهامش",
+              "value": "29.56%"
+            },
+            {
+              "label": "فائض تكاليف محرّر",
+              "value": "+25,000.00 SAR"
+            }
+          ],
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تسوية الميزانية والتكاليف الفعلية (مشروع مغلق)",
+          "columns": [
+            {
+              "key": "bucket",
+              "label": "بند التكلفة",
+              "align": "start"
+            },
+            {
+              "key": "budget",
+              "label": "المخصص بالميزانية",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "actual",
+              "label": "المسجل / الفعلي",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "reserved",
+              "label": "الفائض المحرّر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "overrun",
+              "label": "التجاوز",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "bucket": "المصنعية والمقاولين",
+              "budget": 270000,
+              "actual": 267000,
+              "reserved": 3000,
+              "overrun": 0
+            },
+            {
+              "bucket": "تأجير المعدات",
+              "budget": 9000,
+              "actual": 0,
+              "reserved": 9000,
+              "overrun": 0
+            },
+            {
+              "bucket": "العهد التشغيلية",
+              "budget": 18000,
+              "actual": 10000,
+              "reserved": 8000,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصاريف الإدارية والرواتب",
+              "budget": 45000,
+              "actual": 40000,
+              "reserved": 5000,
+              "overrun": 0
+            }
+          ],
+          "totalsRow": {
+            "bucket": "إجمالي التكاليف",
+            "budget": 342000,
+            "actual": 317000,
+            "reserved": 25000,
+            "overrun": 0
+          }
+        },
+        {
+          "title": "ملخص بنود العقد والتكلفة المباشرة والإنجاز",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "الوصف",
+              "align": "start"
+            },
+            {
+              "key": "sell",
+              "label": "قيمة العقد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "cost",
+              "label": "التكلفة المباشرة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "profit",
+              "label": "فائض البند المباشر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            }
+          ],
+          "rows": [
+            {
+              "code": "L-01",
+              "desc": "مصنعية لياسة داخلية وخارجية للأدوار الأربعة",
+              "sell": 180000,
+              "cost": 105000,
+              "profit": 75000,
+              "pct": 100
+            },
+            {
+              "code": "L-02",
+              "desc": "مصنعية تركيب بلاط وسيراميك ورخام الدرج",
+              "sell": 150000,
+              "cost": 90000,
+              "profit": 60000,
+              "pct": 100
+            },
+            {
+              "code": "L-03",
+              "desc": "مصنعية معجون ودهان نهائي 3 أوجه",
+              "sell": 120000,
+              "cost": 72000,
+              "profit": 48000,
+              "pct": 100
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي",
+            "sell": 450000,
+            "cost": 267000,
+            "profit": 183000,
+            "pct": 100
+          }
+        }
+      ],
+      "grandTotalValue": 517500,
+      "grandTotalLabel": "إجمالي قيمة العقد",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852659-2s3h",
+      "refNumber": "RPT-QA2-002",
+      "kind": "petty_cash_report",
+      "category": "report",
+      "sourceTab": "pettyCash",
+      "createdAt": "2026-12-05T09:10:52.659Z",
+      "issueDate": "2026-06-15",
+      "lang": "ar",
+      "title": "تقرير العهد والمصروفات المباشرة وتصفيات المشرفين",
+      "subtitle": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة · QA2-2026-002",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة",
+      "quotationRef": "QA2-2026-002",
+      "senderName": "مؤسسة اركان المكان",
+      "kpis": [
+        {
+          "label": "إجمالي العهد المصدرة",
+          "value": "12,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "مصروفات العهد",
+          "value": "11,500.00 SAR"
+        },
+        {
+          "label": "المصاريف المباشرة والإدارية",
+          "value": "40,600.00 SAR"
+        },
+        {
+          "label": "الرصيد النشط / المرحّل",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "سجل العهد المصدرة",
+          "columns": [
+            {
+              "key": "ref",
+              "label": "رقم العهدة",
+              "align": "start"
+            },
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "sup",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "قيمة العهدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "ref": "PC-QA2-01",
+              "date": "2026-02-05",
+              "sup": "م. عمر الغامدي",
+              "issued": 12000,
+              "spent": 11500,
+              "status": "مصفاة",
+              "notes": "عهدة مستلزمات إشراف وعدد يدوية"
+            }
+          ],
+          "totalsRow": {
+            "ref": "الإجمالي",
+            "issued": 12000,
+            "spent": 11500
+          }
+        },
+        {
+          "title": "تفصيل المصروفات النثرية",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "custRef",
+              "label": "العهدة",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "الإيصال",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-02-20",
+              "custRef": "PC-QA2-01",
+              "desc": "أدوات قياس ليزر وسقالات خفيفة",
+              "cat": "عدد ومستهلكات",
+              "receipt": "R-201",
+              "excl": 5000,
+              "incl": 5750
+            },
+            {
+              "date": "2026-04-12",
+              "custRef": "PC-QA2-01",
+              "desc": "مياه وضيافة عمال ومصاريف تنقل",
+              "cat": "مصاريف الموقع",
+              "receipt": "R-202",
+              "excl": 5000,
+              "incl": 5750
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 10000,
+            "incl": 11500
+          }
+        },
+        {
+          "title": "سجل المشرفين وتصفيات العهد",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "joined",
+              "label": "تاريخ التعيين",
+              "align": "start"
+            },
+            {
+              "key": "cleared",
+              "label": "تاريخ التصفية",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "إجمالي العهد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "name": "م. عمر الغامدي",
+              "status": "تم إخلاء الطرف نهائياً",
+              "joined": "2026-02-01",
+              "cleared": "2026-06-12",
+              "issued": 12000,
+              "spent": 11500,
+              "notes": "تصفية نهائية كاملة"
+            }
+          ]
+        },
+        {
+          "title": "المصاريف المباشرة والإدارية والرواتب",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "payee",
+              "label": "المستفيد",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "المرجع",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-02-28",
+              "desc": "راتب مشرف التنفيذ — فبراير",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عمر الغامدي",
+              "receipt": "SAL-201",
+              "excl": 8000,
+              "incl": 8000
+            },
+            {
+              "date": "2026-03-31",
+              "desc": "راتب مشرف التنفيذ — مارس",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عمر الغامدي",
+              "receipt": "SAL-202",
+              "excl": 8000,
+              "incl": 8000
+            },
+            {
+              "date": "2026-04-30",
+              "desc": "راتب مشرف التنفيذ — أبريل",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عمر الغامدي",
+              "receipt": "SAL-203",
+              "excl": 8000,
+              "incl": 8000
+            },
+            {
+              "date": "2026-05-31",
+              "desc": "راتب مشرف التنفيذ — مايو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عمر الغامدي",
+              "receipt": "SAL-204",
+              "excl": 8000,
+              "incl": 8000
+            },
+            {
+              "date": "2026-06-10",
+              "desc": "مكافأة إنجاز وإغلاق المشروع",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عمر الغامدي",
+              "receipt": "SAL-205",
+              "excl": 4000,
+              "incl": 4000
+            },
+            {
+              "date": "2026-02-06",
+              "desc": "تأمينات ورسوم سلامة موقع",
+              "cat": "رسوم حكومية وتراخيص",
+              "payee": "شركة التعاونية للتأمين",
+              "receipt": "INS-201",
+              "excl": 4000,
+              "incl": 4600
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 40000,
+            "incl": 40600
+          }
+        }
+      ],
+      "grandTotalValue": 52100,
+      "grandTotalLabel": "إجمالي المصروفات (العهد + المباشرة)",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852660-2bxw",
+      "refNumber": "RPT-QA2-003",
+      "kind": "accounts_summary",
+      "category": "report",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.660Z",
+      "issueDate": "2026-06-15",
+      "lang": "ar",
+      "title": "ملخص حسابات المالك والمقاولين والموردين",
+      "subtitle": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة · QA2-2026-002",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة",
+      "quotationRef": "QA2-2026-002",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "kpis": [
+        {
+          "label": "المحصّل من المالك",
+          "value": "439,875.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم المقاولين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم الموردين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "إجمالي الالتزامات المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تحصيلات المالك والمستخلصات",
+          "columns": [
+            {
+              "key": "phase",
+              "label": "المستخلص",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "قيمة المستخلص",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "collected",
+              "label": "المحصّل",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "remaining",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "phase": "المستخلص 1",
+              "billed": 99360,
+              "collected": 99360,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص 2",
+              "billed": 158240,
+              "collected": 158240,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص الختامي",
+              "billed": 156400,
+              "collected": 156400,
+              "remaining": 0
+            },
+            {
+              "phase": "المحتجزات",
+              "billed": 25875,
+              "collected": 25875,
+              "remaining": 0
+            }
+          ],
+          "totalsRow": {
+            "phase": "الإجمالي",
+            "billed": 439875,
+            "collected": 439875,
+            "remaining": 0
+          }
+        },
+        {
+          "title": "أرصدة مقاولي الباطن",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المقاول",
+              "align": "start"
+            },
+            {
+              "key": "earned",
+              "label": "المستحق",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مؤسسة جدة للمصنعيات واللياسة",
+              "earned": 120750,
+              "paid": 120750,
+              "balance": 0
+            },
+            {
+              "name": "مجموعة المدار للتبليط والدهان",
+              "earned": 186300,
+              "paid": 186300,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "earned": 307050,
+            "paid": 307050,
+            "balance": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "إجمالي الأرصدة المستحقة",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal"
+    },
+    {
+      "id": "doc-1796461852661-fj36",
+      "refNumber": "CLM-QA2-004",
+      "kind": "client_claim",
+      "category": "letter",
+      "financialDirection": "receivable",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.661Z",
+      "issueDate": "2026-06-15",
+      "lang": "ar",
+      "title": "خطاب مطالبة مالية — مستخلص تراكمي (الدفعة الخامسة)",
+      "subtitle": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة · العقد QA2-2026-002 · حتى تاريخه · الدفعة الخامسة",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة",
+      "quotationRef": "QA2-2026-002",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "paymentBankDetails": {
+        "bankName": "مصرف الراجحي",
+        "beneficiaryName": "مؤسسة اركان المكان",
+        "accountNumber": "344000010006080596653",
+        "iban": "SA71 8000 0344 6080 1059 6653",
+        "transferRef": "CLM-QA2-004"
+      },
+      "recipientName": "شركة الروضة للتطوير العقاري",
+      "recipientMeta": "جدة — حي الروضة",
+      "claimMode": "cumulative",
+      "claimNumber": "CLM-QA2-004",
+      "phaseLabel": "تراكمي — الدفعة الخامسة",
+      "letterSalutation": "السادة / شركة الروضة للتطوير العقاري المحترمين",
+      "letterIntro": "تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «الدفعة الخامسة» من المستخلص التراكمي للأعمال المنفذة حتى تاريخ 2026-06-15 بمشروع «مشروع تجربة 2: أعمال مصنعية عمارة الروضة — جدة» وفق العقد رقم (QA2-2026-002) بعد خصم الدفعات المحصّلة سابقاً (439,875.00 SAR)، ونأمل اعتماد صرف صافي المتبقي وقدره 0.00 SAR.",
+      "letterClosing": "وتفضلوا بقبول فائق الاحترام والتقدير،،،",
+      "kpis": [
+        {
+          "label": "قيمة العقد شامل الضريبة",
+          "value": "517,500.00 SAR",
+          "subValue": "قبل الضريبة 450,000.00 SAR"
+        },
+        {
+          "label": "الإنجاز التراكمي",
+          "value": "100%",
+          "subValue": "517,500.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "المحصّل سابقاً",
+          "value": "439,875.00 SAR",
+          "subValue": "4 دفعة"
+        },
+        {
+          "label": "صافي المتبقي — الدفعة الخامسة",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "حصر الأعمال المنفذة بأسعار العقد (شاملة الضريبة)",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "بيان الأعمال",
+              "align": "start"
+            },
+            {
+              "key": "unit",
+              "label": "الوحدة",
+              "align": "center"
+            },
+            {
+              "key": "contractQty",
+              "label": "كمية العقد",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "cumQty",
+              "label": "المنفذ التراكمي",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            },
+            {
+              "key": "rate",
+              "label": "سعر الوحدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "claimExcl",
+              "label": "القيمة",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "code": "L-01",
+              "desc": "مصنعية لياسة داخلية وخارجية للأدوار الأربعة",
+              "unit": "م2",
+              "contractQty": 5000,
+              "prevQty": 0,
+              "currentQty": 5000,
+              "cumQty": 5000,
+              "pct": 100,
+              "rate": 41.4,
+              "claimExcl": 207000
+            },
+            {
+              "code": "L-02",
+              "desc": "مصنعية تركيب بلاط وسيراميك ورخام الدرج",
+              "unit": "م2",
+              "contractQty": 3000,
+              "prevQty": 0,
+              "currentQty": 3000,
+              "cumQty": 3000,
+              "pct": 100,
+              "rate": 57.5,
+              "claimExcl": 172500
+            },
+            {
+              "code": "L-03",
+              "desc": "مصنعية معجون ودهان نهائي 3 أوجه",
+              "unit": "م2",
+              "contractQty": 4000,
+              "prevQty": 0,
+              "currentQty": 4000,
+              "cumQty": 4000,
+              "pct": 100,
+              "rate": 34.5,
+              "claimExcl": 138000
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي شامل الضريبة",
+            "desc": "",
+            "claimExcl": 517500
+          }
+        },
+        {
+          "title": "ملخص المطالبة المالية",
+          "columns": [
+            {
+              "key": "item",
+              "label": "البيان المالي",
+              "align": "start"
+            },
+            {
+              "key": "amount",
+              "label": "القيمة (SAR)",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "item": "إجمالي قيمة الأعمال المنفذة (قبل الضريبة)",
+              "amount": 450000
+            },
+            {
+              "item": "ضريبة القيمة المضافة (15%)",
+              "amount": 67500
+            },
+            {
+              "item": "الإجمالي شامل الضريبة",
+              "amount": 517500
+            },
+            {
+              "item": "يُخصم: استرداد الدفعة المقدمة (15%)",
+              "amount": -77625
+            },
+            {
+              "item": "يُخصم: الدفعات المحصّلة سابقاً (4 دفعة)",
+              "amount": -439875
+            }
+          ],
+          "totalsRow": {
+            "item": "صافي المتبقي المستحق للصرف (الدفعة الخامسة)",
+            "amount": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "صافي المستحق — الدفعة الخامسة",
+      "amountInWords": "فقط صفر ريال سعودي لا غير",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "id": "p-qa2-sub1",
+      "name": "مؤسسة جدة للمصنعيات واللياسة",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0502223301"
+    },
+    {
+      "id": "p-qa2-sub2",
+      "name": "مجموعة المدار للتبليط والدهان",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0502223302"
+    }
+  ]
+}

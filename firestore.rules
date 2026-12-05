@@ -44,11 +44,16 @@ service cloud.firestore {
       return !(k in m) || (m[k] is string && m[k].size() <= maxLen);
     }
 
+    function isOptMarginMm(m, k) {
+      return !(k in m) || (m[k] is number && m[k] >= 5 && m[k] <= 120);
+    }
+
     function isValidCompanyProfile(cp) {
       return cp is map
         && cp.keys().hasOnly([
           'tradeNameAr', 'tradeNameEn', 'companyCode', 'crNumber', 'vatNumber',
-          'nationalAddress', 'generalManager', 'bankName', 'beneficiaryName', 'accountNumber', 'iban'
+          'nationalAddress', 'generalManager', 'bankName', 'beneficiaryName', 'accountNumber', 'iban',
+          'logoDataUrl', 'letterheadTopMm', 'letterheadBottomMm'
         ])
         && isOptStr(cp, 'tradeNameAr', 200)
         && isOptStr(cp, 'tradeNameEn', 200)
@@ -60,7 +65,10 @@ service cloud.firestore {
         && isOptStr(cp, 'bankName', 120)
         && isOptStr(cp, 'beneficiaryName', 200)
         && isOptStr(cp, 'accountNumber', 64)
-        && isOptStr(cp, 'iban', 64);
+        && isOptStr(cp, 'iban', 64)
+        && (!('logoDataUrl' in cp) || (cp.logoDataUrl is string && cp.logoDataUrl.size() >= 11 && cp.logoDataUrl.size() <= 600000 && cp.logoDataUrl[0:11] == 'data:image/'))
+        && isOptMarginMm(cp, 'letterheadTopMm')
+        && isOptMarginMm(cp, 'letterheadBottomMm');
     }
 
     // ---------------- Validation Blueprints ----------------

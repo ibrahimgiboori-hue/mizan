@@ -25,7 +25,7 @@
         },
         "companyProfile": {
           "type": "object",
-          "description": "Company commercial identity (tradeNameAr, tradeNameEn, companyCode, crNumber, vatNumber, nationalAddress, generalManager) and bank transfer details (bankName, beneficiaryName, accountNumber, iban) injected into financial claim documents."
+          "description": "Company commercial identity (tradeNameAr, tradeNameEn, companyCode, crNumber, vatNumber, nationalAddress, generalManager), bank transfer details (bankName, beneficiaryName, accountNumber, iban), optional sidebar logo data URL (logoDataUrl, max 600000 chars), and optional pre-printed letterhead safe margins in mm (letterheadTopMm, letterheadBottomMm, 5–120)."
         },
         "lastBackupAt": {
           "type": "string",
@@ -66,7 +66,7 @@
         },
         "state": {
           "type": "object",
-          "description": "Structured project state map (projectInfo, boqItems, materialRecipes, supplyDeliveries, equipmentRentals, progressMeasurements, pettyCashCustodies, pettyCashExpenses, supervisors, subcontractorPayments)."
+          "description": "Structured project state map (projectInfo, boqItems, materialRecipes, supplyDeliveries, procurementRequests, equipmentRentals, progressMeasurements, pettyCashCustodies, pettyCashExpenses, directExpenses, vatRemittances, variationOrders, supervisors, subcontractorPayments, clientReceipts)."
         },
         "snapshots": {
           "type": "array",

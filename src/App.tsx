@@ -39,7 +39,7 @@ import { SlideDrawer } from './components/ui/ArchitecturalKit';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { FeedbackProvider, useFeedback } from './components/ui/Feedback';
 import { WorkflowGateProvider } from './components/ui/WorkflowGate';
-import { DEMO_KEYS, DEMOS, DemoKey, isDemoProject, loadDemoProject } from './utils/demoProject';
+import { DEMO_KEYS, DEMOS, DemoKey, isDemoProject, loadDemoProject, QA_DEMO_KEYS } from './utils/demoProject';
 import { LuxuryDocumentSheet } from './components/ui/LuxuryDocumentSheet';
 import { auth } from './firebase';
 import { t } from './i18n';
@@ -52,6 +52,7 @@ import {
   BudgetPolicy,
   ClientReceipt,
   CompanyProfile,
+  DirectExpense,
   DocumentStudioRequest,
   EquipmentRental,
   LaborSplit,
@@ -71,6 +72,8 @@ import {
   SubcontractorPayment,
   SupervisorClearancePayload,
   SupplyDelivery,
+  VariationOrder,
+  VatRemittance,
   WorkspaceData,
   WorkspaceProject,
   ProcurementOrder,
@@ -78,6 +81,7 @@ import {
 } from './types';
 import {
   computeAllBoqMetrics,
+  computeEquipmentRentalMetrics,
   computePettyCashSummary,
   computeSupplyMetrics,
   DEFAULT_BUDGET_POLICY,
@@ -99,11 +103,9 @@ import {
 } from './utils/cloudSync';
 import { formatTimeOnly, nowLocalLabel, todayLocal, toLocalDateString } from './utils/date';
 import {
-  buildModuleReportDocument,
   buildSupervisorClearanceDocument,
   extractBankDetails,
   extractCompanyDetails,
-  makeDocRef,
   ModuleReportKind,
 } from './utils/documentBuilder';
 import { loadExcel } from './utils/excelLazy';
@@ -207,6 +209,9 @@ function isUntouchedPlaceholder(p: WorkspaceProject): boolean {
       s.supplyDeliveries.length === 0 &&
       s.progressMeasurements.length === 0 &&
       s.pettyCashCustodies.length === 0 &&
+      (s.directExpenses ?? []).length === 0 &&
+      (s.vatRemittances ?? []).length === 0 &&
+      (s.variationOrders ?? []).length === 0 &&
       (s.clientReceipts ?? []).length === 0 &&
       (s.subcontractorPayments ?? []).length === 0 &&
       (s.equipmentRentals ?? []).length === 0
@@ -691,19 +696,7 @@ function MainApp({
       toast(L('لا توجد بيانات متاحة حالياً.', 'No data currently available.'), { type: 'info' });
       return;
     }
-    const doc = buildModuleReportDocument(
-      projectState,
-      lang,
-      kind,
-      sourceTab,
-      makeDocRef(
-        'RPT',
-        generatedReports.length,
-        generatedReports.map((r) => r.refNumber)
-      )
-    );
-    handleSaveReport(doc);
-    setStudioRequest({ kind: 'preview', document: doc });
+    setStudioRequest({ kind: 'module_report', reportKind: kind, sourceTab });
   };
 
   const handlePrintDocument = useCallback(
@@ -1349,8 +1342,8 @@ function MainApp({
   };
 
   /**
-   * One payment "on account" to a supplier, spread automatically over that
-   * supplier's open invoices, oldest first. Returns false if it exceeds the balance.
+   * One payment "on account" to a supplier/lessor, spread automatically over their
+   * open supply deliveries AND equipment rentals, oldest first. Returns false if it exceeds the balance.
    */
   const handleAddSupplierLumpPayment = (
     supplierName: string,
@@ -1358,10 +1351,25 @@ function MainApp({
     date: string,
     note: string
   ): boolean => {
-    const open = computeSupplyMetrics(projectState)
-      .filter((sm) => sm.delivery.supplierName === supplierName && sm.remainingBalanceInclVat > 0.005)
-      .sort((a, b) => a.delivery.date.localeCompare(b.delivery.date) || a.delivery.id.localeCompare(b.delivery.id));
-    const totalOpen = round2(open.reduce((s, sm) => s + sm.remainingBalanceInclVat, 0));
+    const open = [
+      ...computeSupplyMetrics(projectState)
+        .filter((sm) => sm.delivery.supplierName === supplierName && sm.remainingBalanceInclVat > 0.005)
+        .map((sm) => ({
+          kind: 'supply' as const,
+          id: sm.delivery.id,
+          date: sm.delivery.date,
+          remaining: sm.remainingBalanceInclVat,
+        })),
+      ...computeEquipmentRentalMetrics(projectState)
+        .filter((rm) => rm.rental.lessorName === supplierName && rm.remainingBalanceInclVat > 0.005)
+        .map((rm) => ({
+          kind: 'rental' as const,
+          id: rm.rental.id,
+          date: rm.rental.startDate,
+          remaining: rm.remainingBalanceInclVat,
+        })),
+    ].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    const totalOpen = round2(open.reduce((s, item) => s + item.remaining, 0));
     const amount = round2(amountInclVat);
     if (amount <= 0 || amount > totalOpen + 0.005) return false;
 
@@ -1372,19 +1380,23 @@ function MainApp({
     ];
     const paySerial = generateSerial('payment', existingPayRefs, date);
     const groupRef = `lump-${Date.now()}`;
-    const allocations = new Map<string, number>();
+    const supplyAllocations = new Map<string, number>();
+    const rentalAllocations = new Map<string, number>();
     let left = amount;
-    for (const sm of open) {
+    for (const item of open) {
       if (left <= 0.005) break;
-      const part = round2(Math.min(left, sm.remainingBalanceInclVat));
-      allocations.set(sm.delivery.id, part);
+      const part = round2(Math.min(left, item.remaining));
+      if (item.kind === 'supply') supplyAllocations.set(item.id, part);
+      else rentalAllocations.set(item.id, part);
       left = round2(left - part);
     }
+    const totalCount = supplyAllocations.size + rentalAllocations.size;
     let i = 0;
+    const payNote = note || (lang === 'ar' ? 'دفعة على الحساب' : 'Payment on account');
     setProjectState((prev) => ({
       ...prev,
       supplyDeliveries: prev.supplyDeliveries.map((d) => {
-        const part = allocations.get(d.id);
+        const part = supplyAllocations.get(d.id);
         if (!part) return d;
         i += 1;
         return {
@@ -1396,7 +1408,26 @@ function MainApp({
               serialNo: paySerial,
               date,
               amountInclVat: part,
-              note: note || (lang === 'ar' ? 'دفعة على الحساب' : 'Payment on account'),
+              note: payNote,
+              groupRef,
+            },
+          ],
+        };
+      }),
+      equipmentRentals: (prev.equipmentRentals ?? []).map((r) => {
+        const part = rentalAllocations.get(r.id);
+        if (!part) return r;
+        i += 1;
+        return {
+          ...r,
+          payments: [
+            ...r.payments,
+            {
+              id: `rpay-${Date.now()}-${i}`,
+              serialNo: paySerial,
+              date,
+              amountInclVat: part,
+              note: payNote,
               groupRef,
             },
           ],
@@ -1405,8 +1436,8 @@ function MainApp({
     }));
     appendLog(
       'payment',
-      `دفعة على الحساب للمورد ${supplierName} بقيمة ${formatCurrency(amount, currency)} وُزّعت على ${allocations.size} فاتورة (الأقدم أولاً)`,
-      `Payment on account of ${formatCurrency(amount, currency)} to ${supplierName}, spread over ${allocations.size} invoices (oldest first)`,
+      `دفعة على الحساب للمورد ${supplierName} بقيمة ${formatCurrency(amount, currency)} وُزّعت على ${totalCount} بند مفتوح (الأقدم أولاً)`,
+      `Payment on account of ${formatCurrency(amount, currency)} to ${supplierName}, spread over ${totalCount} open items (oldest first)`,
       supplierName,
       formatCurrency(amount, currency),
       paySerial
@@ -1809,6 +1840,162 @@ function MainApp({
     const cust = projectState.pettyCashCustodies.find((c) => c.id === custodyId);
     if (!cust || cust.status === 'Active') return;
     previewDocument(buildCustodySettlementDocument(projectState, lang, cust));
+  };
+
+  const handleAddDirectExpense = (expense: DirectExpense) => {
+    const existingRefs = [
+      ...(projectState.directExpenses ?? []).map((e) => e.serialNo),
+      ...projectState.pettyCashExpenses.map((e) => e.serialNo),
+      ...(activeProject.auditLogs ?? []).map((a) => a.serialNo),
+    ];
+    const serial = expense.serialNo || generateSerial('internal', existingRefs, expense.date);
+    const stamped: DirectExpense = { ...expense, serialNo: serial };
+    setProjectState((prev) => ({
+      ...prev,
+      directExpenses: [stamped, ...(prev.directExpenses ?? [])],
+    }));
+    appendLog(
+      'petty_cash',
+      `تسجيل مصروف مباشر / إداري "${expense.description}" بتاريخ ${expense.date}`,
+      `Recorded direct/admin expense "${expense.description}" on ${expense.date}`,
+      expense.payee || expense.receiptRef || serial,
+      formatCurrency(expenseInclVat(expense, vatRate), currency),
+      serial
+    );
+  };
+
+  const handleUpdateDirectExpense = (expense: DirectExpense) => {
+    setProjectState((prev) => ({
+      ...prev,
+      directExpenses: (prev.directExpenses ?? []).map((e) => (e.id === expense.id ? expense : e)),
+    }));
+    appendLog(
+      'petty_cash',
+      `تعديل مصروف مباشر / إداري "${expense.description}"`,
+      `Edited direct/admin expense "${expense.description}"`,
+      expense.payee || expense.serialNo,
+      formatCurrency(expenseInclVat(expense, vatRate), currency)
+    );
+  };
+
+  const handleDeleteDirectExpense = (id: string) => {
+    const target = (projectState.directExpenses ?? []).find((e) => e.id === id);
+    if (!target) return;
+    const restore = captureUndo();
+    setProjectState((prev) => ({
+      ...prev,
+      directExpenses: (prev.directExpenses ?? []).filter((e) => e.id !== id),
+    }));
+    appendLog(
+      'petty_cash',
+      `حذف مصروف مباشر / إداري "${target.description}"`,
+      `Deleted direct/admin expense "${target.description}"`,
+      target.payee || target.serialNo,
+      formatCurrency(expenseInclVat(target, vatRate), currency)
+    );
+    deletedToast(L('تم حذف المصروف المباشر.', 'Direct expense deleted.'), restore);
+  };
+
+  const handleAddVatRemittance = (remittance: Omit<VatRemittance, 'id'>) => {
+    const created: VatRemittance = {
+      ...remittance,
+      id: `vat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setProjectState((prev) => ({
+      ...prev,
+      vatRemittances: [...(prev.vatRemittances ?? []), created],
+    }));
+    appendLog(
+      'payment',
+      `تسجيل توريد ضريبة القيمة المضافة للهيئة للفترة ${created.period} بقيمة ${formatCurrency(created.amount, currency)}`,
+      `Recorded ZATCA VAT remittance for ${created.period} of ${formatCurrency(created.amount, currency)}`,
+      created.reference || created.period,
+      formatCurrency(created.amount, currency)
+    );
+  };
+
+  const handleDeleteVatRemittance = (id: string) => {
+    const target = (projectState.vatRemittances ?? []).find((r) => r.id === id);
+    if (!target) return;
+    const restore = captureUndo();
+    setProjectState((prev) => ({
+      ...prev,
+      vatRemittances: (prev.vatRemittances ?? []).filter((r) => r.id !== id),
+    }));
+    appendLog(
+      'payment',
+      `حذف سداد ضريبة للفترة ${target.period}`,
+      `Deleted VAT remittance for ${target.period}`,
+      target.reference || target.period,
+      formatCurrency(target.amount, currency)
+    );
+    deletedToast(L('تم حذف سداد الضريبة.', 'VAT payment deleted.'), restore);
+  };
+
+  const handleSaveVariationOrder = (vo: VariationOrder) => {
+    setProjectState((prev) => {
+      const list = prev.variationOrders ?? [];
+      const exists = list.some((x) => x.id === vo.id);
+      return {
+        ...prev,
+        variationOrders: exists ? list.map((x) => (x.id === vo.id ? vo : x)) : [vo, ...list],
+      };
+    });
+    appendLog(
+      'boq',
+      `حفظ أمر التغيير ${vo.voNo}: ${vo.title}`,
+      `Saved variation order ${vo.voNo}: ${vo.title}`,
+      vo.voNo,
+      formatCurrency(vo.amountExclVat, currency)
+    );
+  };
+
+  const handleDeleteVariationOrder = (id: string) => {
+    const target = (projectState.variationOrders ?? []).find((x) => x.id === id);
+    if (!target || target.appliedToBoq) return;
+    const restore = captureUndo();
+    setProjectState((prev) => ({
+      ...prev,
+      variationOrders: (prev.variationOrders ?? []).filter((x) => x.id !== id),
+    }));
+    appendLog(
+      'boq',
+      `حذف أمر التغيير ${target.voNo}`,
+      `Deleted variation order ${target.voNo}`,
+      target.voNo,
+      formatCurrency(target.amountExclVat, currency)
+    );
+    deletedToast(L('تم حذف أمر التغيير.', 'Variation order deleted.'), restore);
+  };
+
+  const handleApplyVariationOrder = (id: string) => {
+    const vo = (projectState.variationOrders ?? []).find((x) => x.id === id);
+    if (!vo || vo.appliedToBoq) return;
+    setProjectState((prev) => {
+      const nextBoq =
+        vo.boqItemId && vo.deltaQty
+          ? prev.boqItems.map((b) =>
+              b.id === vo.boqItemId
+                ? { ...b, contractQty: round2(Math.max(0, b.contractQty + (vo.deltaQty ?? 0))) }
+                : b
+            )
+          : prev.boqItems;
+      const nextState: ProjectState = {
+        ...prev,
+        boqItems: nextBoq,
+        variationOrders: (prev.variationOrders ?? []).map((x) =>
+          x.id === id ? { ...x, status: 'approved', appliedToBoq: true } : x
+        ),
+      };
+      return syncAutoLaborRates(nextState);
+    });
+    appendLog(
+      'boq',
+      `اعتماد وتطبيق أمر التغيير ${vo.voNo} على جدول الكميات (${formatCurrency(vo.amountExclVat, currency)} قبل الضريبة)`,
+      `Approved and applied variation order ${vo.voNo} to BOQ (${formatCurrency(vo.amountExclVat, currency)} excl. VAT)`,
+      vo.voNo,
+      formatCurrency(vo.amountExclVat, currency)
+    );
   };
 
   const handleAddExpense = (expense: PettyCashExpense) => {
@@ -2544,6 +2731,77 @@ function MainApp({
     }
   };
 
+  const handleOpenAllQaDemos = useCallback(async () => {
+    try {
+      const loaded = await Promise.all(QA_DEMO_KEYS.map((k) => loadDemoProject(k)));
+      setWs((prev) => {
+        const existingIds = new Set(prev.projects.map((p) => p.id));
+        const toAdd = loaded.filter((item) => !existingIds.has(item.project.id));
+        let partners = prev.partners;
+        for (const item of loaded) {
+          partners = mergePartnerDirectories(partners, item.partners);
+        }
+        const cleaned = prev.projects.filter((p) => !isUntouchedPlaceholder(p));
+        const nextProjects = [...cleaned, ...toAdd.map((item) => item.project)];
+        return {
+          ...prev,
+          partners,
+          projects: nextProjects,
+          activeId: loaded[0].project.id,
+        };
+      });
+      navigate('overview');
+      toast(L('تمت إضافة مشاريع التجربة الـ 5 إلى قائمة المشاريع بنجاح.', 'All 5 QA demo projects are ready in your project switcher.'));
+    } catch {
+      toast(L('تعذّر تحميل المشاريع التجريبية.', 'Could not load the QA demo projects.'), { type: 'error' });
+    }
+  }, [L, navigate, setWs, toast]);
+
+  // One-time non-destructive seeding of the 5 QA managed projects so the user can inspect them immediately
+  useEffect(() => {
+    const SEED_KEY = 'arkan_qa5_seeded_v1';
+    try {
+      if (localStorage.getItem(SEED_KEY) === '1') return;
+      localStorage.setItem(SEED_KEY, '1');
+    } catch {
+      return;
+    }
+    let cancelled = false;
+    Promise.all(QA_DEMO_KEYS.map((k) => loadDemoProject(k)))
+      .then((loaded) => {
+        if (cancelled) return;
+        setWs((prev) => {
+          const existingIds = new Set(prev.projects.map((p) => p.id));
+          const toAdd = loaded.filter((item) => !existingIds.has(item.project.id));
+          if (toAdd.length === 0) return prev;
+          let partners = prev.partners;
+          for (const item of toAdd) {
+            partners = mergePartnerDirectories(partners, item.partners);
+          }
+          const onlyPlaceholder =
+            prev.projects.length === 1 && isUntouchedPlaceholder(prev.projects[0]);
+          const base = onlyPlaceholder ? [] : prev.projects;
+          const nextProjects = [...base, ...toAdd.map((item) => item.project)];
+          return {
+            ...prev,
+            partners,
+            projects: nextProjects,
+            activeId: onlyPlaceholder ? loaded[0].project.id : prev.activeId,
+          };
+        });
+      })
+      .catch(() => {
+        try {
+          localStorage.removeItem(SEED_KEY);
+        } catch {
+          // ignore
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setWs]);
+
   const switchProject = (id: string) => {
     setWs((prev) => ({ ...prev, activeId: id }));
     setMobileNavOpen(false);
@@ -2874,8 +3132,10 @@ function MainApp({
               onOpenStudio={setStudioRequest}
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               onUpdateProjectInfo={handleUpdateProjectInfo}
+              onAddVatRemittance={handleAddVatRemittance}
+              onDeleteVatRemittance={handleDeleteVatRemittance}
               onCreateFirstProject={isUntouchedPlaceholder(activeProject) ? openNewProjectModal : undefined}
-              onOpenDemo={() => void handleOpenDemoProject('simple', false)}
+              onOpenDemo={() => void handleOpenDemoProject('commercial20m', false)}
             />
           )}
           {activeTab === 'boq' && (
@@ -2891,6 +3151,9 @@ function MainApp({
               onBulkAssign={handleBulkAssign}
               onCreateModuleReport={handleCreateModuleReport}
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
+              onSaveVariationOrder={handleSaveVariationOrder}
+              onDeleteVariationOrder={handleDeleteVariationOrder}
+              onApplyVariationOrder={handleApplyVariationOrder}
               initialAction={pendingAction?.tab === 'boq' ? pendingAction : null}
               onConsumeAction={() => setPendingAction(null)}
             />
@@ -2958,6 +3221,9 @@ function MainApp({
               onAddExpense={handleAddExpense}
               onUpdateExpense={handleUpdateExpense}
               onDeleteExpense={handleDeleteExpense}
+              onAddDirectExpense={handleAddDirectExpense}
+              onUpdateDirectExpense={handleUpdateDirectExpense}
+              onDeleteDirectExpense={handleDeleteDirectExpense}
               onSaveSupervisor={handleSaveSupervisor}
               onClearSupervisor={handleClearSupervisor}
               onNavigate={(tab) => navigate(tab)}
@@ -3042,6 +3308,11 @@ function MainApp({
               }))}
               onOpenDemo={(key) => void handleOpenDemoProject(key as DemoKey, false)}
               onResetDemo={(key) => void handleOpenDemoProject(key as DemoKey, true)}
+              onOpenAllQaDemos={
+                QA_DEMO_KEYS.some((k) => !ws.projects.some((p) => p.id === DEMOS[k].id))
+                  ? () => void handleOpenAllQaDemos()
+                  : undefined
+              }
             />
           )}
         </main>

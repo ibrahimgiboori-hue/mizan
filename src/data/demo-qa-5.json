@@ -1,0 +1,1849 @@
+{
+  "state": {
+    "projectInfo": {
+      "projectNameAr": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض",
+      "projectNameEn": "QA Project 5: Arkan Café & Bakery Fit-Out — Riyadh",
+      "clientName": "شركة أركان للضيافة والمقاهي",
+      "location": "الرياض — حي حطين",
+      "quotationRef": "QA5-2026-005",
+      "startDate": "2026-05-01",
+      "siteSupervisor": "م. عبدالرحمن العتيبي",
+      "currency": "SAR",
+      "vatRate": 0.15,
+      "companyNameAr": "مؤسسة اركان المكان",
+      "companyNameEn": "Arkan Al Makan Est.",
+      "projectMode": "Supply & Install",
+      "projectStatus": "completed",
+      "contractTerms": {
+        "clientRetentionPct": 5,
+        "advanceReceivedInclVat": 97750,
+        "advanceReceivedDate": "2026-05-03",
+        "advanceRecoveryPct": 10,
+        "subcontractorRetentionPct": 0,
+        "retentionReleased": true
+      },
+      "budgetPolicy": {
+        "minProfitPct": 22,
+        "maxTotalCostPct": 78,
+        "materialsCapPct": 33,
+        "laborCapPct": 32,
+        "equipmentCapPct": 3,
+        "pettyCashCapPct": 3,
+        "overheadCapPct": 7,
+        "otherCapPct": 0,
+        "approvedAt": "2026-05-01T09:00:00.000Z"
+      }
+    },
+    "boqItems": [
+      {
+        "id": "qa5-b1",
+        "itemCode": "CF-01",
+        "descriptionAr": "أعمال التجهيز المعماري والواجهات الزجاجية",
+        "descriptionEn": "Architectural Prep & Glass Facade",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 220000,
+        "laborUnitRate": 60000,
+        "laborSubcontractorName": "مقاولات رواق للديكور الداخلي",
+        "primarySupplierName": "شركة النور للإنارة والزجاج والمعدات",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa5-b2",
+        "itemCode": "CF-02",
+        "descriptionAr": "تكسية الجدران بالرخام والخشب الطبيعي وكاونتر الباريستا",
+        "descriptionEn": "Marble & Wood Cladding + Barista Counter",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 260000,
+        "laborUnitRate": 72000,
+        "laborSubcontractorName": "مقاولات رواق للديكور الداخلي",
+        "primarySupplierName": "مؤسسة الفخامة للرخام والأخشاب",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa5-b3",
+        "itemCode": "CF-03",
+        "descriptionAr": "تأسيسات كهرباء مطبخ المخبز والشفط والتكييف",
+        "descriptionEn": "Bakery Kitchen MEP, Exhaust & HVAC",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 210000,
+        "laborUnitRate": 64000,
+        "laborSubcontractorName": "مؤسسة المسار الكهروميكانيكي",
+        "primarySupplierName": "شركة النور للإنارة والزجاج والمعدات",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa5-b4",
+        "itemCode": "CF-04",
+        "descriptionAr": "مصنعية تركيب الجلسات الخارجية والمظلات",
+        "descriptionEn": "Outdoor Seating & Pergola Installation (Labor)",
+        "scopeType": "Labor Only",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 90000,
+        "laborUnitRate": 52000,
+        "laborSubcontractorName": "مقاولات رواق للديكور الداخلي",
+        "primarySupplierName": "",
+        "pettyCashUnitAllowance": 0
+      },
+      {
+        "id": "qa5-b5",
+        "itemCode": "VO-01",
+        "descriptionAr": "أمر تغيير: لوحة خارجية مضيئة ونظام صوتي متكامل",
+        "descriptionEn": "VO: Illuminated Signage & Audio System",
+        "scopeType": "Supply & Install",
+        "unit": "مقطوعية",
+        "contractQty": 1,
+        "sellRateExclVat": 70000,
+        "laborUnitRate": 18000,
+        "laborSubcontractorName": "مؤسسة المسار الكهروميكانيكي",
+        "primarySupplierName": "شركة النور للإنارة والزجاج والمعدات",
+        "pettyCashUnitAllowance": 0
+      }
+    ],
+    "materialRecipes": [
+      {
+        "id": "qa5-m1",
+        "boqItemId": "qa5-b1",
+        "materialName": "زجاج سيكوريت دبل 12 ملم وقطاعات ألمنيوم",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 80000,
+        "assignedSupplierName": "شركة النور للإنارة والزجاج والمعدات"
+      },
+      {
+        "id": "qa5-m2",
+        "boqItemId": "qa5-b2",
+        "materialName": "رخام كالاكاتا وخشب سنديان طبيعي",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 92000,
+        "assignedSupplierName": "مؤسسة الفخامة للرخام والأخشاب"
+      },
+      {
+        "id": "qa5-m3",
+        "boqItemId": "qa5-b3",
+        "materialName": "مداخن ستانلس ومراوح شفط ولوحات 3 فاز",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 68000,
+        "assignedSupplierName": "شركة النور للإنارة والزجاج والمعدات"
+      },
+      {
+        "id": "qa5-m4",
+        "boqItemId": "qa5-b5",
+        "materialName": "لوحة حروف بارزة LED وسماعات BOSE",
+        "unit": "مقطوعية",
+        "qtyPerBoqUnit": 1,
+        "approvedUnitPriceExclVat": 28000,
+        "assignedSupplierName": "شركة النور للإنارة والزجاج والمعدات"
+      }
+    ],
+    "supplyDeliveries": [
+      {
+        "id": "qa5-del1",
+        "date": "2026-05-28",
+        "boqItemId": "qa5-b1",
+        "materialId": "qa5-m1",
+        "supplierName": "شركة النور للإنارة والزجاج والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa5-rfq1",
+        "orderLineId": "qa5-pl1",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 79000,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa5-sp1",
+            "date": "2026-06-10",
+            "amountInclVat": 90850,
+            "note": "سداد الواجهة الزجاجية"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "qa5-del2",
+        "date": "2026-06-22",
+        "boqItemId": "qa5-b3",
+        "materialId": "qa5-m3",
+        "supplierName": "شركة النور للإنارة والزجاج والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa5-rfq1",
+        "orderLineId": "qa5-pl2",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 68000,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa5-sp2",
+            "date": "2026-07-05",
+            "amountInclVat": 78200,
+            "note": "سداد تجهيزات المخبز"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "qa5-del3",
+        "date": "2026-07-18",
+        "boqItemId": "qa5-b2",
+        "materialId": "qa5-m2",
+        "supplierName": "مؤسسة الفخامة للرخام والأخشاب",
+        "isAlternativeSupplier": false,
+        "orderId": "qa5-rfq2",
+        "orderLineId": "qa5-pl4",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 92000,
+        "paymentMethod": "Installments",
+        "payments": [
+          {
+            "id": "qa5-sp3",
+            "date": "2026-07-20",
+            "amountInclVat": 52900,
+            "note": "دفعة أولى رخام وأخشاب"
+          },
+          {
+            "id": "qa5-sp4",
+            "date": "2026-08-22",
+            "amountInclVat": 52900,
+            "note": "دفعة نهائية رخام وأخشاب"
+          }
+        ],
+        "notes": ""
+      },
+      {
+        "id": "qa5-del4",
+        "date": "2026-10-12",
+        "boqItemId": "qa5-b5",
+        "materialId": "qa5-m4",
+        "supplierName": "شركة النور للإنارة والزجاج والمعدات",
+        "isAlternativeSupplier": false,
+        "orderId": "qa5-rfq1",
+        "orderLineId": "qa5-pl3",
+        "deliveredQty": 1,
+        "actualUnitPriceExclVat": 28000,
+        "paymentMethod": "Single Payment",
+        "payments": [
+          {
+            "id": "qa5-sp5",
+            "date": "2026-10-25",
+            "amountInclVat": 32200,
+            "note": "سداد اللوحة والصوتيات"
+          }
+        ],
+        "notes": ""
+      }
+    ],
+    "procurementRequests": [
+      {
+        "id": "qa5-rfq1",
+        "requestNo": "RFQ-QA5-001",
+        "date": "2026-05-05",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "شركة النور للإنارة والزجاج والمعدات",
+            "date": "2026-05-05",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد الزجاج وتجهيزات المخبز واللوحة",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa5-pl1",
+            "boqItemId": "qa5-b1",
+            "materialId": "qa5-m1",
+            "qty": 1,
+            "specs": "عازل حراري",
+            "unitPriceExclVat": 80000
+          },
+          {
+            "id": "qa5-pl2",
+            "boqItemId": "qa5-b3",
+            "materialId": "qa5-m3",
+            "qty": 1,
+            "specs": "304 ستانلس",
+            "unitPriceExclVat": 68000
+          },
+          {
+            "id": "qa5-pl3",
+            "boqItemId": "qa5-b5",
+            "materialId": "qa5-m4",
+            "qty": 1,
+            "specs": "ضمان سنتين",
+            "unitPriceExclVat": 28000
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA5-001",
+          "date": "2026-05-08",
+          "supplierName": "شركة النور للإنارة والزجاج والمعدات",
+          "terms": "سداد خلال 15 يوماً",
+          "lines": [
+            {
+              "id": "qa5-pl1",
+              "boqItemId": "qa5-b1",
+              "materialId": "qa5-m1",
+              "qty": 1,
+              "specs": "عازل حراري",
+              "unitPriceExclVat": 80000
+            },
+            {
+              "id": "qa5-pl2",
+              "boqItemId": "qa5-b3",
+              "materialId": "qa5-m3",
+              "qty": 1,
+              "specs": "304 ستانلس",
+              "unitPriceExclVat": 68000
+            },
+            {
+              "id": "qa5-pl3",
+              "boqItemId": "qa5-b5",
+              "materialId": "qa5-m4",
+              "qty": 1,
+              "specs": "ضمان سنتين",
+              "unitPriceExclVat": 28000
+            }
+          ],
+          "closedDate": "2026-10-30"
+        }
+      },
+      {
+        "id": "qa5-rfq2",
+        "requestNo": "RFQ-QA5-002",
+        "date": "2026-05-10",
+        "revision": 1,
+        "withPrices": true,
+        "sentTo": [
+          {
+            "supplierName": "مؤسسة الفخامة للرخام والأخشاب",
+            "date": "2026-05-10",
+            "revision": 1
+          }
+        ],
+        "notes": "توريد رخام كالاكاتا وأخشاب السنديان",
+        "history": [],
+        "lines": [
+          {
+            "id": "qa5-pl4",
+            "boqItemId": "qa5-b2",
+            "materialId": "qa5-m2",
+            "qty": 1,
+            "specs": "إيطالي نخب أول",
+            "unitPriceExclVat": 92000
+          }
+        ],
+        "order": {
+          "orderNo": "PO-QA5-002",
+          "date": "2026-05-12",
+          "supplierName": "مؤسسة الفخامة للرخام والأخشاب",
+          "terms": "50% مقدم و50% عند التسليم",
+          "lines": [
+            {
+              "id": "qa5-pl4",
+              "boqItemId": "qa5-b2",
+              "materialId": "qa5-m2",
+              "qty": 1,
+              "specs": "إيطالي نخب أول",
+              "unitPriceExclVat": 92000
+            }
+          ],
+          "closedDate": "2026-08-25"
+        }
+      }
+    ],
+    "equipmentRentals": [
+      {
+        "id": "qa5-eq1",
+        "equipmentName": "رافعة مقصية كهربائية 10م لتركيب الواجهة واللوحة",
+        "lessorName": "شركة النور للإنارة والزجاج والمعدات",
+        "boqItemId": "qa5-b1",
+        "startDate": "2026-06-01",
+        "returnDate": "2026-06-20",
+        "rateType": "daily",
+        "rateExclVat": 800,
+        "payments": [
+          {
+            "id": "qa5-eqp1",
+            "date": "2026-06-25",
+            "amountInclVat": 18400,
+            "note": "سداد إيجار الرافعة المقصية"
+          }
+        ],
+        "notes": "أُعيدت بحالة سليمة"
+      }
+    ],
+    "progressMeasurements": [
+      {
+        "id": "qa5-pr1",
+        "date": "2026-06-25",
+        "boqItemId": "qa5-b1",
+        "subcontractorName": "مقاولات رواق للديكور الداخلي",
+        "phaseName": "المستخلص 1",
+        "newlyExecutedQty": 1,
+        "notes": "إتمام الواجهة الزجاجية والتجهيز 100%"
+      },
+      {
+        "id": "qa5-pr2",
+        "date": "2026-08-15",
+        "boqItemId": "qa5-b3",
+        "subcontractorName": "مؤسسة المسار الكهروميكانيكي",
+        "phaseName": "المستخلص 2",
+        "newlyExecutedQty": 1,
+        "notes": "إتمام تأسيسات المخبز والشفط 100%"
+      },
+      {
+        "id": "qa5-pr3",
+        "date": "2026-10-05",
+        "boqItemId": "qa5-b2",
+        "subcontractorName": "مقاولات رواق للديكور الداخلي",
+        "phaseName": "المستخلص 3",
+        "newlyExecutedQty": 1,
+        "notes": "إتمام الرخام والأخشاب وكاونتر الباريستا 100%"
+      },
+      {
+        "id": "qa5-pr4",
+        "date": "2026-11-20",
+        "boqItemId": "qa5-b4",
+        "subcontractorName": "مقاولات رواق للديكور الداخلي",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 1,
+        "notes": "تركيب الجلسات والمظلات 100%"
+      },
+      {
+        "id": "qa5-pr5",
+        "date": "2026-11-20",
+        "boqItemId": "qa5-b5",
+        "subcontractorName": "مؤسسة المسار الكهروميكانيكي",
+        "phaseName": "المستخلص الختامي",
+        "newlyExecutedQty": 1,
+        "notes": "تركيب اللوحة المضيئة والنظام الصوتي 100%"
+      }
+    ],
+    "pettyCashCustodies": [
+      {
+        "id": "qa5-c1",
+        "custodyRef": "PC-QA5-01",
+        "date": "2026-05-06",
+        "supervisorName": "م. عبدالرحمن العتيبي",
+        "issuedAmountInclVat": 25000,
+        "status": "Settled",
+        "settledAmountInclVat": 23000,
+        "carriedForwardAmountInclVat": 0,
+        "returnedAmountInclVat": 2000,
+        "settlementDate": "2026-11-30",
+        "notes": "عهدة مصاريف الموقع والضيافة والتشغيل"
+      }
+    ],
+    "pettyCashExpenses": [
+      {
+        "id": "qa5-pe1",
+        "custodyId": "qa5-c1",
+        "date": "2026-06-15",
+        "description": "أدوات تثبيت ومستهلكات ديكور",
+        "category": "مواد مساعدة",
+        "receiptRef": "R-501",
+        "amountExclVat": 10000,
+        "vatMode": "excl",
+        "notes": ""
+      },
+      {
+        "id": "qa5-pe2",
+        "custodyId": "qa5-c1",
+        "date": "2026-10-20",
+        "description": "تنظيف عميق وتلميع رخام وزجاج قبل الافتتاح",
+        "category": "مصاريف الموقع",
+        "receiptRef": "R-502",
+        "amountExclVat": 10000,
+        "vatMode": "excl",
+        "notes": ""
+      }
+    ],
+    "directExpenses": [
+      {
+        "id": "qa5-de1",
+        "date": "2026-05-31",
+        "description": "راتب مدير المشروع الميداني — مايو",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-501",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de2",
+        "date": "2026-06-30",
+        "description": "راتب مدير المشروع الميداني — يونيو",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-502",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de3",
+        "date": "2026-07-31",
+        "description": "راتب مدير المشروع الميداني — يوليو",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-503",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de4",
+        "date": "2026-08-31",
+        "description": "راتب مدير المشروع الميداني — أغسطس",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-504",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de5",
+        "date": "2026-09-30",
+        "description": "راتب مدير المشروع الميداني — سبتمبر",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-505",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de6",
+        "date": "2026-10-31",
+        "description": "راتب مدير المشروع الميداني — أكتوبر",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-506",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de7",
+        "date": "2026-11-30",
+        "description": "راتب مدير المشروع الميداني — نوفمبر",
+        "category": "رواتب المهندسين",
+        "payee": "م. عبدالرحمن العتيبي",
+        "receiptRef": "PAY-507",
+        "amountExclVat": 8500,
+        "vatMode": "none",
+        "notes": ""
+      },
+      {
+        "id": "qa5-de8",
+        "date": "2026-05-12",
+        "description": "رسوم بلدي ورخصة ديكور ومخطط دفاع مدني",
+        "category": "رسوم حكومية وتراخيص",
+        "payee": "منصة بلدي",
+        "receiptRef": "BAL-501",
+        "amountExclVat": 6500,
+        "vatMode": "none",
+        "notes": ""
+      }
+    ],
+    "vatRemittances": [
+      {
+        "id": "vat-qa5-2026-Q2",
+        "period": "2026-Q2",
+        "date": "2026-07-20",
+        "amount": 7500,
+        "reference": "SADAD-QA5-2026-Q2",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q2"
+      },
+      {
+        "id": "vat-qa5-2026-Q3",
+        "period": "2026-Q3",
+        "date": "2026-10-15",
+        "amount": 4950,
+        "reference": "SADAD-QA5-2026-Q3",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q3"
+      },
+      {
+        "id": "vat-qa5-2026-Q4",
+        "period": "2026-Q4",
+        "date": "2026-12-05",
+        "amount": 29700,
+        "reference": "SADAD-QA5-2026-Q4",
+        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q4"
+      }
+    ],
+    "variationOrders": [
+      {
+        "id": "qa5-vo1",
+        "voNo": "VO-01",
+        "date": "2026-09-10",
+        "title": "إضافة لوحة واجهة ثلاثية الأبعاد ونظام صوتي للمقهى",
+        "status": "approved",
+        "boqItemId": "qa5-b5",
+        "amountExclVat": 70000,
+        "appliedToBoq": true,
+        "notes": "معتمد من المالك قبل الافتتاح"
+      }
+    ],
+    "supervisors": [
+      {
+        "id": "supv-qa5-1",
+        "name": "م. عبدالرحمن العتيبي",
+        "mobile": "0545006001",
+        "roleTitle": "مدير مشروع ميداني",
+        "status": "cleared",
+        "joinedDate": "2026-05-01",
+        "clearanceDate": "2026-12-04",
+        "finalClearanceDate": "2026-12-04",
+        "clearanceStage": "final",
+        "returnedAmountInclVat": 2000,
+        "notes": "تم تسليم المقهى والمخبز بنجاح وإخلاء الطرف"
+      }
+    ],
+    "subcontractorPayments": [
+      {
+        "id": "qa5-subp1",
+        "date": "2026-07-01",
+        "subcontractorName": "مقاولات رواق للديكور الداخلي",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 69000,
+        "note": "سداد الواجهة"
+      },
+      {
+        "id": "qa5-subp2",
+        "date": "2026-10-12",
+        "subcontractorName": "مقاولات رواق للديكور الداخلي",
+        "phaseName": "المستخلص 3",
+        "amountInclVat": 82800,
+        "note": "سداد الرخام والكاونتر"
+      },
+      {
+        "id": "qa5-subp3",
+        "date": "2026-11-26",
+        "subcontractorName": "مقاولات رواق للديكور الداخلي",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 59800,
+        "note": "سداد الجلسات الخارجية"
+      },
+      {
+        "id": "qa5-subp4",
+        "date": "2026-08-22",
+        "subcontractorName": "مؤسسة المسار الكهروميكانيكي",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 73600,
+        "note": "سداد تجهيزات المخبز"
+      },
+      {
+        "id": "qa5-subp5",
+        "date": "2026-11-26",
+        "subcontractorName": "مؤسسة المسار الكهروميكانيكي",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 20700,
+        "note": "سداد اللوحة والصوتيات"
+      }
+    ],
+    "clientReceipts": [
+      {
+        "id": "qa5-cr1",
+        "date": "2026-06-29",
+        "phaseName": "المستخلص 1",
+        "amountInclVat": 215050,
+        "note": "تحصيل المستخلص 1"
+      },
+      {
+        "id": "qa5-cr2",
+        "date": "2026-08-20",
+        "phaseName": "المستخلص 2",
+        "amountInclVat": 205275,
+        "note": "تحصيل المستخلص 2"
+      },
+      {
+        "id": "qa5-cr3",
+        "date": "2026-10-10",
+        "phaseName": "المستخلص 3",
+        "amountInclVat": 254150,
+        "note": "تحصيل المستخلص 3"
+      },
+      {
+        "id": "qa5-cr4",
+        "date": "2026-11-24",
+        "phaseName": "المستخلص الختامي",
+        "amountInclVat": 156400,
+        "note": "تحصيل المستخلص الختامي"
+      },
+      {
+        "id": "qa5-cr5",
+        "date": "2026-12-03",
+        "amountInclVat": 48875,
+        "note": "تحصيل الإفراج عن محتجز الضمان 5%"
+      }
+    ],
+    "projectPartnerNames": {
+      "subcontractors": [
+        "مقاولات رواق للديكور الداخلي",
+        "مؤسسة المسار الكهروميكانيكي"
+      ],
+      "suppliers": [
+        "مؤسسة الفخامة للرخام والأخشاب",
+        "شركة النور للإنارة والزجاج والمعدات"
+      ]
+    },
+    "partners": [
+      {
+        "id": "p-qa5-sup1",
+        "name": "مؤسسة الفخامة للرخام والأخشاب",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0505556601"
+      },
+      {
+        "id": "p-qa5-sup2",
+        "name": "شركة النور للإنارة والزجاج والمعدات",
+        "role": "supplier",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0505556602"
+      },
+      {
+        "id": "p-qa5-sub1",
+        "name": "مقاولات رواق للديكور الداخلي",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0555556603"
+      },
+      {
+        "id": "p-qa5-sub2",
+        "name": "مؤسسة المسار الكهروميكانيكي",
+        "role": "subcontractor",
+        "entityType": "company",
+        "vatRegistered": true,
+        "contactPersonPhone": "0555556604"
+      }
+    ],
+    "companyProfile": {
+      "tradeNameAr": "مؤسسة اركان المكان",
+      "tradeNameEn": "Arkan Al Makan Est.",
+      "companyCode": "ARK",
+      "crNumber": "7042008503",
+      "vatNumber": "",
+      "nationalAddress": "",
+      "generalManager": "",
+      "bankName": "مصرف الراجحي",
+      "beneficiaryName": "مؤسسة اركان المكان",
+      "accountNumber": "344000010006080596653",
+      "iban": "SA7180000344608010596653"
+    }
+  },
+  "generatedReports": [
+    {
+      "id": "doc-1796461852681-xu3g",
+      "refNumber": "RPT-QA5-001",
+      "kind": "executive_summary",
+      "category": "report",
+      "sourceTab": "overview",
+      "createdAt": "2026-12-05T09:10:52.681Z",
+      "issueDate": "2026-12-05",
+      "lang": "ar",
+      "title": "التقرير التنفيذي الشامل للمشروع",
+      "subtitle": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض · QA5-2026-005 · شركة أركان للضيافة والمقاهي",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض",
+      "quotationRef": "QA5-2026-005",
+      "senderName": "مؤسسة اركان المكان",
+      "recipientName": "شركة أركان للضيافة والمقاهي",
+      "kpis": [
+        {
+          "label": "إجمالي العقد",
+          "value": "977,500.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "127,500.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "850,000.00 SAR"
+            }
+          ]
+        },
+        {
+          "label": "إجمالي التكاليف الفعلية",
+          "value": "730,250.00 SAR",
+          "lines": [
+            {
+              "label": "ضريبة القيمة المضافة",
+              "value": "95,250.00 SAR"
+            },
+            {
+              "label": "بدون الضريبة",
+              "value": "635,000.00 SAR"
+            }
+          ],
+          "tone": "default"
+        },
+        {
+          "label": "نسبة الإنجاز حتى تاريخه",
+          "value": "100%",
+          "tone": "teal"
+        },
+        {
+          "label": "صافي الهامش الفعلي",
+          "value": "215,000.00 SAR",
+          "lines": [
+            {
+              "label": "نسبة صافي الهامش",
+              "value": "25.29%"
+            },
+            {
+              "label": "فائض تكاليف محرّر",
+              "value": "+28,000.00 SAR"
+            }
+          ],
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تسوية الميزانية والتكاليف الفعلية (مشروع مغلق)",
+          "columns": [
+            {
+              "key": "bucket",
+              "label": "بند التكلفة",
+              "align": "start"
+            },
+            {
+              "key": "budget",
+              "label": "المخصص بالميزانية",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "actual",
+              "label": "المسجل / الفعلي",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "reserved",
+              "label": "الفائض المحرّر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "overrun",
+              "label": "التجاوز",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "bucket": "المواد والتوريدات",
+              "budget": 280500,
+              "actual": 267000,
+              "reserved": 13500,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصنعية والمقاولين",
+              "budget": 272000,
+              "actual": 266000,
+              "reserved": 6000,
+              "overrun": 0
+            },
+            {
+              "bucket": "تأجير المعدات",
+              "budget": 25500,
+              "actual": 16000,
+              "reserved": 9500,
+              "overrun": 0
+            },
+            {
+              "bucket": "العهد التشغيلية",
+              "budget": 25500,
+              "actual": 20000,
+              "reserved": 5500,
+              "overrun": 0
+            },
+            {
+              "bucket": "المصاريف الإدارية والرواتب",
+              "budget": 59500,
+              "actual": 66000,
+              "reserved": 0,
+              "overrun": 6500
+            }
+          ],
+          "totalsRow": {
+            "bucket": "إجمالي التكاليف",
+            "budget": 663000,
+            "actual": 635000,
+            "reserved": 28000,
+            "overrun": 6500
+          }
+        },
+        {
+          "title": "ملخص بنود العقد والتكلفة المباشرة والإنجاز",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "الوصف",
+              "align": "start"
+            },
+            {
+              "key": "sell",
+              "label": "قيمة العقد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "cost",
+              "label": "التكلفة المباشرة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "profit",
+              "label": "فائض البند المباشر",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            }
+          ],
+          "rows": [
+            {
+              "code": "CF-01",
+              "desc": "أعمال التجهيز المعماري والواجهات الزجاجية",
+              "sell": 220000,
+              "cost": 140000,
+              "profit": 80000,
+              "pct": 100
+            },
+            {
+              "code": "CF-02",
+              "desc": "تكسية الجدران بالرخام والخشب الطبيعي وكاونتر الباريستا",
+              "sell": 260000,
+              "cost": 164000,
+              "profit": 96000,
+              "pct": 100
+            },
+            {
+              "code": "CF-03",
+              "desc": "تأسيسات كهرباء مطبخ المخبز والشفط والتكييف",
+              "sell": 210000,
+              "cost": 132000,
+              "profit": 78000,
+              "pct": 100
+            },
+            {
+              "code": "CF-04",
+              "desc": "مصنعية تركيب الجلسات الخارجية والمظلات",
+              "sell": 90000,
+              "cost": 52000,
+              "profit": 38000,
+              "pct": 100
+            },
+            {
+              "code": "VO-01",
+              "desc": "أمر تغيير: لوحة خارجية مضيئة ونظام صوتي متكامل",
+              "sell": 70000,
+              "cost": 46000,
+              "profit": 24000,
+              "pct": 100
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي",
+            "sell": 850000,
+            "cost": 534000,
+            "profit": 316000,
+            "pct": 100
+          }
+        }
+      ],
+      "grandTotalValue": 977500,
+      "grandTotalLabel": "إجمالي قيمة العقد",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852682-4da8",
+      "refNumber": "RPT-QA5-002",
+      "kind": "petty_cash_report",
+      "category": "report",
+      "sourceTab": "pettyCash",
+      "createdAt": "2026-12-05T09:10:52.682Z",
+      "issueDate": "2026-12-05",
+      "lang": "ar",
+      "title": "تقرير العهد والمصروفات المباشرة وتصفيات المشرفين",
+      "subtitle": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض · QA5-2026-005",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض",
+      "quotationRef": "QA5-2026-005",
+      "senderName": "مؤسسة اركان المكان",
+      "kpis": [
+        {
+          "label": "إجمالي العهد المصدرة",
+          "value": "25,000.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "مصروفات العهد",
+          "value": "23,000.00 SAR"
+        },
+        {
+          "label": "المصاريف المباشرة والإدارية",
+          "value": "66,000.00 SAR"
+        },
+        {
+          "label": "الرصيد النشط / المرحّل",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "سجل العهد المصدرة",
+          "columns": [
+            {
+              "key": "ref",
+              "label": "رقم العهدة",
+              "align": "start"
+            },
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "sup",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "قيمة العهدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "ref": "PC-QA5-01",
+              "date": "2026-05-06",
+              "sup": "م. عبدالرحمن العتيبي",
+              "issued": 25000,
+              "spent": 23000,
+              "status": "مصفاة",
+              "notes": "عهدة مصاريف الموقع والضيافة والتشغيل"
+            }
+          ],
+          "totalsRow": {
+            "ref": "الإجمالي",
+            "issued": 25000,
+            "spent": 23000
+          }
+        },
+        {
+          "title": "تفصيل المصروفات النثرية",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "custRef",
+              "label": "العهدة",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "الإيصال",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-06-15",
+              "custRef": "PC-QA5-01",
+              "desc": "أدوات تثبيت ومستهلكات ديكور",
+              "cat": "مواد مساعدة",
+              "receipt": "R-501",
+              "excl": 10000,
+              "incl": 11500
+            },
+            {
+              "date": "2026-10-20",
+              "custRef": "PC-QA5-01",
+              "desc": "تنظيف عميق وتلميع رخام وزجاج قبل الافتتاح",
+              "cat": "مصاريف الموقع",
+              "receipt": "R-502",
+              "excl": 10000,
+              "incl": 11500
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 20000,
+            "incl": 23000
+          }
+        },
+        {
+          "title": "سجل المشرفين وتصفيات العهد",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المشرف",
+              "align": "start"
+            },
+            {
+              "key": "status",
+              "label": "الحالة",
+              "align": "center"
+            },
+            {
+              "key": "joined",
+              "label": "تاريخ التعيين",
+              "align": "start"
+            },
+            {
+              "key": "cleared",
+              "label": "تاريخ التصفية",
+              "align": "start"
+            },
+            {
+              "key": "issued",
+              "label": "إجمالي العهد",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "spent",
+              "label": "المصروف",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "notes",
+              "label": "ملاحظات",
+              "align": "start"
+            }
+          ],
+          "rows": [
+            {
+              "name": "م. عبدالرحمن العتيبي",
+              "status": "تم إخلاء الطرف نهائياً",
+              "joined": "2026-05-01",
+              "cleared": "2026-12-04",
+              "issued": 25000,
+              "spent": 23000,
+              "notes": "تم تسليم المقهى والمخبز بنجاح وإخلاء الطرف"
+            }
+          ]
+        },
+        {
+          "title": "المصاريف المباشرة والإدارية والرواتب",
+          "columns": [
+            {
+              "key": "date",
+              "label": "التاريخ",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "البيان",
+              "align": "start"
+            },
+            {
+              "key": "cat",
+              "label": "التصنيف",
+              "align": "start"
+            },
+            {
+              "key": "payee",
+              "label": "المستفيد",
+              "align": "start"
+            },
+            {
+              "key": "receipt",
+              "label": "المرجع",
+              "align": "start"
+            },
+            {
+              "key": "excl",
+              "label": "قبل الضريبة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "incl",
+              "label": "الإجمالي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "date": "2026-05-31",
+              "desc": "راتب مدير المشروع الميداني — مايو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-501",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-06-30",
+              "desc": "راتب مدير المشروع الميداني — يونيو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-502",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-07-31",
+              "desc": "راتب مدير المشروع الميداني — يوليو",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-503",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-08-31",
+              "desc": "راتب مدير المشروع الميداني — أغسطس",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-504",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-09-30",
+              "desc": "راتب مدير المشروع الميداني — سبتمبر",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-505",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-10-31",
+              "desc": "راتب مدير المشروع الميداني — أكتوبر",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-506",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-11-30",
+              "desc": "راتب مدير المشروع الميداني — نوفمبر",
+              "cat": "رواتب المهندسين",
+              "payee": "م. عبدالرحمن العتيبي",
+              "receipt": "PAY-507",
+              "excl": 8500,
+              "incl": 8500
+            },
+            {
+              "date": "2026-05-12",
+              "desc": "رسوم بلدي ورخصة ديكور ومخطط دفاع مدني",
+              "cat": "رسوم حكومية وتراخيص",
+              "payee": "منصة بلدي",
+              "receipt": "BAL-501",
+              "excl": 6500,
+              "incl": 6500
+            }
+          ],
+          "totalsRow": {
+            "date": "الإجمالي",
+            "excl": 66000,
+            "incl": 66000
+          }
+        }
+      ],
+      "grandTotalValue": 89000,
+      "grandTotalLabel": "إجمالي المصروفات (العهد + المباشرة)",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      }
+    },
+    {
+      "id": "doc-1796461852684-xe9e",
+      "refNumber": "RPT-QA5-003",
+      "kind": "accounts_summary",
+      "category": "report",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.684Z",
+      "issueDate": "2026-12-05",
+      "lang": "ar",
+      "title": "ملخص حسابات المالك والمقاولين والموردين",
+      "subtitle": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض · QA5-2026-005",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض",
+      "quotationRef": "QA5-2026-005",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "kpis": [
+        {
+          "label": "المحصّل من المالك",
+          "value": "879,750.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم المقاولين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "ذمم الموردين المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        },
+        {
+          "label": "إجمالي الالتزامات المتبقية",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "تحصيلات المالك والمستخلصات",
+          "columns": [
+            {
+              "key": "phase",
+              "label": "المستخلص",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "قيمة المستخلص",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "collected",
+              "label": "المحصّل",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "remaining",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "phase": "المستخلص 1",
+              "billed": 215050,
+              "collected": 215050,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص 2",
+              "billed": 205275,
+              "collected": 205275,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص 3",
+              "billed": 254150,
+              "collected": 254150,
+              "remaining": 0
+            },
+            {
+              "phase": "المستخلص الختامي",
+              "billed": 156400,
+              "collected": 156400,
+              "remaining": 0
+            },
+            {
+              "phase": "المحتجزات",
+              "billed": 48875,
+              "collected": 48875,
+              "remaining": 0
+            }
+          ],
+          "totalsRow": {
+            "phase": "الإجمالي",
+            "billed": 879750,
+            "collected": 879750,
+            "remaining": 0
+          }
+        },
+        {
+          "title": "أرصدة مقاولي الباطن",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المقاول",
+              "align": "start"
+            },
+            {
+              "key": "earned",
+              "label": "المستحق",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مقاولات رواق للديكور الداخلي",
+              "earned": 211600,
+              "paid": 211600,
+              "balance": 0
+            },
+            {
+              "name": "مؤسسة المسار الكهروميكانيكي",
+              "earned": 94300,
+              "paid": 94300,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "earned": 305900,
+            "paid": 305900,
+            "balance": 0
+          }
+        },
+        {
+          "title": "أرصدة الموردين والمؤجّرين",
+          "columns": [
+            {
+              "key": "name",
+              "label": "المورد / المؤجّر",
+              "align": "start"
+            },
+            {
+              "key": "billed",
+              "label": "الفواتير",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "paid",
+              "label": "المدفوع",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "balance",
+              "label": "المتبقي",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "name": "مؤسسة الفخامة للرخام والأخشاب",
+              "billed": 105800,
+              "paid": 105800,
+              "balance": 0
+            },
+            {
+              "name": "شركة النور للإنارة والزجاج والمعدات",
+              "billed": 219650,
+              "paid": 219650,
+              "balance": 0
+            }
+          ],
+          "totalsRow": {
+            "name": "الإجمالي",
+            "billed": 325450,
+            "paid": 325450,
+            "balance": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "إجمالي الأرصدة المستحقة",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ],
+      "financialDirection": "internal"
+    },
+    {
+      "id": "doc-1796461852685-ezkx",
+      "refNumber": "CLM-QA5-004",
+      "kind": "client_claim",
+      "category": "letter",
+      "financialDirection": "receivable",
+      "sourceTab": "accounts",
+      "createdAt": "2026-12-05T09:10:52.685Z",
+      "issueDate": "2026-12-05",
+      "lang": "ar",
+      "title": "خطاب مطالبة مالية — مستخلص تراكمي (الدفعة السادسة)",
+      "subtitle": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض · العقد QA5-2026-005 · حتى تاريخه · الدفعة السادسة",
+      "currency": "SAR",
+      "projectName": "مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض",
+      "quotationRef": "QA5-2026-005",
+      "senderName": "مؤسسة اركان المكان",
+      "companyDetails": {
+        "tradeName": "مؤسسة اركان المكان",
+        "crNumber": "7042008503"
+      },
+      "paymentBankDetails": {
+        "bankName": "مصرف الراجحي",
+        "beneficiaryName": "مؤسسة اركان المكان",
+        "accountNumber": "344000010006080596653",
+        "iban": "SA71 8000 0344 6080 1059 6653",
+        "transferRef": "CLM-QA5-004"
+      },
+      "recipientName": "شركة أركان للضيافة والمقاهي",
+      "recipientMeta": "الرياض — حي حطين",
+      "claimMode": "cumulative",
+      "claimNumber": "CLM-QA5-004",
+      "phaseLabel": "تراكمي — الدفعة السادسة",
+      "letterSalutation": "السادة / شركة أركان للضيافة والمقاهي المحترمين",
+      "letterIntro": "تحية طيبة وبعد،،، نرفع لسعادتكم مطالبة «الدفعة السادسة» من المستخلص التراكمي للأعمال المنفذة حتى تاريخ 2026-12-05 بمشروع «مشروع تجربة 5: إنشاء وتجهيز مقهى ومخبز أركان — الرياض» وفق العقد رقم (QA5-2026-005) بعد خصم الدفعات المحصّلة سابقاً (879,750.00 SAR)، ونأمل اعتماد صرف صافي المتبقي وقدره 0.00 SAR.",
+      "letterClosing": "وتفضلوا بقبول فائق الاحترام والتقدير،،،",
+      "kpis": [
+        {
+          "label": "قيمة العقد شامل الضريبة",
+          "value": "977,500.00 SAR",
+          "subValue": "قبل الضريبة 850,000.00 SAR"
+        },
+        {
+          "label": "الإنجاز التراكمي",
+          "value": "100%",
+          "subValue": "977,500.00 SAR",
+          "tone": "teal"
+        },
+        {
+          "label": "المحصّل سابقاً",
+          "value": "879,750.00 SAR",
+          "subValue": "5 دفعة"
+        },
+        {
+          "label": "صافي المتبقي — الدفعة السادسة",
+          "value": "0.00 SAR",
+          "tone": "emerald"
+        }
+      ],
+      "tables": [
+        {
+          "title": "حصر الأعمال المنفذة بأسعار العقد (شاملة الضريبة)",
+          "columns": [
+            {
+              "key": "code",
+              "label": "البند",
+              "align": "start"
+            },
+            {
+              "key": "desc",
+              "label": "بيان الأعمال",
+              "align": "start"
+            },
+            {
+              "key": "unit",
+              "label": "الوحدة",
+              "align": "center"
+            },
+            {
+              "key": "contractQty",
+              "label": "كمية العقد",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "cumQty",
+              "label": "المنفذ التراكمي",
+              "align": "end",
+              "format": "number"
+            },
+            {
+              "key": "pct",
+              "label": "الإنجاز %",
+              "align": "end",
+              "format": "percent"
+            },
+            {
+              "key": "rate",
+              "label": "سعر الوحدة",
+              "align": "end",
+              "format": "currency"
+            },
+            {
+              "key": "claimExcl",
+              "label": "القيمة",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "code": "CF-01",
+              "desc": "أعمال التجهيز المعماري والواجهات الزجاجية",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 253000,
+              "claimExcl": 253000
+            },
+            {
+              "code": "CF-02",
+              "desc": "تكسية الجدران بالرخام والخشب الطبيعي وكاونتر الباريستا",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 299000,
+              "claimExcl": 299000
+            },
+            {
+              "code": "CF-03",
+              "desc": "تأسيسات كهرباء مطبخ المخبز والشفط والتكييف",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 241500,
+              "claimExcl": 241500
+            },
+            {
+              "code": "CF-04",
+              "desc": "مصنعية تركيب الجلسات الخارجية والمظلات",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 103500,
+              "claimExcl": 103500
+            },
+            {
+              "code": "VO-01",
+              "desc": "أمر تغيير: لوحة خارجية مضيئة ونظام صوتي متكامل",
+              "unit": "مقطوعية",
+              "contractQty": 1,
+              "prevQty": 0,
+              "currentQty": 1,
+              "cumQty": 1,
+              "pct": 100,
+              "rate": 80500,
+              "claimExcl": 80500
+            }
+          ],
+          "totalsRow": {
+            "code": "الإجمالي شامل الضريبة",
+            "desc": "",
+            "claimExcl": 977500
+          }
+        },
+        {
+          "title": "ملخص المطالبة المالية",
+          "columns": [
+            {
+              "key": "item",
+              "label": "البيان المالي",
+              "align": "start"
+            },
+            {
+              "key": "amount",
+              "label": "القيمة (SAR)",
+              "align": "end",
+              "format": "currency"
+            }
+          ],
+          "rows": [
+            {
+              "item": "إجمالي قيمة الأعمال المنفذة (قبل الضريبة)",
+              "amount": 850000
+            },
+            {
+              "item": "ضريبة القيمة المضافة (15%)",
+              "amount": 127500
+            },
+            {
+              "item": "الإجمالي شامل الضريبة",
+              "amount": 977500
+            },
+            {
+              "item": "يُخصم: استرداد الدفعة المقدمة (10%)",
+              "amount": -97750
+            },
+            {
+              "item": "يُخصم: الدفعات المحصّلة سابقاً (5 دفعة)",
+              "amount": -879750
+            }
+          ],
+          "totalsRow": {
+            "item": "صافي المتبقي المستحق للصرف (الدفعة السادسة)",
+            "amount": 0
+          }
+        }
+      ],
+      "grandTotalValue": 0,
+      "grandTotalLabel": "صافي المستحق — الدفعة السادسة",
+      "amountInWords": "فقط صفر ريال سعودي لا غير",
+      "signatures": [
+        {
+          "role": "إعداد المهندس / حصر الكميات"
+        },
+        {
+          "role": "مراجعة الإدارة المالية"
+        },
+        {
+          "role": "الاعتماد والختم الرسمي"
+        }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "id": "p-qa5-sup1",
+      "name": "مؤسسة الفخامة للرخام والأخشاب",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0505556601"
+    },
+    {
+      "id": "p-qa5-sup2",
+      "name": "شركة النور للإنارة والزجاج والمعدات",
+      "role": "supplier",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0505556602"
+    },
+    {
+      "id": "p-qa5-sub1",
+      "name": "مقاولات رواق للديكور الداخلي",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0555556603"
+    },
+    {
+      "id": "p-qa5-sub2",
+      "name": "مؤسسة المسار الكهروميكانيكي",
+      "role": "subcontractor",
+      "entityType": "company",
+      "vatRegistered": true,
+      "contactPersonPhone": "0555556604"
+    }
+  ]
+}

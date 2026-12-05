@@ -1,7 +1,7 @@
 import { AlertActionTarget, ProjectState } from '../types';
 import { todayLocal } from './date';
 import { computeAllBoqMetrics, computeEquipmentRentalMetrics, computeSupplyMetrics, isBudgetApproved } from './calculations';
-import { computeContractorSettlementSummary } from './settlementLedger';
+import { computeClientCollectionsSummary, computeContractorSettlementSummary } from './settlementLedger';
 import { computeProcurementPositions, isOrderOpen } from './procurement';
 
 /**
@@ -23,10 +23,13 @@ export type WorkflowStepId =
   | 'custody';
 
 export type WorkflowAction =
+  | 'set_budget'
+  | 'variation_order'
   | 'assign_partners'
   | 'add_material'
   | 'create_request'
   | 'record_supply'
+  | 'rent_equipment'
   | 'log_progress'
   | 'pay_contractor'
   | 'client_receipt'
@@ -54,10 +57,13 @@ export interface WorkflowGateResult {
 
 /** Ordered prerequisites, earliest first. The nearest missing one (last in list) is reported. */
 const ACTION_PREREQS: Record<Exclude<WorkflowAction, 'close_project'>, WorkflowStepId[]> = {
+  set_budget: ['boq'],
+  variation_order: ['boq', 'budget'],
   assign_partners: ['boq', 'budget'],
   add_material: ['supply_item', 'budget'],
   create_request: ['supply_item', 'budget', 'materials'],
   record_supply: ['supply_item', 'budget', 'materials', 'order'],
+  rent_equipment: ['boq', 'budget'],
   log_progress: ['boq', 'budget', 'subcontractor'],
   pay_contractor: ['boq', 'subcontractor', 'progress'],
   client_receipt: ['boq', 'progress'],
@@ -278,13 +284,26 @@ function nearestMissing(
 /** First unfinished item before closing (one at a time). */
 function nextCloseCheck(state: ProjectState): WorkflowStepStatus | undefined {
   const unfinished = computeAllBoqMetrics(state).filter((m) => m.remainingQty > 0.001).length;
+  const positions = computeProcurementPositions(state);
+  const openOrders = positions.filter(isOrderOpen).length;
+  const pendingReplacements = positions.reduce(
+    (s, p) => s + p.lines.filter((l) => l.awaitingReplacementQty > 0.001).length,
+    0
+  );
   const activeRentals = computeEquipmentRentalMetrics(state).filter((r) => r.isActive).length;
   const openCustodies = state.pettyCashCustodies.filter((c) => c.status !== 'Settled').length;
   const unpaid =
     computeSupplyMetrics(state).filter((s) => s.remainingBalanceInclVat > 0.01).length +
     computeEquipmentRentalMetrics(state).filter((r) => r.remainingBalanceInclVat > 0.01).length;
   const contractorNames = [...new Set(state.progressMeasurements.map((p) => p.subcontractorName.trim()).filter(Boolean))];
-  const contractorsDue = contractorNames.filter((n) => computeContractorSettlementSummary(state, n).netBalanceInclVat > 0.01).length;
+  const contractorSummaries = contractorNames.map((n) => computeContractorSettlementSummary(state, n));
+  const contractorsDue = contractorSummaries.filter((s) => s.netBalanceInclVat > 0.01).length;
+  const client = computeClientCollectionsSummary(state);
+  const terms = state.projectInfo.contractTerms;
+  const hasHeldRetention =
+    !terms?.retentionReleased &&
+    (client.totalRetentionInclVat > 0.01 ||
+      contractorSummaries.some((s) => s.totalRetentionInclVat > 0.01));
   const checks: WorkflowStepStatus[] = [
     {
       id: 'check',
@@ -292,6 +311,20 @@ function nextCloseCheck(state: ProjectState): WorkflowStepStatus | undefined {
       missingAr: `يوجد ${unfinished} بند لم يكتمل تنفيذه.`,
       missingEn: `${unfinished} item(s) are not fully executed.`,
       fix: { tab: 'progress', intent: 'log_progress', actionLabelAr: 'الإنجاز', actionLabelEn: 'Progress' },
+    },
+    {
+      id: 'check',
+      done: pendingReplacements === 0,
+      missingAr: `يوجد ${pendingReplacements} مادة مرفوضة لم يُورَّد بديلها بعد.`,
+      missingEn: `${pendingReplacements} rejected material line(s) are still awaiting replacement.`,
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'أوامر التوريد', actionLabelEn: 'Supply orders' },
+    },
+    {
+      id: 'check',
+      done: openOrders === 0,
+      missingAr: `يوجد ${openOrders} أمر توريد مفتوح لم يُغلق.`,
+      missingEn: `${openOrders} supply order(s) are still open.`,
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'أوامر التوريد', actionLabelEn: 'Supply orders' },
     },
     {
       id: 'check',
@@ -320,6 +353,20 @@ function nextCloseCheck(state: ProjectState): WorkflowStepStatus | undefined {
       missingAr: `يوجد ${contractorsDue} مقاول باطن له مستحقات غير مسددة (بخلاف محتجزات الضمان).`,
       missingEn: `${contractorsDue} subcontractor(s) have unpaid dues (excluding retention).`,
       fix: { tab: 'accounts', intent: 'pay_contractor', partnerType: 'subcontractors', actionLabelAr: 'الحسابات', actionLabelEn: 'Accounts' },
+    },
+    {
+      id: 'check',
+      done: !hasHeldRetention,
+      missingAr: 'محتجزات الضمان لم يُفرج عنها بعد — فعّل الإفراج عن الضمان من شروط التعاقد.',
+      missingEn: 'Warranty retention has not been released yet — release it in Contract Terms.',
+      fix: { tab: 'overview', intent: 'open_tab', actionLabelAr: 'شروط التعاقد', actionLabelEn: 'Contract terms' },
+    },
+    {
+      id: 'check',
+      done: client.totalRemainingInclVat <= 0.01,
+      missingAr: 'لا تزال هناك مستحقات غير محصّلة لدى العميل.',
+      missingEn: 'There are still uncollected receivables from the client.',
+      fix: { tab: 'accounts', intent: 'open_tab', actionLabelAr: 'التحصيلات', actionLabelEn: 'Collections' },
     },
   ];
   return checks.find((c) => !c.done);
