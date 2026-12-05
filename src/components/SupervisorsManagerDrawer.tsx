@@ -491,7 +491,7 @@ export function SupervisorsManagerDrawer({
                     />
                   </div>
                   <div>
-                    <label className={LABEL_CLS}>{L('المسمى (اختياري)', 'Role (optional)')}</label>
+                    <label className={LABEL_CLS}>{L('المسمى', 'Role (optional)')}</label>
                     <input
                       type="text"
                       value={newRole}
@@ -500,7 +500,7 @@ export function SupervisorsManagerDrawer({
                     />
                   </div>
                   <div>
-                    <label className={LABEL_CLS}>{L('الجوال (اختياري)', 'Mobile (optional)')}</label>
+                    <label className={LABEL_CLS}>{L('الجوال', 'Mobile (optional)')}</label>
                     <input
                       type="text"
                       value={newMobile}
@@ -529,7 +529,7 @@ export function SupervisorsManagerDrawer({
 
             {supervisors.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-300 rounded-xl">
-                {L('لم يتم تعيين أي مشرف بعد. اضغط «إضافة مشرف جديد» للبدء.', 'No supervisors added yet. Click "Add Supervisor" to begin.')}
+                {L('لا يوجد مشرفون.', 'No supervisors added yet. Click "Add Supervisor" to begin.')}
               </div>
             ) : (
               <div className="space-y-3">

@@ -1734,7 +1734,7 @@ export function DocumentStudioModal({
                 )}
 
                 <div>
-                  <label className={LABEL_CLS}>{L('ملاحظات إضافية (اختياري)', 'Notes (Optional)')}</label>
+                  <label className={LABEL_CLS}>{L('ملاحظات', 'Notes (Optional)')}</label>
                   <textarea
                     rows={2}
                     value={notes}

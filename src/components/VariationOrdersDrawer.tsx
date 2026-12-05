@@ -191,7 +191,7 @@ export function VariationOrdersDrawer({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className={LABEL_CLS}>{L('ربط ببند من جدول الكميات (اختياري)', 'Link to BOQ item (optional)')}</label>
+                <label className={LABEL_CLS}>{L('البند', 'Link to BOQ item (optional)')}</label>
                 <select value={boqItemId} onChange={(e) => handleBoqOrQtyChange(e.target.value, deltaQty)} className={INPUT_CLS}>
                   <option value="">{L('— بدون ربط مباشر ببند —', '— Not linked to a specific item —')}</option>
                   {state.boqItems.map((b) => (

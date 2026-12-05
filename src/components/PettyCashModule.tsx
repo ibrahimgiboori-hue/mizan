@@ -66,6 +66,7 @@ import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildCustodyBrief } from '../utils/briefBuilders';
 import { NumberInput } from './ui/NumberInput';
+import { ExpenseSheet } from './ExpenseSheet';
 
 interface PettyCashModuleProps {
   state: ProjectState;
@@ -95,6 +96,7 @@ interface PettyCashModuleProps {
 type EntryState =
   | { kind: 'custody'; id?: string }
   | { kind: 'expense'; id?: string }
+  | { kind: 'expenseSheet' }
   | { kind: 'direct'; id?: string }
   | null;
 
@@ -225,7 +227,7 @@ export function PettyCashModule({
   const openNewCustody = () => {
     setCustodyRef(nextCustodyRef());
     setCustodyDate(todayLocal());
-    setSupervisorName(activeSupervisors[0]?.name ?? '');
+    setSupervisorName(activeSupervisors[0]?.name ?? state.projectInfo.siteSupervisor.trim() ?? '');
     setIssuedAmount('');
     setCustodyNotes('');
     setSavedNotice(null);
@@ -259,7 +261,8 @@ export function PettyCashModule({
     setExpNotes('');
     setSavedNotice(null);
     setFormError(null);
-    setEntry({ kind: 'expense' });
+    // New receipts go on the custody expense statement (several lines, one save)
+    setEntry({ kind: 'expenseSheet' });
   };
 
   const openNewDirectExpense = () => {
@@ -429,6 +432,9 @@ export function PettyCashModule({
       const dErr = dateProblem(state, custodyDate, lang);
       if (dErr) return setFormError(dErr);
       if (!supervisorName.trim()) return setFormError(L('أدخل اسم المشرف.', 'Enter the supervisor.'));
+      if (!(state.supervisors ?? []).some((s) => s.name.trim() === supervisorName.trim())) {
+        onSaveSupervisor({ id: `sup-${Date.now()}`, name: supervisorName.trim(), status: 'active', joinedDate: custodyDate });
+      }
       const ref = custodyRef.trim() || nextCustodyRef();
       if (state.pettyCashCustodies.some((c) => c.custodyRef === ref && c.id !== entry.id)) {
         return setFormError(L('رقم العهدة مستخدم من قبل.', 'This custody number is already used.'));
@@ -510,6 +516,21 @@ export function PettyCashModule({
         <form onSubmit={submit} className="p-6 space-y-5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
+              <label className={LABEL_CLS}>{t(lang, 'siteSupervisor')}</label>
+              <input
+                type="text"
+                list="custody-supervisors"
+                value={supervisorName}
+                onChange={(e) => setSupervisorName(e.target.value)}
+                className={INPUT_CLS}
+              />
+              <datalist id="custody-supervisors">
+                {activeSupervisors.map((s) => (
+                  <option key={s.id} value={s.name} />
+                ))}
+              </datalist>
+            </div>
+            <div>
               <label className={LABEL_CLS}>{t(lang, 'issuedAmount')}</label>
               <NumberInput
                 inputMode="decimal"
@@ -522,48 +543,6 @@ export function PettyCashModule({
                 placeholder="0"
                 className={`${INPUT_CLS} font-mono-num`}
               />
-            </div>
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="text-xs font-semibold text-slate-600">
-                  {t(lang, 'siteSupervisor')}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setSupervisorsDrawerOpen(true)}
-                  className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
-                >
-                  + {L('المشرفون', 'Manage / Add')}
-                </button>
-              </div>
-              {activeSupervisors.length > 0 ? (
-                <select
-                  value={supervisorName}
-                  onChange={(e) => setSupervisorName(e.target.value)}
-                  className={INPUT_CLS}
-                >
-                  <option value="">{L('— اختر المشرف —', '— Select supervisor —')}</option>
-                  {activeSupervisors.map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {s.name}
-                      {s.roleTitle ? ` (${s.roleTitle})` : ''}
-                    </option>
-                  ))}
-                  {isEdit &&
-                    supervisorName &&
-                    !activeSupervisors.some((s) => s.name === supervisorName) && (
-                      <option value={supervisorName}>{supervisorName}</option>
-                    )}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={supervisorName}
-                  onChange={(e) => setSupervisorName(e.target.value)}
-                  placeholder={L('اسم المشرف', 'Type or add supervisor')}
-                  className={INPUT_CLS}
-                />
-              )}
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -591,6 +570,26 @@ export function PettyCashModule({
           </div>
         </form>
       </FocusedEntryView>
+    );
+  }
+
+  if (entry?.kind === 'expenseSheet') {
+    return (
+      <ExpenseSheet
+        lang={lang}
+        state={state}
+        custodies={activeCustodies}
+        initialCustodyId={expCustodyId}
+        categories={usedCategories}
+        onAddExpense={onAddExpense}
+        onBack={close}
+        onSaved={(notice, id) => {
+          rememberChoice('petty_custody', id);
+          setSavedNotice(notice);
+        }}
+        savedNotice={savedNotice}
+        onDismissSavedNotice={() => setSavedNotice(null)}
+      />
     );
   }
 
@@ -1582,10 +1581,7 @@ export function PettyCashModule({
         </div>
         {(state.directExpenses ?? []).length === 0 ? (
           <div className="px-5 py-5 text-xs text-slate-500">
-            {L(
-              'سجّل رواتب المهندسين، رواتب المكتب، الإيجارات والفواتير، والرسوم الحكومية مباشرة من هنا.',
-              'Record engineers salaries, office staff payroll, rent/utilities, and government fees directly here.'
-            )}
+            {L('لا توجد مصروفات إدارية.', 'No admin expenses.')}
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">

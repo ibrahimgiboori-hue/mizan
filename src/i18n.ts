@@ -34,7 +34,7 @@ export const TRANSLATIONS = {
     confirmRestoreSnapshot: 'سيتم استبدال المشروع الحالي بهذه النسخة. هل تريد المتابعة؟',
     snapshotSavedToast: 'تم حفظ النسخة بنجاح.',
     snapshotRestoredToast: 'تمت استعادة النسخة بنجاح.',
-    noSnapshots: 'لا توجد نسخ محفوظة بعد. اضغط «حفظ نسخة» لإنشاء نقطة استعادة.',
+    noSnapshots: 'لا توجد نسخ محفوظة.',
     activityLogSectionTitle: 'سجل العمليات',
     searchActivity: 'بحث في السجل...',
     allCategories: 'الكل',
@@ -251,7 +251,7 @@ export const TRANSLATIONS = {
     newOrExistingSupplier: 'اختر مورداً',
     applySupplierToMaterials: 'تطبيق المورد على مواد البنود',
     applyAssignmentBtn: 'تطبيق الإسناد',
-    updateLaborRateOptional: 'سعر المقاول (اختياري)',
+    updateLaborRateOptional: 'سعر المقاول',
     defaultPrimaryFallback: 'المورد الأساسي للبند',
     // Labor Splits & Accounts Page
     splitLaborTitle: 'تقسيم بين مقاولين',

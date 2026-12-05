@@ -75,12 +75,11 @@ describe('workflow gates: one step back at a time', () => {
     expect(pay.continueLabelAr).toBeTruthy();
   });
 
-  it('an expense points to the custody, and the custody to the supervisor', () => {
+  it('an expense points to the custody; the custody form names the supervisor itself', () => {
     const s = empty();
     expect(checkWorkflow(s, 'add_expense').missing?.id).toBe('custody');
-    expect(checkStep(s, 'custody').missing?.id).toBe('supervisor');
-    s.supervisors = [{ id: 'v', name: 'X', status: 'active', joinedDate: '2026-01-01' }];
     expect(checkStep(s, 'custody').missing).toBeUndefined();
+    expect(checkWorkflow(s, 'issue_custody').missing).toBeUndefined();
   });
 
   it('the setup line shows only the earliest unfinished step', () => {

@@ -67,8 +67,9 @@ const ACTION_PREREQS: Record<Exclude<WorkflowAction, 'close_project'>, WorkflowS
   log_progress: ['boq', 'budget', 'subcontractor'],
   pay_contractor: ['boq', 'subcontractor', 'progress'],
   client_receipt: ['boq', 'progress'],
-  issue_custody: ['supervisor'],
-  add_expense: ['supervisor', 'custody'],
+  // The custody form names (or adds) the supervisor itself
+  issue_custody: [],
+  add_expense: ['custody'],
 };
 
 /** What each step itself needs before it can be done. */
@@ -84,7 +85,7 @@ const STEP_PREREQS: Record<WorkflowStepId, WorkflowStepId[]> = {
   subcontractor: ['boq', 'budget'],
   progress: ['boq', 'budget', 'subcontractor'],
   supervisor: [],
-  custody: ['supervisor'],
+  custody: [],
 };
 
 /**

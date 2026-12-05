@@ -276,6 +276,8 @@ interface FocusedEntryViewProps {
   children: React.ReactNode;
   /** Edit mode hides "record another" after saving */
   isEdit?: boolean;
+  /** Full-width card, for sheets with several columns */
+  wide?: boolean;
 }
 
 export function FocusedEntryView({
@@ -290,6 +292,7 @@ export function FocusedEntryView({
   preview,
   children,
   isEdit = false,
+  wide = false,
 }: FocusedEntryViewProps) {
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -346,7 +349,7 @@ export function FocusedEntryView({
           </div>
         </div>
       ) : (
-        <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className={`${wide ? '' : 'max-w-3xl mx-auto '}bg-white border border-slate-200 rounded-xl overflow-hidden`}>
           {children}
         </div>
       )}

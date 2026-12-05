@@ -150,6 +150,7 @@ export function MeasurementSheet({
       savedNotice={savedNotice}
       onDismissSavedNotice={onDismissSavedNotice}
       savedActions={savedActions}
+      wide
     >
       <form onSubmit={submit} className="p-6 space-y-5" noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

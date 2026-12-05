@@ -359,6 +359,8 @@ function MainApp({
   const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
 
   const firstRender = useRef(true);
+  // Serials handed out before React applies the state (several lines saved at once)
+  const issuedSerials = useRef<string[]>([]);
   const pendingRef = useRef(false);
   const latestWs = useRef(ws);
   latestWs.current = ws;
@@ -1031,8 +1033,6 @@ function MainApp({
   const orderNoOf = (d: SupplyDelivery) =>
     d.orderId ? (projectState.procurementRequests ?? []).find((r) => r.id === d.orderId)?.order?.orderNo : undefined;
 
-  // Serials handed out before React applies the state (several receipts saved at once)
-  const issuedSerials = useRef<string[]>([]);
   const handleAddDelivery = (delivery: SupplyDelivery) => {
     const boq = projectState.boqItems.find((b) => b.id === delivery.boqItemId);
     const mat = projectState.materialRecipes.find((m) => m.id === delivery.materialId);
@@ -1546,9 +1546,10 @@ function MainApp({
       measurement.serialNo ||
       generateSerial(
         'progress',
-        projectState.progressMeasurements.map((p) => p.serialNo),
+        [...projectState.progressMeasurements.map((p) => p.serialNo), ...issuedSerials.current],
         measurement.date
       );
+    issuedSerials.current.push(progSerial);
     const stampedMeasurement: ProgressMeasurement = { ...measurement, serialNo: progSerial };
     setProjectState((prev) => ({
       ...prev,
@@ -1971,8 +1972,10 @@ function MainApp({
       ...projectState.pettyCashCustodies.map((c) => c.serialNo),
       ...projectState.pettyCashExpenses.map((e) => e.serialNo),
       ...(activeProject.auditLogs ?? []).map((a) => a.serialNo),
+      ...issuedSerials.current,
     ];
     const txnSerial = expense.serialNo || generateSerial('internal', existingTxnRefs, expense.date);
+    issuedSerials.current.push(txnSerial);
     const stampedExpense: PettyCashExpense = { ...expense, serialNo: txnSerial };
     setProjectState((prev) => ({ ...prev, pettyCashExpenses: [stampedExpense, ...prev.pettyCashExpenses] }));
     appendLog(
