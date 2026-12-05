@@ -625,7 +625,6 @@ export function ProgressModule({
                 list="mizan-phases"
                 value={phaseName}
                 onChange={(e) => setPhaseName(e.target.value)}
-                placeholder={L('مثال: مستخلص 1', 'e.g. Certificate 1')}
                 className={INPUT_CLS}
               />
               <p className="mt-1 text-[11px] text-slate-500">

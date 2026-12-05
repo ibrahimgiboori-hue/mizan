@@ -1031,6 +1031,8 @@ function MainApp({
   const orderNoOf = (d: SupplyDelivery) =>
     d.orderId ? (projectState.procurementRequests ?? []).find((r) => r.id === d.orderId)?.order?.orderNo : undefined;
 
+  // Serials handed out before React applies the state (several receipts saved at once)
+  const issuedSerials = useRef<string[]>([]);
   const handleAddDelivery = (delivery: SupplyDelivery) => {
     const boq = projectState.boqItems.find((b) => b.id === delivery.boqItemId);
     const mat = projectState.materialRecipes.find((m) => m.id === delivery.materialId);
@@ -1040,10 +1042,12 @@ function MainApp({
       delivery.serialNo ||
       generateSerial(
         'supply',
-        projectState.supplyDeliveries.map((d) => d.serialNo),
+        [...projectState.supplyDeliveries.map((d) => d.serialNo), ...issuedSerials.current],
         delivery.date
       );
+    issuedSerials.current.push(serialNo);
     const existingPayRefs = [
+      ...issuedSerials.current,
       ...projectState.supplyDeliveries.flatMap((d) => d.payments.map((p) => p.serialNo)),
       ...(projectState.equipmentRentals ?? []).flatMap((r) => r.payments.map((p) => p.serialNo)),
       ...(projectState.subcontractorPayments ?? []).map((p) => p.serialNo),
@@ -1058,6 +1062,7 @@ function MainApp({
           p.date
         ),
     }));
+    issuedSerials.current.push(...stampedPayments.map((p) => p.serialNo).filter((x): x is string => Boolean(x)));
     const stampedDelivery: SupplyDelivery = {
       ...delivery,
       serialNo,

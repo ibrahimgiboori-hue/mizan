@@ -71,6 +71,7 @@ import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildSupplyDeliveryBrief } from '../utils/briefBuilders';
 import { NumberInput } from './ui/NumberInput';
 import { OrderForm, ProcurementDetails, ProcurementList, RequestForm } from './ProcurementPanel';
+import { OrderReceiptForm } from './OrderReceiptForm';
 import { computeProcurementPositions, isOrderOpen, openOrderLines, procurementPosition } from '../utils/procurement';
 
 interface SupplyModuleProps {
@@ -181,6 +182,9 @@ export function SupplyModule({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [quickAddSupplierOpen, setQuickAddSupplierOpen] = useState(false);
+  // The rental form takes the page like the other entry forms
+  const [rentalEntryOpen, setRentalEntryOpen] = useState(false);
+  const [rentalNewNonce, setRentalNewNonce] = useState(0);
   /** When set, the details view shows one material only (its own page). */
   const [materialFilter, setMaterialFilter] = useState('');
   const openMaterialDetails = (materialId: string) => {
@@ -371,6 +375,29 @@ export function SupplyModule({
   // =====================================================================
   // ENTRY: record / edit a delivery
   // =====================================================================
+  // A new receipt against a purchase order: all of the order's materials in one save
+  if (entry && entry.mode === 'new' && receiptOrderId) {
+    return (
+      <OrderReceiptForm
+        key={receiptOrderId}
+        lang={lang}
+        state={state}
+        orderId={receiptOrderId}
+        onChangeOrder={(id) => pickOrderLine(id)}
+        onAddDelivery={onAddDelivery}
+        onBack={() => setEntry(null)}
+        onDone={(summary, complete) => {
+          rememberChoice('supply_order', receiptOrderId);
+          toast(summary);
+          setEntry(null);
+          setActiveSection('orders');
+          setProcView({ kind: 'details', id: receiptOrderId });
+          void complete;
+        }}
+      />
+    );
+  }
+
   if (entry) {
     const isEdit = entry.mode === 'edit';
     const editing = isEdit ? state.supplyDeliveries.find((d) => d.id === entry.id) : undefined;
@@ -893,19 +920,8 @@ export function SupplyModule({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className={LABEL_CLS}>{t(lang, 'paymentMethod')}</label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className={INPUT_CLS}
-                >
-                  <option value="Single Payment">{t(lang, 'singlePayment')}</option>
-                  <option value="Installments">{t(lang, 'installments')}</option>
-                </select>
-              </div>
-              <div>
                 <label className={LABEL_CLS}>
-                  {L('المدفوع الآن (اختياري)', 'Paid now (optional)')}
+                  {L('المدفوع الآن', 'Paid now')}
                 </label>
                 <div className="flex items-center gap-1.5">
                   <NumberInput
@@ -938,7 +954,6 @@ export function SupplyModule({
               type="text"
               value={deliveryNotes}
               onChange={(e) => setDeliveryNotes(e.target.value)}
-              placeholder={L('رقم الفاتورة أو سند الاستلام…', 'Invoice / delivery note no.…')}
               className={INPUT_CLS}
             />
           </div>
@@ -1077,7 +1092,6 @@ export function SupplyModule({
                   type="text"
                   value={payNote}
                   onChange={(e) => setPayNote(e.target.value)}
-                  placeholder={L('مرجع التحويل أو السند...', 'Transfer ref / note')}
                   className={INPUT_CLS}
                 />
               </div>
@@ -1550,10 +1564,19 @@ export function SupplyModule({
 
   return (
     <div className="space-y-6">
+      {!(activeSection === 'equipment' && rentalEntryOpen) && (
       <SectionHeader
         title={t(lang, 'supplyTitle')}
         meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
-        primary={activeSection === 'orders' ? newRequestButton : activeSection === 'materials' ? recordButton : undefined}
+        primary={
+          activeSection === 'orders' ? (
+            newRequestButton
+          ) : activeSection === 'materials' ? (
+            recordButton
+          ) : (
+            <HeaderAction icon={Plus} tone="primary" onClick={() => setRentalNewNonce((n) => n + 1)} label={L('تأجير معدة', 'Rent equipment')} />
+          )
+        }
         reports={
           (onCreateModuleReport || onOpenStudio) && (() => {
             const elig = computeReportEligibility(state);
@@ -1613,6 +1636,7 @@ export function SupplyModule({
         activeTab={activeSection}
         onTabChange={(id) => setActiveSection(id as SupplySection)}
       />
+      )}
 
       {activeSection === 'orders' ? (
         <ProcurementList
@@ -1626,6 +1650,8 @@ export function SupplyModule({
         />
       ) : activeSection === 'equipment' ? (
         <EquipmentRentalsPanel
+          newNonce={rentalNewNonce}
+          onEntryOpenChange={setRentalEntryOpen}
           state={state}
           lang={lang}
           onAddRental={onAddRental}

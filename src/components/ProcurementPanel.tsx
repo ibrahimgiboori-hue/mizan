@@ -1,4 +1,4 @@
-import { ClipboardList, FilePlus2, PackageCheck, Pencil, Plus, Printer, Trash2, X, XCircle } from 'lucide-react';
+import { ClipboardList, FilePlus2, PackageCheck, Pencil, Plus, Printer, Trash2, XCircle } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import {
   Language,
@@ -129,7 +129,7 @@ export function ProcurementList({
   if (positions.length === 0) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl px-6 py-10 text-center space-y-3">
-        <p className="text-sm text-slate-600">{ar ? 'لا توجد طلبات توريد بعد.' : 'No supply requests yet.'}</p>
+        <p className="text-sm text-slate-600">{ar ? 'لا توجد مشتريات بعد.' : 'No supply requests yet.'}</p>
         <button
           type="button"
           onClick={onNew}
@@ -267,126 +267,120 @@ function LinesEditor({
 }) {
   const ar = lang === 'ar';
   const options = useMaterialOptions(state);
-  const patch = (i: number, p: Partial<DraftLine>) => onChange(lines.map((l, k) => (k === i ? { ...l, ...p } : l)));
-  const used = new Set(lines.map((l) => l.materialId));
-  const nextFree = options.find((o) => !used.has(o.id));
   const currency = state.projectInfo.currency || 'SAR';
+  // A request lists every material with its remaining need: tick what goes to this supplier.
+  // An order keeps the request's materials and only its quantities and prices change.
+  const rows = fixedMaterials
+    ? lines.map((l) => ({ opt: options.find((o) => o.id === l.materialId), line: l as DraftLine | undefined, id: l.materialId }))
+    : options.map((o) => ({ opt: o, line: lines.find((l) => l.materialId === o.id), id: o.id }));
+  const freshLine = (o: (typeof options)[number]): DraftLine => {
+    const q = suggestedRequestQty(state, o.id);
+    return { id: `ln-${Date.now()}-${o.id}`, materialId: o.id, qty: q > 0 ? String(q) : '', specs: '', price: o.approvedPrice > 0 ? String(o.approvedPrice) : '' };
+  };
+  const setLine = (materialId: string, p: Partial<DraftLine> | null) => {
+    const exists = lines.some((l) => l.materialId === materialId);
+    if (p === null) return onChange(lines.filter((l) => l.materialId !== materialId));
+    if (exists) return onChange(lines.map((l) => (l.materialId === materialId ? { ...l, ...p } : l)));
+    const o = options.find((x) => x.id === materialId);
+    if (o) onChange([...lines, { ...freshLine(o), ...p }]);
+  };
+  const selectable = rows.filter((r) => r.opt);
+  const allOn = !fixedMaterials && selectable.length > 0 && selectable.every((r) => r.line);
+  const TH = 'py-2 px-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap';
+  const CELL = 'w-full px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-md';
 
   return (
-    <div className="space-y-3">
-      {lines.map((l, i) => {
-        const opt = options.find((o) => o.id === l.materialId);
-        const qty = Number(l.qty) || 0;
-        const price = Number(l.price) || 0;
-        const need = opt ? suggestedRequestQty(state, opt.id) : 0;
-        return (
-          <div key={l.id} className="pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
-            <div className="grid grid-cols-12 gap-3 items-end">
-              <div className={showPrices ? 'col-span-12 sm:col-span-5' : 'col-span-12 sm:col-span-7'}>
-                <label className={LABEL_CLS}>{ar ? 'المادة' : 'Material'}</label>
-                {fixedMaterials ? (
-                  <div className="px-3 py-2 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-lg truncate">{opt?.label ?? '—'}</div>
-                ) : (
-                  <select
-                    value={l.materialId}
-                    onChange={(e) => {
-                      const o = options.find((x) => x.id === e.target.value);
-                      const suggested = o ? suggestedRequestQty(state, o.id) : 0;
-                      patch(i, {
-                        materialId: e.target.value,
-                        qty: suggested > 0 ? String(suggested) : '',
-                        price: o && o.approvedPrice > 0 ? String(o.approvedPrice) : '',
-                      });
-                    }}
-                    className={INPUT_CLS}
-                  >
-                    {options
-                      .filter((o) => o.id === l.materialId || !used.has(o.id))
-                      .map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.label}
-                        </option>
-                      ))}
-                  </select>
+    <div className="border border-slate-200 rounded-lg overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="bg-slate-50 border-b border-slate-200">
+            {!fixedMaterials && (
+              <th className={`${TH} w-9 text-center`}>
+                <input
+                  type="checkbox"
+                  aria-label={ar ? 'تحديد الكل' : 'Select all'}
+                  checked={allOn}
+                  onChange={() => onChange(allOn ? [] : selectable.map((r) => r.line ?? freshLine(r.opt!)))}
+                  className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                />
+              </th>
+            )}
+            <th className={`${TH} text-start`}>{ar ? 'المادة' : 'Material'}</th>
+            {!fixedMaterials && <th className={`${TH} text-end`}>{ar ? 'المتبقي' : 'Still needed'}</th>}
+            <th className={`${TH} text-end`}>{ar ? 'الكمية' : 'Qty'}</th>
+            {showPrices && <th className={`${TH} text-end`}>{ar ? 'سعر الوحدة' : 'Unit price'}</th>}
+            <th className={`${TH} text-start`}>{ar ? 'المواصفات' : 'Specifications'}</th>
+            {showPrices && <th className={`${TH} text-end`}>{ar ? 'الإجمالي' : 'Total'}</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map(({ opt, line, id }) => {
+            const on = Boolean(line);
+            const need = opt ? suggestedRequestQty(state, opt.id) : 0;
+            const qty = Number(line?.qty) || 0;
+            const price = Number(line?.price) || 0;
+            const shownQty = line ? line.qty : need > 0 ? String(need) : '';
+            return (
+              <tr key={id} className={on || fixedMaterials ? '' : 'text-slate-500'}>
+                {!fixedMaterials && (
+                  <td className="py-2 px-2.5 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={opt?.label}
+                      checked={on}
+                      onChange={() => setLine(id, on ? null : {})}
+                      className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                    />
+                  </td>
                 )}
-              </div>
-              <div className="col-span-5 sm:col-span-2">
-                <label className={LABEL_CLS}>
-                  {ar ? 'الكمية' : 'Qty'} {opt ? `(${opt.unit})` : ''}
-                </label>
-                <NumberInput value={l.qty} onChange={(e) => patch(i, { qty: e.target.value })} className={`${INPUT_CLS} font-mono-num`} />
-              </div>
-              {showPrices && (
-                <div className="col-span-5 sm:col-span-2">
-                  <label className={LABEL_CLS}>
-                    {ar ? 'سعر الوحدة' : 'Unit price incl. VAT'}
-                    {!priceRequired && <span className="font-normal text-slate-400"> {ar ? '(اختياري)' : '(optional)'}</span>}
-                  </label>
-                  <NumberInput value={l.price} onChange={(e) => patch(i, { price: e.target.value })} className={`${INPUT_CLS} font-mono-num`} />
-                </div>
-              )}
-              <div className={`${showPrices ? 'col-span-2 sm:col-span-3' : 'col-span-7 sm:col-span-3'} flex items-center justify-end gap-2 pb-2`}>
-                {showPrices && qty > 0 && price > 0 && (
-                  <span className="text-xs font-mono-num text-slate-700 whitespace-nowrap">{formatCurrency(round2(qty * price), currency)}</span>
-                )}
-                {!fixedMaterials && lines.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => onChange(lines.filter((_, k) => k !== i))}
-                    className="p-1.5 text-slate-400 hover:text-red-700 rounded-md"
-                    aria-label={ar ? 'إزالة' : 'Remove'}
-                    title={ar ? 'إزالة' : 'Remove'}
-                  >
-                    <X className="w-4 h-4" />
+                <td className="py-2 px-2.5 min-w-[200px]">
+                  <button type="button" disabled={fixedMaterials} onClick={() => setLine(id, on ? null : {})} className="text-start">
+                    <span className={`font-medium ${on || fixedMaterials ? 'text-slate-900' : ''}`}>{opt?.label ?? '—'}</span>
                   </button>
+                </td>
+                {!fixedMaterials && (
+                  <td className="py-2 px-2.5 text-end font-mono-num whitespace-nowrap">
+                    {need > 0 ? fmtQty(need) : <span className="text-emerald-700">{ar ? 'مغطى' : 'Covered'}</span>}
+                  </td>
                 )}
-              </div>
-            </div>
-            <div className="mt-2 grid grid-cols-12 gap-3 items-center">
-              <input
-                type="text"
-                value={l.specs}
-                onChange={(e) => patch(i, { specs: e.target.value })}
-                placeholder={ar ? 'المواصفات: النوع، المقاس، المصنع…' : 'Specifications: type, size, brand…'}
-                className={`col-span-12 sm:col-span-9 ${INPUT_CLS}`}
-              />
-              {opt && !fixedMaterials && (
-                <span className="col-span-12 sm:col-span-3 text-[11px] text-slate-500 sm:text-end">
-                  {need > 0
-                    ? ar
-                      ? `المتبقي للطلب ${fmtQty(need)} ${opt.unit}`
-                      : `${fmtQty(need)} ${opt.unit} still needed`
-                    : ar
-                    ? 'الاحتياج مغطى'
-                    : 'Need covered'}
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      {!fixedMaterials && nextFree && (
-        <button
-          type="button"
-          onClick={() => {
-            const suggested = suggestedRequestQty(state, nextFree.id);
-            onChange([
-              ...lines,
-              {
-                id: `ln-${Date.now()}`,
-                materialId: nextFree.id,
-                qty: suggested > 0 ? String(suggested) : '',
-                specs: '',
-                price: nextFree.approvedPrice > 0 ? String(nextFree.approvedPrice) : '',
-              },
-            ]);
-          }}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          {ar ? 'إضافة مادة' : 'Add material'}
-        </button>
-      )}
+                <td className="py-2 px-2.5 w-28">
+                  <NumberInput
+                    aria-label={ar ? 'الكمية' : 'Qty'}
+                    value={shownQty}
+                    onChange={(e) => setLine(id, { qty: e.target.value })}
+                    className={`${CELL} font-mono-num`}
+                  />
+                </td>
+                {showPrices && (
+                  <td className="py-2 px-2.5 w-28">
+                    <NumberInput
+                      aria-label={ar ? 'سعر الوحدة' : 'Unit price'}
+                      required={priceRequired}
+                      value={line?.price ?? (opt && opt.approvedPrice > 0 ? String(opt.approvedPrice) : '')}
+                      onChange={(e) => setLine(id, { price: e.target.value })}
+                      className={`${CELL} font-mono-num`}
+                    />
+                  </td>
+                )}
+                <td className="py-2 px-2.5 min-w-[160px]">
+                  <input
+                    type="text"
+                    aria-label={ar ? 'المواصفات' : 'Specifications'}
+                    value={line?.specs ?? ''}
+                    onChange={(e) => setLine(id, { specs: e.target.value })}
+                    className={CELL}
+                  />
+                </td>
+                {showPrices && (
+                  <td className="py-2 px-2.5 text-end font-mono-num text-xs whitespace-nowrap">
+                    {on && qty > 0 && price > 0 ? formatCurrency(round2(qty * price), currency) : ''}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -436,10 +430,7 @@ export function RequestForm({
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<DraftLine[]>(() => {
     if (request) return request.lines.map((l) => toDraft(l, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT));
-    const start =
-      options.find((o) => o.id === prefillMaterialId) ??
-      options.find((o) => suggestedRequestQty(state, o.id) > 0) ??
-      options[0];
+    const start = options.find((o) => o.id === prefillMaterialId);
     if (!start) return [];
     const q = suggestedRequestQty(state, start.id);
     return [
@@ -460,7 +451,7 @@ export function RequestForm({
     e.preventDefault();
     setError(null);
     if (finalLines.length === 0) {
-      setError(ar ? 'أدخل كمية مادة واحدة على الأقل.' : 'Enter a quantity for at least one material.');
+      setError(ar ? 'حدد مادة واحدة على الأقل.' : 'Tick at least one material.');
       return;
     }
     const dErr = dateProblem(state, date, lang, request ? { date: request.date, labelAr: 'تاريخ آخر تعديل للطلب', labelEn: 'the last revision' } : undefined);
@@ -522,7 +513,6 @@ export function RequestForm({
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder={ar ? 'مثال: التوريد على دفعات حسب تقدم العمل' : 'e.g. delivery in batches as work progresses'}
             className={INPUT_CLS}
           />
         </div>
@@ -635,7 +625,7 @@ export function OrderForm({
       <form onSubmit={submit} className="p-6 space-y-5" noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className={LABEL_CLS}>{ar ? 'المورد المتفق معه' : 'Awarded supplier'}</label>
+            <label className={LABEL_CLS}>{ar ? 'المورد' : 'Awarded supplier'}</label>
             <PartnerPicker state={state} lang={lang} role="supplier" value={supplier} onChange={setSupplier} onSavePartner={onSavePartner} required />
           </div>
           <div>
@@ -652,7 +642,6 @@ export function OrderForm({
             type="text"
             value={terms}
             onChange={(e) => setTerms(e.target.value)}
-            placeholder={ar ? 'مثال: التوريد خلال 7 أيام، والدفع خلال 30 يوماً من الاستلام' : 'e.g. delivery within 7 days, payment 30 days after receipt'}
             className={INPUT_CLS}
           />
         </div>
@@ -756,8 +745,20 @@ export function ProcurementDetails({
     <>
       {position.stage === 'rfq' && (
         <>
-          <HeaderAction icon={Printer} label={ar ? 'طباعة لمورد' : 'Print for a supplier'} onClick={() => setPrintOpen(true)} />
+          {/* Request steps in order: send to suppliers, revise while negotiating, then issue the order */}
+          <HeaderAction
+            icon={Printer}
+            tone={r.sentTo.length === 0 ? 'primary' : 'default'}
+            label={ar ? 'طباعة لمورد' : 'Print for a supplier'}
+            onClick={() => setPrintOpen(true)}
+          />
           <HeaderAction icon={Pencil} label={ar ? 'تعديل الطلب' : 'Revise'} onClick={onRevise} />
+          <HeaderAction
+            icon={FilePlus2}
+            tone={r.sentTo.length > 0 ? 'primary' : 'default'}
+            label={ar ? 'إصدار أمر شراء' : 'Issue purchase order'}
+            onClick={onAward}
+          />
           <HeaderAction
             icon={Trash2}
             tone="danger"
@@ -799,9 +800,7 @@ export function ProcurementDetails({
   );
 
   const primary =
-    position.stage === 'rfq' ? (
-      <HeaderAction icon={FilePlus2} tone="primary" label={ar ? 'إصدار أمر شراء' : 'Issue purchase order'} onClick={onAward} />
-    ) : isOpenOrder ? (
+    isOpenOrder ? (
       <HeaderAction icon={PackageCheck} tone="primary" label={ar ? 'تسجيل استلام' : 'Record receipt'} onClick={() => onReceive()} />
     ) : undefined;
 

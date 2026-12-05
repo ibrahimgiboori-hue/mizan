@@ -184,7 +184,6 @@ export function VariationOrdersDrawer({
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={L('مثال: توسعة أعمال الواجهات الزجاجية والألمنيوم', 'e.g. Expansion of glass & aluminum facade works')}
                 className={INPUT_CLS}
                 required
               />

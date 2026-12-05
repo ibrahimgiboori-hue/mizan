@@ -352,7 +352,6 @@ export function AuditLogModule({
                 type="text"
                 value={cpTradeAr}
                 onChange={(e) => setCpTradeAr(e.target.value)}
-                placeholder={L('مثال: شركة أركان للمقاولات', 'e.g. Arkan Contracting Co.')}
                 className={INPUT_CLS}
               />
             </div>
@@ -407,7 +406,6 @@ export function AuditLogModule({
                 type="text"
                 value={cpGm}
                 onChange={(e) => setCpGm(e.target.value)}
-                placeholder={L('الاسم الكامل للاعتماد والتوقيع', 'Full name for approval signature')}
                 className={INPUT_CLS}
               />
             </div>
@@ -417,7 +415,6 @@ export function AuditLogModule({
                 type="text"
                 value={cpAddress}
                 onChange={(e) => setCpAddress(e.target.value)}
-                placeholder={L('المدينة، الحي، الشارع، الرمز البريدي', 'City, District, Street, Postal Code')}
                 className={INPUT_CLS}
               />
             </div>
@@ -454,7 +451,6 @@ export function AuditLogModule({
                   type="text"
                   value={cpBank}
                   onChange={(e) => setCpBank(e.target.value)}
-                  placeholder={L('مثال: مصرف الراجحي / البنك الأهلي', 'e.g. Al Rajhi Bank / SNB')}
                   className={INPUT_CLS}
                 />
               </div>
@@ -464,7 +460,6 @@ export function AuditLogModule({
                   type="text"
                   value={cpBeneficiary}
                   onChange={(e) => setCpBeneficiary(e.target.value)}
-                  placeholder={L('الاسم المطابق للحساب البنكي', 'Exact bank account holder name')}
                   className={INPUT_CLS}
                 />
               </div>

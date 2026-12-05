@@ -919,7 +919,7 @@ export function computeEquipmentRentalImpactPreview(
     title: input.equipmentName.trim() || (lang === 'ar' ? 'تأجير معدة' : 'Equipment Rental'),
     subtitle:
       lang === 'ar'
-        ? `أجر اليوم: ${formatCurrency(dailyIncl, currency)} · مخصص المعدات (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`
+        ? `الإيجار اليومي: ${formatCurrency(dailyIncl, currency)} · ميزانية المعدات (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`
         : `Daily rate incl. VAT: ${formatCurrency(dailyIncl, currency)} · Equipment budget (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`,
     status,
     warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,

@@ -414,11 +414,6 @@ export function SupervisorsManagerDrawer({
                       type="text"
                       value={clearanceNotes}
                       onChange={(e) => setClearanceNotes(e.target.value)}
-                      placeholder={
-                        isPreliminarySelected
-                          ? L('مثال: يتعهد بسداد المتبقي خلال 3 أيام', 'e.g. Balance to be returned within 3 days')
-                          : L('مثال: استلام كامل الفواتير والمتبقي نقداً', 'e.g. All receipts verified, cash returned')
-                      }
                       className={INPUT_CLS}
                     />
                   </div>
@@ -492,7 +487,6 @@ export function SupervisorsManagerDrawer({
                       autoFocus
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
-                      placeholder={L('مثال: م. خالد العتيبي', 'e.g. Eng. Khalid')}
                       className={INPUT_CLS}
                     />
                   </div>
@@ -502,7 +496,6 @@ export function SupervisorsManagerDrawer({
                       type="text"
                       value={newRole}
                       onChange={(e) => setNewRole(e.target.value)}
-                      placeholder={L('مشرف موقع / بديل', 'Site Supervisor / Backup')}
                       className={INPUT_CLS}
                     />
                   </div>

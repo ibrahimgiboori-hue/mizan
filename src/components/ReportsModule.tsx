@@ -226,7 +226,7 @@ export function ReportsModule({
               <SearchBox
                 value={archiveSearch}
                 onChange={setArchiveSearch}
-                placeholder={L('بحث بالعنوان، الرقم المرجعي، أو الجهة...', 'Search title, ref #, or recipient...')}
+                placeholder={L('بحث', 'Search title, ref #, or recipient...')}
               />
               <select
                 value={archiveSource}

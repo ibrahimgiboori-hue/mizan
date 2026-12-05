@@ -1067,7 +1067,6 @@ export function AccountsModule({
               type="text"
               value={clientReceiptNote}
               onChange={(e) => setClientReceiptNote(e.target.value)}
-              placeholder={L('رقم الحوالة البنكية أو الشيك...', 'Bank transfer or cheque reference...')}
               className={INPUT_CLS}
             />
           </div>
@@ -1635,7 +1634,6 @@ export function AccountsModule({
               type="text"
               value={lumpNote}
               onChange={(e) => setLumpNote(e.target.value)}
-              placeholder={L('رقم التحويل أو الشيك…', 'Transfer / cheque no.…')}
               className={INPUT_CLS}
             />
           </div>

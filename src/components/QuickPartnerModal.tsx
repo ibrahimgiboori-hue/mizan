@@ -98,11 +98,6 @@ export function QuickPartnerModal({
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={
-              role === 'supplier'
-                ? L('مثال: شركة التوريدات الهندسية', 'e.g. Gulf Materials Co.')
-                : L('مثال: مؤسسة الإتقان للمقاولات', 'e.g. Al-Itqan Contracting')
-            }
             className={INPUT_CLS}
           />
         </div>

@@ -760,7 +760,6 @@ export function PettyCashModule({
                 autoFocus
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
-                placeholder={L('مثال: شراء أكياس إسمنت', 'e.g. Cement bags')}
                 className={INPUT_CLS}
               />
             </div>
@@ -941,7 +940,6 @@ export function PettyCashModule({
                   setExpCat(v);
                   if (!isEdit) setExpVatMode(getDefaultVatModeForCategory(v));
                 }}
-                placeholder={L('رواتب المهندسين، رواتب المكتب، إيجارات، رسوم حكومية', 'Salaries, rent, gov fees')}
                 className={INPUT_CLS}
               />
               <datalist id="mizan-dir-cats">
@@ -963,7 +961,6 @@ export function PettyCashModule({
                 type="text"
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
-                placeholder={L('مثال: رواتب المهندسين لشهر مارس 2026', 'e.g. Engineers salaries — March 2026')}
                 className={INPUT_CLS}
               />
             </div>
@@ -973,7 +970,6 @@ export function PettyCashModule({
                 type="text"
                 value={expPayee}
                 onChange={(e) => setExpPayee(e.target.value)}
-                placeholder={L('مثال: كشف رواتب / التأمينات / شركة الكهرباء', 'e.g. Payroll / GOSI / SEC')}
                 className={INPUT_CLS}
               />
             </div>
@@ -1241,7 +1237,7 @@ export function PettyCashModule({
 
         <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث في البيان أو التصنيف أو المستفيد أو الإيصال', 'Search description, category, payee, receipt')} />
+            <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={L('بحث', 'Search description, category, payee, receipt')} />
             <select
               value={expenseSourceFilter}
               onChange={(e) => {

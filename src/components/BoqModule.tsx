@@ -1280,7 +1280,6 @@ export function BoqModule({
               onChange={(e) =>
                 setMatDrawerForm({ ...matDrawerForm, materialName: e.target.value })
               }
-              placeholder={lang === 'ar' ? 'مثال: أسمنت بورتلاندي، حديد تسليح، بلك، دهان...' : 'e.g. Portland Cement, Rebar, Block, Paint...'}
               className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
             />
           </div>
@@ -1367,7 +1366,6 @@ export function BoqModule({
                   onChange={(e) =>
                     setMatDrawerForm({ ...matDrawerForm, unit: e.target.value })
                   }
-                  placeholder={lang === 'ar' ? 'كيس، حبة، طن، م³، كجم...' : 'Bag, Piece, Ton, m³...'}
                   className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
                 />
                 <datalist id="mizan-mat-units">

@@ -7,7 +7,7 @@ import {
   Plus,
   Wrench,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
 import {
   ComputedEquipmentRentalMetrics,
@@ -53,6 +53,10 @@ interface EquipmentRentalsPanelProps {
   onDeleteRental: (id: string) => void;
   onAddRentalPayment: (rentalId: string, payment: PaymentInstallment) => void;
   onSavePartner: (partner: PartnerProfile) => void;
+  /** Increment to open a new rental (the section header's main button) */
+  newNonce?: number;
+  /** Tells the host when the entry form takes the page */
+  onEntryOpenChange?: (open: boolean) => void;
 }
 
 export function EquipmentRentalsPanel({
@@ -63,6 +67,8 @@ export function EquipmentRentalsPanel({
   onDeleteRental,
   onAddRentalPayment,
   onSavePartner,
+  newNonce = 0,
+  onEntryOpenChange,
 }: EquipmentRentalsPanelProps) {
   const { confirm, toast } = useFeedback();
   const isDeleteBlocked = useDeleteGuard();
@@ -127,6 +133,14 @@ export function EquipmentRentalsPanel({
   const openNew = () => {
     gate('rent_equipment', openNewNow);
   };
+
+  useEffect(() => {
+    if (newNonce > 0) openNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newNonce]);
+  useEffect(() => {
+    onEntryOpenChange?.(editingId !== null);
+  }, [editingId, onEntryOpenChange]);
 
   const openEdit = (r: EquipmentRental) => {
     setEquipmentName(r.equipmentName);
@@ -279,18 +293,17 @@ export function EquipmentRentalsPanel({
         <form onSubmit={handleSubmitRental} className="p-6 space-y-5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={LABEL_CLS}>{L('اسم المعدة *', 'Equipment Name *')}</label>
+              <label className={LABEL_CLS}>{L('اسم المعدة', 'Equipment Name')}</label>
               <input
                 type="text"
                 autoFocus
                 value={equipmentName}
                 onChange={(e) => setEquipmentName(e.target.value)}
-                placeholder={L('مثال: رافعة شوكية، حفار، مولد كهرباء', 'e.g. Forklift 5T, Excavator, Generator')}
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>{L('المؤجّر *', 'Lessor *')}</label>
+              <label className={LABEL_CLS}>{L('المؤجّر', 'Lessor')}</label>
               <PartnerPicker
                 state={state}
                 role="supplier"
@@ -334,8 +347,8 @@ export function EquipmentRentalsPanel({
             <div>
               <label className={LABEL_CLS}>
                 {rateType === 'monthly'
-                  ? L('الإيجار الشهري *', 'Monthly rate incl. VAT *')
-                  : L('الإيجار اليومي *', 'Daily rate incl. VAT *')}
+                  ? L('الإيجار الشهري', 'Monthly rate incl. VAT')
+                  : L('الإيجار اليومي', 'Daily rate incl. VAT')}
               </label>
               <NumberInput
                 inputMode="decimal"
@@ -352,7 +365,7 @@ export function EquipmentRentalsPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className={LABEL_CLS}>{L('تاريخ الاستلام *', 'Start Date *')}</label>
+              <label className={LABEL_CLS}>{L('تاريخ الاستلام', 'Start Date')}</label>
               <input
                 type="date"
                 value={startDate}
@@ -372,7 +385,7 @@ export function EquipmentRentalsPanel({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>{L('ربط ببند (اختياري)', 'Linked BOQ Item (optional)')}</label>
+              <label className={LABEL_CLS}>{L('ربط ببند', 'Linked BOQ Item (optional)')}</label>
               <select
                 value={boqItemId}
                 onChange={(e) => setBoqItemId(e.target.value)}
@@ -394,7 +407,6 @@ export function EquipmentRentalsPanel({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={L('موقع العمل أو رقم اللوحة / المشغّل...', 'Location, operator, or contract note...')}
               className={INPUT_CLS}
             />
           </div>
@@ -423,17 +435,6 @@ export function EquipmentRentalsPanel({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={openNew}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{L('تأجير معدة جديدة', 'Add Equipment Rental')}</span>
-        </button>
-      </div>
-
       <LedgerStatStrip
         items={[
           {

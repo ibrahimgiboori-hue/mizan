@@ -872,7 +872,6 @@ export function DocumentStudioModal({
                           type="text"
                           value={bankName}
                           onChange={(e) => setBankName(e.target.value)}
-                          placeholder={L('الراجحي / الأهلي', 'Al Rajhi / SNB')}
                           className={`${INPUT_CLS} text-xs py-1.5 bg-white`}
                         />
                       </div>
@@ -938,7 +937,6 @@ export function DocumentStudioModal({
                         type="text"
                         value={paymentTerms}
                         onChange={(e) => setPaymentTerms(e.target.value)}
-                        placeholder={L('مثال: خلال 7 أيام عمل من تاريخ المطالبة', 'e.g. Within 7 business days')}
                         className={`${INPUT_CLS} text-xs py-1.5 bg-white`}
                       />
                     </div>
@@ -1730,7 +1728,6 @@ export function DocumentStudioModal({
                       rows={3}
                       value={customIntro}
                       onChange={(e) => setCustomIntro(e.target.value)}
-                      placeholder={L('اتركه فارغاً لاستخدام الصيغة الرسمية', 'Leave blank for the standard wording')}
                       className={`${INPUT_CLS} text-xs`}
                     />
                   </div>
@@ -1742,7 +1739,6 @@ export function DocumentStudioModal({
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder={L('شروط سداد أو ملاحظات ختامية...', 'Payment terms or final notes...')}
                     className={`${INPUT_CLS} text-xs`}
                   />
                 </div>
