@@ -293,7 +293,7 @@ export function ReportsModule({
                 <div className="text-sm font-semibold text-slate-600">
                   {allReportsFeed.length === 0
                     ? L('لم يُصدر أي مستند بعد. كل خطاب أو تقرير تصدره من الأقسام يُحفظ هنا.', 'No documents yet. Every letter or report you issue is kept here.')
-                    : L('لا توجد مستندات مطابقة للفلترة', 'No documents match your filters')}
+                    : L('لا توجد مستندات', 'No documents match your filters')}
                 </div>
               </div>
             ) : (

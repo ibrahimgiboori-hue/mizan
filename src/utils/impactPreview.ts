@@ -253,21 +253,21 @@ export function computeContractorPaymentImpactPreview(
       warningMessage,
       metrics: [
         {
-          label: lang === 'ar' ? 'المدفوع على هذا البند' : 'Paid on Selected Item',
+          label: lang === 'ar' ? 'المدفوع على البند' : 'Paid on Selected Item',
           before: formatCurrency(itemBeforePaid, currency),
           after: formatCurrency(itemAfterPaid, currency),
           deltaLabel: paymentAmount > 0 ? `+${formatCurrency(paymentAmount, currency)}` : undefined,
           tone: 'emerald',
         },
         {
-          label: lang === 'ar' ? 'المتبقي على هذا البند' : 'Remaining on Selected Item',
+          label: lang === 'ar' ? 'المتبقي على البند' : 'Remaining on Selected Item',
           before: formatCurrency(itemBeforeDue, currency),
           after: formatCurrency(itemAfterDue, currency),
           deltaLabel: paymentAmount > 0 ? `-${formatCurrency(paymentAmount, currency)}` : undefined,
           tone: isItemOverpaid ? 'amber' : itemAfterDue <= 0.05 ? 'emerald' : 'teal',
         },
         {
-          label: lang === 'ar' ? 'إجمالي المتبقي للمقاول (كل البنود)' : 'Contractor Overall Balance',
+          label: lang === 'ar' ? 'المتبقي للمقاول' : 'Contractor Overall Balance',
           before: formatCurrency(beforeDue, currency),
           after: formatCurrency(afterDue, currency),
           deltaLabel: paymentAmount > 0 ? `-${formatCurrency(paymentAmount, currency)}` : undefined,
@@ -528,7 +528,7 @@ export function computeExpenseImpactPreview(
     title: `${custody.custodyRef} — ${custody.supervisorName}`,
     subtitle:
       lang === 'ar'
-        ? `المصروف شامل الضريبة (15%): ${formatCurrency(expenseIncl, currency)}`
+        ? `المصروف: ${formatCurrency(expenseIncl, currency)}`
         : `Expense Incl. 15% VAT: ${formatCurrency(expenseIncl, currency)}`,
     status,
     warningMessage: isExceedingCustody
@@ -657,24 +657,24 @@ function itemEconomicsPreview(
     warningMessage: warnings.length ? warnings.join(' ') : undefined,
     metrics: [
       {
-        label: ar ? 'قيمة البند للمالك شامل الضريبة' : "Owner's value incl. VAT",
+        label: ar ? 'قيمة البند' : "Owner's value incl. VAT",
         before: mb ? money(mb.totalSellInclVat) : '—',
         after: ma ? money(ma.totalSellInclVat) : '—',
       },
       {
-        label: ar ? 'تكلفة البند شامل الضريبة (مواد + مصنعية)' : 'Item cost incl. VAT (materials + labor)',
+        label: ar ? 'تكلفة البند' : 'Item cost incl. VAT (materials + labor)',
         before: mb ? money(mb.totalDirectCostInclVat) : '—',
         after: ma ? money(ma.totalDirectCostInclVat) : '—',
       },
       {
-        label: ar ? 'هامش البند (قبل الضريبة)' : 'Item margin (before VAT)',
+        label: ar ? 'هامش البند' : 'Item margin (before VAT)',
         before: marginText(mb),
         after: marginText(ma),
         tone: isLoss ? 'red' : belowTarget ? 'amber' : 'emerald',
       },
       ...budgetLines,
       {
-        label: ar ? 'صافي الهامش التقديري للمشروع' : 'Estimated project net profit',
+        label: ar ? 'هامش المشروع' : 'Estimated project net profit',
         before: money(projBefore),
         after: money(projAfter),
         tone: projAfter < 0 ? 'red' : 'default',
@@ -741,7 +741,7 @@ export function computeBoqItemImpactPreview(
     lang,
     input.itemCode || (ar ? 'بند جديد' : 'New item'),
     ar
-      ? `المالك ${formatUnitPrice(draft.sellRateExclVat, vatP)} · المقاول ${formatUnitPrice(draft.laborUnitRate, vatP)} للوحدة شامل الضريبة`
+      ? `المالك ${formatUnitPrice(draft.sellRateExclVat, vatP)} · المقاول ${formatUnitPrice(draft.laborUnitRate, vatP)} للوحدة`
       : `Owner ${formatUnitPrice(draft.sellRateExclVat, vatP)} · Contractor ${formatUnitPrice(draft.laborUnitRate, vatP)} per unit incl. VAT`
   );
 }
@@ -785,7 +785,7 @@ export function computeMaterialRecipeImpactPreview(
     boq.id,
     lang,
     `${boq.itemCode} — ${input.materialName || (ar ? 'مادة' : 'Material')}`,
-    ar ? `قيمة المادة في البند شامل الضريبة ${formatNumber(value)}` : `Material value on item incl. VAT ${formatNumber(value)}`
+    ar ? `قيمة المادة في البند ${formatNumber(value)}` : `Material value on item incl. VAT ${formatNumber(value)}`
   );
 }
 export function computeBulkAssignImpactPreview(
@@ -826,7 +826,7 @@ export function computeBulkAssignImpactPreview(
     status: afterProfit < 0 ? 'critical' : 'safe',
     metrics: [
       {
-        label: ar ? 'صافي الهامش التقديري للمشروع' : 'Estimated project net profit',
+        label: ar ? 'هامش المشروع' : 'Estimated project net profit',
         before: formatNumber(before),
         after: formatNumber(afterProfit),
         tone: afterProfit < before - 0.005 ? 'amber' : 'default',
@@ -918,7 +918,7 @@ export function computeEquipmentRentalImpactPreview(
     title: input.equipmentName.trim() || (lang === 'ar' ? 'تأجير معدة' : 'Equipment Rental'),
     subtitle:
       lang === 'ar'
-        ? `أجر اليوم شامل الضريبة: ${formatCurrency(dailyIncl, currency)} · مخصص المعدات (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`
+        ? `أجر اليوم: ${formatCurrency(dailyIncl, currency)} · مخصص المعدات (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`
         : `Daily rate incl. VAT: ${formatCurrency(dailyIncl, currency)} · Equipment budget (${policy.equipmentCapPct}%): ${formatCurrency(equipmentBudget, currency)}`,
     status,
     warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
@@ -936,7 +936,7 @@ export function computeEquipmentRentalImpactPreview(
         tone: isExceeded ? 'red' : isNear ? 'amber' : 'teal',
       },
       {
-        label: lang === 'ar' ? 'المتبقي من مخصص المعدات' : 'Remaining Equipment Budget',
+        label: lang === 'ar' ? 'المتبقي من ميزانية المعدات' : 'Remaining Equipment Budget',
         before: formatCurrency(beforeRem, currency),
         after: formatCurrency(afterRem, currency),
         tone: isExceeded ? 'red' : isNear ? 'amber' : 'emerald',

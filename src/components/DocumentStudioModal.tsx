@@ -696,7 +696,7 @@ export function DocumentStudioModal({
       case 'supply_variance':
         return L('تقرير فروقات الاستهلاك وهدر المواد', 'Consumption Variance Report');
       case 'progress_report':
-        return L('تقرير الإنجاز ومستحقات المقاولين', 'Progress & Subcontractors Report');
+        return L('تقرير الإنجاز', 'Progress & Subcontractors Report');
       case 'petty_cash_report':
         return L('تقرير العهد والمصاريف المباشرة', 'Petty Cash & Direct Expenses Report');
       case 'accounts_summary':
@@ -710,13 +710,13 @@ export function DocumentStudioModal({
       : request.kind === 'client_claim'
       ? L('مستخلص المالك', 'Client Progress Certificate (IPC)')
       : request.kind === 'contractor_recovery_claim'
-      ? L('مطالبة مالية لتعويض / خصم مقاول', 'Contractor Back-Charge Claim')
+      ? L('مطالبة تعويض من مقاول', 'Contractor Back-Charge Claim')
       : request.kind === 'supplier_recovery_claim'
-      ? L('مطالبة مالية بقيمة هالك / مرتجع لمورد', 'Supplier Waste / Refund Claim')
+      ? L('مطالبة هالك من مورد', 'Supplier Waste / Refund Claim')
       : request.kind === 'contractor_statement'
-      ? L('إشعار استحقاق مقاول الباطن', 'Subcontractor Payable Notice & Statement')
+      ? L('إشعار استحقاق مقاول', 'Subcontractor Payable Notice & Statement')
       : request.kind === 'supplier_statement'
-      ? L('إشعار استحقاق وكشف حساب مورد / مؤجّر', 'Supplier Payable Notice & Statement')
+      ? L('إشعار استحقاق مورد', 'Supplier Payable Notice & Statement')
       : request.document.title;
 
   return (
@@ -804,7 +804,7 @@ export function DocumentStudioModal({
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="max-w-sm w-full bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4">
               <div className="text-sm font-bold text-slate-900">
-                {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                {L('لا توجد بيانات', 'No data currently available')}
               </div>
               <button
                 type="button"
@@ -825,7 +825,7 @@ export function DocumentStudioModal({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                         <Landmark className="w-3.5 h-3.5 text-slate-700" />
-                        <span>{L('بيانات الدفع والتحويل البنكي', 'Bank Transfer Details')}</span>
+                        <span>{L('بيانات التحويل البنكي', 'Bank Transfer Details')}</span>
                       </div>
                       {onSaveCompanyProfile && hasCompanyBankDetails && (
                         <button
@@ -932,7 +932,7 @@ export function DocumentStudioModal({
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {L('شروط / مهلة السداد (اختياري)', 'Payment Terms (Optional)')}
+                        {L('مهلة السداد', 'Payment Terms (Optional)')}
                       </label>
                       <input
                         type="text"
@@ -999,7 +999,7 @@ export function DocumentStudioModal({
                           </select>
                         ) : (
                           <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                            {L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                            {L('لا توجد بيانات', 'No data currently available')}
                           </p>
                         )}
                       </div>
@@ -1011,7 +1011,7 @@ export function DocumentStudioModal({
                         type="text"
                         value={recipientName}
                         onChange={(e) => setRecipientName(e.target.value)}
-                        placeholder={L('اسم المالك / الجهة المالكة', 'Client / Owner name')}
+                        placeholder={L('المالك', 'Client / Owner name')}
                         className={INPUT_CLS}
                       />
                     </div>
@@ -1023,7 +1023,7 @@ export function DocumentStudioModal({
                         onChange={(e) => setIncludeVat(e.target.checked)}
                         className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
                       />
-                      <span>{L('تضمين ضريبة القيمة المضافة 15%', 'Include 15% VAT')}</span>
+                      <span>{L('تضمين الضريبة', 'Include 15% VAT')}</span>
                     </label>
                   </>
                 )}
@@ -1034,8 +1034,8 @@ export function DocumentStudioModal({
                     <div>
                       <label className={LABEL_CLS}>
                         {request.kind === 'contractor_recovery_claim'
-                          ? L('المقاول المستحق عليه المطالبة', 'Eligible Contractor')
-                          : L('المورد المستحق عليه المطالبة', 'Eligible Supplier')}
+                          ? L('المقاول', 'Eligible Contractor')
+                          : L('المورد', 'Eligible Supplier')}
                       </label>
                       <select
                         value={selectedParty}
@@ -1063,7 +1063,7 @@ export function DocumentStudioModal({
                     </div>
 
                     <div>
-                      <label className={LABEL_CLS}>{L('عنوان / سبب المطالبة', 'Claim Subject / Reason')}</label>
+                      <label className={LABEL_CLS}>{L('سبب المطالبة', 'Claim Subject / Reason')}</label>
                       <input
                         type="text"
                         value={reasonTitle}
@@ -1159,7 +1159,7 @@ export function DocumentStudioModal({
                               onChange={(e) =>
                                 updateLine(idx, { unitPrice: Number(e.target.value) || 0 })
                               }
-                              placeholder={L('السعر شامل الضريبة', 'Rate incl. VAT')}
+                              placeholder={L('السعر', 'Rate')}
                               className={`${INPUT_CLS} text-xs font-mono-num bg-white`}
                             />
                           </div>
@@ -1174,7 +1174,7 @@ export function DocumentStudioModal({
                         onChange={(e) => setIncludeVat(e.target.checked)}
                         className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
                       />
-                      <span>{L('تضمين ضريبة القيمة المضافة 15%', 'Include 15% VAT')}</span>
+                      <span>{L('تضمين الضريبة', 'Include 15% VAT')}</span>
                     </label>
                   </>
                 )}
@@ -1185,7 +1185,7 @@ export function DocumentStudioModal({
                       <label className={LABEL_CLS}>
                         {request.kind === 'contractor_statement'
                           ? L('المقاول المستحق للصرف', 'Payable Contractor')
-                          : L('المورد / المؤجّر المستحق للصرف', 'Payable Supplier / Lessor')}
+                          : L('المورد / المؤجّر', 'Payable Supplier / Lessor')}
                       </label>
                       <select
                         value={selectedParty}
@@ -1222,7 +1222,7 @@ export function DocumentStudioModal({
                           className={INPUT_CLS}
                         >
                           <option value="">
-                            {L('كل المستخلصات (الرصيد الإجمالي)', 'All certificates (total due)')}
+                            {L('كل المستخلصات', 'All certificates (total due)')}
                           </option>
                           {selectedContractorEligiblePhases.map((ph) => {
                             const instTag = ph.isPartialFollowUp
@@ -1714,7 +1714,7 @@ export function DocumentStudioModal({
                 </div>
 
                 <div>
-                  <label className={LABEL_CLS}>{L('اسم الجهة المرسلة (الترويسة)', 'Sender / Company Name')}</label>
+                  <label className={LABEL_CLS}>{L('الجهة المرسلة', 'Sender / Company Name')}</label>
                   <input
                     type="text"
                     value={senderName}
@@ -1725,7 +1725,7 @@ export function DocumentStudioModal({
 
                 {isReceivableRequest && (
                   <div>
-                    <label className={LABEL_CLS}>{L('نص مقدمة الخطاب (اختياري)', 'Custom Intro (Optional)')}</label>
+                    <label className={LABEL_CLS}>{L('مقدمة الخطاب', 'Custom Intro (Optional)')}</label>
                     <textarea
                       rows={3}
                       value={customIntro}

@@ -965,13 +965,13 @@ export function exportCustomReport(
     const kDesc = lang === 'ar' ? 'الوصف' : 'Description';
     const kUnit = lang === 'ar' ? 'الوحدة' : 'Unit';
     const kQty = lang === 'ar' ? 'كمية العقد' : 'Contract Qty';
-    const kSell = lang === 'ar' ? 'سعر المالك (شامل الضريبة)' : 'Owner Rate Incl. VAT';
-    const kUnitCost = lang === 'ar' ? 'التكلفة للوحدة (شامل الضريبة)' : 'Direct Unit Cost Incl. VAT';
+    const kSell = lang === 'ar' ? 'سعر المالك' : 'Owner Rate Incl. VAT';
+    const kUnitCost = lang === 'ar' ? 'تكلفة الوحدة' : 'Direct Unit Cost Incl. VAT';
     const vatX = state.projectInfo.vatRate ?? 0.15;
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
-    const kTotalSell = lang === 'ar' ? 'قيمة العقد (شامل الضريبة)' : 'Contract Value Incl. VAT';
-    const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة (شامل الضريبة)' : 'Total Cost Incl. VAT';
-    const kProfit = lang === 'ar' ? 'الهامش الإجمالي المخطط (قبل الضريبة)' : 'Planned gross profit (excl. VAT)';
+    const kTotalSell = lang === 'ar' ? 'قيمة العقد' : 'Contract Value Incl. VAT';
+    const kTotalCost = lang === 'ar' ? 'التكلفة المباشرة' : 'Total Cost Incl. VAT';
+    const kProfit = lang === 'ar' ? 'الهامش (قبل الضريبة)' : 'Planned gross profit (excl. VAT)';
 
     const masterRows: Record<string, unknown>[] = boqMetrics.map((m) => ({
       [kCode]: m.boqItem.itemCode,
@@ -1011,9 +1011,9 @@ export function exportCustomReport(
           [lang === 'ar' ? 'المادة' : 'Material']: r.materialName,
           [kUnit]: r.unit,
           [lang === 'ar' ? 'الكمية لكل وحدة بند' : 'Qty / BOQ Unit']: r.qtyPerBoqUnit,
-          [lang === 'ar' ? 'السعر المعتمد (شامل الضريبة)' : 'Approved Price Incl. VAT']:
+          [lang === 'ar' ? 'السعر المعتمد' : 'Approved Price Incl. VAT']:
             inclUnitPrice(r.approvedUnitPriceExclVat, vatX),
-          [lang === 'ar' ? 'التكلفة لوحدة البند (شامل الضريبة)' : 'Cost / BOQ Unit Incl. VAT']: round2(
+          [lang === 'ar' ? 'تكلفة وحدة البند' : 'Cost / BOQ Unit Incl. VAT']: round2(
             r.qtyPerBoqUnit * inclUnitPrice(r.approvedUnitPriceExclVat, vatX)
           ),
         };

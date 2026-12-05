@@ -357,7 +357,7 @@ export function ProgressModule({
           ...(subNow
             ? [
                 {
-                  label: L('مستحقات المقاول (شامل الضريبة)', 'Contractor earned (incl. VAT)'),
+                  label: L('مستحقات المقاول', 'Contractor earned (incl. VAT)'),
                   now: formatNumber(subNow.totalEarnedInclVat),
                   after: subAfter ? formatNumber(subAfter.totalEarnedInclVat) : undefined,
                 },
@@ -388,7 +388,7 @@ export function ProgressModule({
     if (rateAwaitingMaterials && item) {
       progressWarnings.push(
         L(
-          `سعر المقاول مبدئي (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} للوحدة شامل الضريبة) لأن مواد البند غير مسعّرة.`,
+          `سعر المقاول مبدئي (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} للوحدة) لأن مواد البند غير مسعّرة.`,
           `Contractor rate is provisional (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} per unit): materials are not priced.`
         )
       );
@@ -411,7 +411,7 @@ export function ProgressModule({
         const ok = await confirm({
           title: L('مواد البند غير مسعّرة', 'Item materials not priced'),
           message: L(
-            `سعر المقاول لهذا البند مبدئي (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} للوحدة شامل الضريبة). تسجيل الإنجاز يعتمده.`,
+            `سعر المقاول لهذا البند مبدئي (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} للوحدة). تسجيل الإنجاز يعتمده.`,
             `The contractor rate on this item is provisional (${formatUnitPrice(item.laborUnitRate, state.projectInfo.vatRate ?? 0.15)} per unit). Logging work fixes it.`
           ),
           confirmLabel: L('اعتماد السعر وتسجيل الإنجاز', 'Approve rate and log work'),
@@ -813,8 +813,8 @@ export function ProgressModule({
                 },
                 { label: L('عدد القياسات', 'Measurements'), now: String(focusItem.measurements) },
                 { label: L('المقاولون', 'Contractors'), now: focusItem.contractors.join('، ') || '—' },
-                { label: L('قيمة المنجز للمالك (شامل الضريبة)', 'Billable to client (incl. VAT)'), now: formatNumber(focusItem.billableInclVat) },
-                { label: L('مستحقات المقاولين (شامل الضريبة)', 'Contractor dues (incl. VAT)'), now: formatNumber(focusItem.earnedInclVat) },
+                { label: L('قيمة المنجز للمالك', 'Billable to client (incl. VAT)'), now: formatNumber(focusItem.billableInclVat) },
+                { label: L('مستحقات المقاولين', 'Contractor dues (incl. VAT)'), now: formatNumber(focusItem.earnedInclVat) },
                 {
                   label: focusItem.laborBudgetExclVat > 0
                     ? L(`من ميزانية المصنعية (${formatNumber(focusItem.laborBudgetExclVat, 0)})`, `Of labor budget (${formatNumber(focusItem.laborBudgetExclVat, 0)})`)
@@ -834,7 +834,7 @@ export function ProgressModule({
               title={L('ملخص المقاول', 'Contractor summary')}
               rows={[
                 { label: L('البنود', 'Items'), now: String(focusContractor.items) },
-                { label: L('المستحقات (شامل الضريبة)', 'Earned (incl. VAT)'), now: formatNumber(focusContractor.ledger.totalEarnedInclVat) },
+                { label: L('المستحقات', 'Earned'), now: formatNumber(focusContractor.ledger.totalEarnedInclVat) },
                 ...(focusContractor.ledger.totalRetentionInclVat > 0.01
                   ? [{ label: L('المحتجز', 'Retention'), now: formatNumber(focusContractor.ledger.totalRetentionInclVat) }]
                   : []),
@@ -853,8 +853,8 @@ export function ProgressModule({
         <LedgerStatStrip
           items={[
             { label: L('عدد القياسات', 'Measurements'), value: String(filtered.length) },
-            { label: L('المستحق شامل الضريبة', 'Earned incl. VAT'), value: formatCurrency(fIncl, currency), tone: 'teal' },
-            { label: L('قبل الضريبة / الضريبة', 'Before VAT / VAT'), value: formatCurrency(fExcl, currency), subValue: `${L('الضريبة', 'VAT')} ${formatCurrency(round2(fIncl - fExcl), currency)}` },
+            { label: L('المستحق', 'Earned'), value: formatCurrency(fIncl, currency), tone: 'teal' },
+            { label: L('قبل الضريبة', 'Before VAT'), value: formatCurrency(fExcl, currency), subValue: `${L('الضريبة', 'VAT')} ${formatCurrency(round2(fIncl - fExcl), currency)}` },
           ]}
         />
         )}
@@ -965,14 +965,14 @@ export function ProgressModule({
               <HeaderAction
                 icon={FileText}
                 disabled={!reportElig.contractorStatement.available}
-                title={reportElig.contractorStatement.available ? undefined : L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                title={reportElig.contractorStatement.available ? undefined : L('لا توجد بيانات', 'No data currently available')}
                 onClick={() => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' })}
                 label={L('إشعار استحقاق مقاول', 'Contractor payable notice')}
               />
               <HeaderAction
                 icon={FileText}
                 disabled={!reportElig.clientClaim.available}
-                title={reportElig.clientClaim.available ? undefined : L('لا توجد بيانات متاحة حالياً', 'No data currently available')}
+                title={reportElig.clientClaim.available ? undefined : L('لا توجد بيانات', 'No data currently available')}
                 onClick={() => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' })}
                 label={L('مستخلص المالك', 'Owner certificate')}
               />
@@ -990,14 +990,14 @@ export function ProgressModule({
                       {
                         id: 'prog-claim',
                         kind: 'letter' as const,
-                        label: L('مستخلص المالك (مطالبة مالية)', 'Owner progress certificate (IPC)'),
+                        label: L('مستخلص المالك', 'Owner progress certificate (IPC)'),
                         disabled: !reportElig.clientClaim.available,
                         onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' }),
                       },
                       {
                         id: 'prog-sub-stmt',
                         kind: 'letter' as const,
-                        label: L('إشعار استحقاق وكشف حساب مقاول باطن', 'Subcontractor payable notice'),
+                        label: L('إشعار استحقاق مقاول', 'Subcontractor payable notice'),
                         disabled: !reportElig.contractorStatement.available,
                         onSelect: () => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' }),
                       },
@@ -1008,7 +1008,7 @@ export function ProgressModule({
                       {
                         id: 'prog-rpt',
                         kind: 'report' as const,
-                        label: L('تقرير الإنجاز ومستحقات المقاولين', 'Progress & Payables Report'),
+                        label: L('تقرير الإنجاز', 'Progress & Payables Report'),
                         disabled: !reportElig.moduleReports.progress_report.available,
                         onSelect: () => onCreateModuleReport('progress_report', 'progress'),
                       },
@@ -1046,14 +1046,13 @@ export function ProgressModule({
             label: L('قيمة المنجز للمالك', 'Billable to client'),
             value: formatCurrency(round2(itemPositions.reduce((s, p) => s + p.billableInclVat, 0)), currency),
             subValue: L(
-              `شامل الضريبة · قبل الضريبة ${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))}`,
-              `Incl. VAT · ${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))} before VAT`
+              `قبل الضريبة ${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))}`,
+              `${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))} before VAT`
             ),
           },
           {
             label: L('مستحقات المقاولين', 'Contractor dues'),
             value: formatCurrency(totalPayableIncl, currency),
-            subValue: L('شامل الضريبة', 'Incl. VAT'),
           },
           {
             label: L('المستحق صرفه للمقاولين', 'Due to contractors now'),

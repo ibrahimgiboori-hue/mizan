@@ -224,7 +224,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
           <div className="pt-3 pb-1 text-xs font-semibold text-slate-500">
-            {L('توزيع سقف التكاليف (الميزانية التقديرية)', 'Splitting the cost ceiling (estimated budget)')}
+            {L('توزيع سقف التكاليف', 'Splitting the cost ceiling (estimated budget)')}
           </div>
           <Row
             label={L('المواد', 'Materials')}

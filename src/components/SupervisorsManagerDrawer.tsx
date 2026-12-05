@@ -217,7 +217,7 @@ export function SupervisorsManagerDrawer({
     <SlideDrawer
       open={open}
       onClose={onClose}
-      title={L('إدارة مشرفي العهد والتصفية', 'Site Supervisors & Clearance')}
+      title={L('مشرفو العهد', 'Site Supervisors & Clearance')}
       size="lg"
     >
       <div className="p-6 space-y-5">
@@ -294,7 +294,7 @@ export function SupervisorsManagerDrawer({
                           className="mt-0.5"
                         />
                         <div className="text-xs font-semibold text-slate-900">
-                          {L('محضر تصفية مبدئي (بدون إخلاء طرف)', 'Preliminary Statement (No release)')}
+                          {L('تصفية مبدئية', 'Preliminary Statement (No release)')}
                         </div>
                       </label>
                     )}
@@ -316,7 +316,7 @@ export function SupervisorsManagerDrawer({
                         className="mt-0.5"
                       />
                       <div className="text-xs font-semibold text-slate-900">
-                        {L('استلام المبلغ للخزينة — تصفية نهائية وإخلاء طرف', 'Returned to treasury — Final clearance')}
+                        {L('تصفية نهائية: توريد المتبقي للخزينة', 'Returned to treasury — Final clearance')}
                       </div>
                     </label>
 
@@ -338,7 +338,7 @@ export function SupervisorsManagerDrawer({
                       />
                       <div className="text-xs flex-1">
                         <div className="font-semibold text-slate-900">
-                          {L('تسليم الرصيد لمشرف بديل — تصفية نهائية وإخلاء طرف', 'Transfer to replacement — Final clearance')}
+                          {L('تصفية نهائية: تسليم المتبقي لمشرف بديل', 'Transfer to replacement — Final clearance')}
                         </div>
                         {clearanceType === 'final_transfer' && (
                           <div className="mt-2.5">
@@ -443,12 +443,12 @@ export function SupervisorsManagerDrawer({
                     {isPreliminarySelected ? (
                       <>
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>{L('إصدار محضر تصفية مبدئي (إثبات ذمة)', 'Issue Preliminary Statement')}</span>
+                        <span>{L('إصدار محضر تصفية مبدئي', 'Issue Preliminary Statement')}</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{L('إصدار محضر تصفية نهائي وإخلاء طرف', 'Issue Final Clearance & Release')}</span>
+                        <span>{L('إصدار محضر إخلاء طرف', 'Issue Final Clearance & Release')}</span>
                       </>
                     )}
                   </button>
@@ -598,7 +598,7 @@ export function SupervisorsManagerDrawer({
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{L('إصدار تصفية نهائية وإخلاء طرف', 'Issue Final Clearance')}</span>
+                            <span>{L('إصدار إخلاء طرف', 'Issue Final Clearance')}</span>
                           </button>
                         </div>
                       ) : sup.status !== 'cleared' ? (

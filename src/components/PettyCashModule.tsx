@@ -533,7 +533,7 @@ export function PettyCashModule({
                   onClick={() => setSupervisorsDrawerOpen(true)}
                   className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
                 >
-                  + {L('إدارة / إضافة مشرف', 'Manage / Add')}
+                  + {L('المشرفون', 'Manage / Add')}
                 </button>
               </div>
               {activeSupervisors.length > 0 ? (
@@ -560,7 +560,7 @@ export function PettyCashModule({
                   type="text"
                   value={supervisorName}
                   onChange={(e) => setSupervisorName(e.target.value)}
-                  placeholder={L('اكتب اسم المشرف أو أضفه من إدارة المشرفين', 'Type or add supervisor')}
+                  placeholder={L('اسم المشرف', 'Type or add supervisor')}
                   className={INPUT_CLS}
                 />
               )}
@@ -660,9 +660,9 @@ export function PettyCashModule({
     // Every amount is typed as paid (incl. VAT), or as a receipt that carries no VAT.
     // Older receipts entered "before VAT" keep their mode when edited.
     const vatOptions: Array<{ id: ExpenseVatMode; ar: string; en: string }> = [
-      { id: 'incl', ar: 'المبلغ شامل الضريبة', en: 'Amount incl. VAT' },
+      { id: 'incl', ar: 'شامل الضريبة', en: 'Amount incl. VAT' },
       ...(expVatMode === 'excl' ? [{ id: 'excl' as ExpenseVatMode, ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' }] : []),
-      { id: 'none', ar: 'بدون ضريبة (فاتورة غير خاضعة)', en: 'No VAT (non-taxable receipt)' },
+      { id: 'none', ar: 'غير خاضعة للضريبة', en: 'No VAT (non-taxable receipt)' },
     ];
 
     return (

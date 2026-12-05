@@ -286,7 +286,7 @@ export function AuditLogModule({
                 icon={RotateCcw}
                 tone="danger"
                 onClick={onWipeAll}
-                label={lang === 'ar' ? 'مسح كل البيانات والبدء من الصفر' : 'Erase all data & start over'}
+                label={lang === 'ar' ? 'مسح كل البيانات' : 'Erase all data & start over'}
               />
             )}
           </>
@@ -303,7 +303,7 @@ export function AuditLogModule({
           <div className="flex items-center gap-2">
             <Building2 className="w-3.5 h-3.5 text-teal-700" />
             <h3 className="t-section">
-              {L('بيانات الشركة وبيانات التحويل البنكي', 'Company Identity & Bank Payment Details')}
+              {L('بيانات الشركة والبنك', 'Company Identity & Bank Payment Details')}
             </h3>
           </div>
           <button
@@ -357,7 +357,7 @@ export function AuditLogModule({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>{L('الاسم التجاري (بالإنجليزية — اختياري)', 'Trade Name (English — Optional)')}</label>
+              <label className={LABEL_CLS}>{L('الاسم التجاري بالإنجليزية', 'Trade Name (English — Optional)')}</label>
               <input
                 type="text"
                 value={cpTradeEn}
@@ -379,7 +379,7 @@ export function AuditLogModule({
             </div>
             <div>
               <label className={LABEL_CLS}>
-                {L('السجل التجاري / الرقم الوطني الموحد', 'CR / Unified National No.')}
+                {L('السجل التجاري / الرقم الموحد', 'CR / Unified National No.')}
               </label>
               <input
                 type="text"
@@ -431,11 +431,11 @@ export function AuditLogModule({
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
-                <label className={LABEL_CLS}>{L('مساحة الترويسة أعلى الصفحة (مم)', 'Header space at top (mm)')}</label>
+                <label className={LABEL_CLS}>{L('الترويسة (مم)', 'Header space at top (mm)')}</label>
                 <NumberInput value={cpLhTop} onChange={(e) => setCpLhTop(Number(e.target.value) || 0)} className={`${INPUT_CLS} font-mono-num`} />
               </div>
               <div>
-                <label className={LABEL_CLS}>{L('مساحة التذييل أسفل الصفحة (مم)', 'Footer space at bottom (mm)')}</label>
+                <label className={LABEL_CLS}>{L('التذييل (مم)', 'Footer space at bottom (mm)')}</label>
                 <NumberInput value={cpLhBottom} onChange={(e) => setCpLhBottom(Number(e.target.value) || 0)} className={`${INPUT_CLS} font-mono-num`} />
               </div>
             </div>
@@ -445,7 +445,7 @@ export function AuditLogModule({
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
               <Landmark className="w-3.5 h-3.5 text-teal-700" />
-              <span>{L('بيانات الدفع والتحويل البنكي', 'Bank Transfer & Payment Details')}</span>
+              <span>{L('بيانات التحويل البنكي', 'Bank Transfer & Payment Details')}</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -746,13 +746,13 @@ export function AuditLogModule({
                 <tbody className="divide-y divide-slate-100 font-mono-num">
                   {[
                     {
-                      label: `${t(lang, 'contractRevenue')} (${t(lang, 'inclVat')})`,
+                      label: t(lang, 'contractRevenue'),
                       snapVal: comparedSnapshot.summary.totalSellInclVat,
                       liveVal: liveSummary.totalSellInclVat,
                       isCurrency: true,
                     },
                     {
-                      label: `${t(lang, 'estimatedDirectCost')} (${t(lang, 'inclVat')})`,
+                      label: t(lang, 'estimatedDirectCost'),
                       snapVal: comparedSnapshot.summary.totalDirectCostInclVat,
                       liveVal: liveSummary.totalDirectCostInclVat,
                       isCurrency: true,

@@ -151,7 +151,7 @@ export function ProcurementList({
               <th className={`${TH} text-start`}>{ar ? 'التاريخ' : 'Date'}</th>
               <th className={`${TH} text-start`}>{ar ? 'المواد' : 'Materials'}</th>
               <th className={`${TH} text-start`}>{ar ? 'المورد' : 'Supplier'}</th>
-              <th className={`${TH} text-end`}>{ar ? 'القيمة شامل الضريبة' : 'Value incl. VAT'}</th>
+              <th className={`${TH} text-end`}>{ar ? 'القيمة' : 'Value incl. VAT'}</th>
               <th className={`${TH} text-start`}>{ar ? 'الحالة' : 'Status'}</th>
               <th className={`${TH} text-end no-print`}>{ar ? 'الخطوة التالية' : 'Next step'}</th>
             </tr>
@@ -319,7 +319,7 @@ function LinesEditor({
               {showPrices && (
                 <div className="col-span-5 sm:col-span-2">
                   <label className={LABEL_CLS}>
-                    {ar ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT'}
+                    {ar ? 'سعر الوحدة' : 'Unit price incl. VAT'}
                     {!priceRequired && <span className="font-normal text-slate-400"> {ar ? '(اختياري)' : '(optional)'}</span>}
                   </label>
                   <NumberInput value={l.price} onChange={(e) => patch(i, { price: e.target.value })} className={`${INPUT_CLS} font-mono-num`} />
@@ -506,7 +506,7 @@ export function RequestForm({
               onChange={(e) => setWithPrices(e.target.checked)}
               className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
             />
-            <span>{ar ? 'إظهار سعر الوحدة في الطلب' : 'Show unit prices on the request'}</span>
+            <span>{ar ? 'إظهار الأسعار' : 'Show unit prices on the request'}</span>
           </label>
         </div>
 
@@ -517,7 +517,7 @@ export function RequestForm({
         )}
 
         <div>
-          <label className={LABEL_CLS}>{ar ? 'ملاحظات تظهر في الطلب' : 'Notes on the request'}</label>
+          <label className={LABEL_CLS}>{ar ? 'ملاحظات' : 'Notes on the request'}</label>
           <input
             type="text"
             value={notes}
@@ -542,7 +542,7 @@ export function RequestForm({
           <div className="text-xs text-slate-600">
             {withPrices && linesValue(finalLines, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl > 0 && (
               <>
-                {ar ? 'القيمة شامل الضريبة' : 'Value incl. VAT'}:{' '}
+                {ar ? 'القيمة' : 'Value incl. VAT'}:{' '}
                 <span className="font-mono-num font-bold text-slate-900">
                   {formatCurrency(linesValue(finalLines, state.projectInfo.vatRate ?? VAT_RATE_DEFAULT).incl, state.projectInfo.currency || 'SAR')}
                 </span>
@@ -661,7 +661,7 @@ export function OrderForm({
 
         <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs text-slate-600">
-            {ar ? 'قيمة الأمر شامل الضريبة' : 'Order value incl. VAT'}:{' '}
+            {ar ? 'قيمة الأمر' : 'Order value incl. VAT'}:{' '}
             <span className="font-mono-num font-bold text-slate-900">{formatCurrency(value.incl, currency)}</span>
           </div>
           <div className="flex items-center gap-2.5">
@@ -826,7 +826,7 @@ export function ProcurementDetails({
         items={
           order
             ? [
-                { label: ar ? 'قيمة الأمر شامل الضريبة' : 'Order value incl. VAT', value: formatCurrency(position.valueInclVat, currency) },
+                { label: ar ? 'قيمة الأمر' : 'Order value incl. VAT', value: formatCurrency(position.valueInclVat, currency) },
                 {
                   label: ar ? 'المستلم المقبول' : 'Accepted',
                   value: `${position.receivedPct.toFixed(0)}%`,
@@ -846,7 +846,7 @@ export function ProcurementDetails({
             : [
                 { label: ar ? 'المواد' : 'Materials', value: String(r.lines.length) },
                 {
-                  label: ar ? 'القيمة شامل الضريبة' : 'Value incl. VAT',
+                  label: ar ? 'القيمة' : 'Value incl. VAT',
                   value: position.hasPrices ? formatCurrency(position.valueInclVat, currency) : '—',
                   subValue: r.withPrices ? undefined : ar ? 'بدون أسعار' : 'Without prices',
                 },
@@ -863,7 +863,7 @@ export function ProcurementDetails({
               <tr className="bg-slate-50 border-b border-slate-200">
                 <th className={`${TH} text-start`}>{ar ? 'المادة' : 'Material'}</th>
                 <th className={`${TH} text-end`}>{order ? (ar ? 'المطلوب' : 'Ordered') : ar ? 'الكمية' : 'Qty'}</th>
-                <th className={`${TH} text-end`}>{ar ? 'سعر الوحدة شامل الضريبة' : 'Unit price incl. VAT'}</th>
+                <th className={`${TH} text-end`}>{ar ? 'سعر الوحدة' : 'Unit price incl. VAT'}</th>
                 {order ? (
                   <>
                     <th className={`${TH} text-end`}>{ar ? 'المستلم المقبول' : 'Accepted'}</th>
@@ -872,7 +872,7 @@ export function ProcurementDetails({
                     <th className={`${TH} text-end no-print`} />
                   </>
                 ) : (
-                  <th className={`${TH} text-end`}>{ar ? 'القيمة شامل الضريبة' : 'Value incl. VAT'}</th>
+                  <th className={`${TH} text-end`}>{ar ? 'القيمة' : 'Value incl. VAT'}</th>
                 )}
               </tr>
             </thead>

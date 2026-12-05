@@ -410,7 +410,7 @@ export async function exportDocumentToLuxuryExcel(doc: ReportDocumentData): Prom
             : '',
         ].filter(Boolean);
         bhc.value = [
-          isAr ? 'بيانات الدفع والتحويل البنكي' : 'Bank Transfer & Payment Details',
+          isAr ? 'بيانات التحويل البنكي' : 'Bank Transfer & Payment Details',
           ...taxBits,
         ].join('   |   ');
         bhc.font = { name: fontName, size: 10, bold: true, color: { argb: `FF${INK.black}` } };
@@ -1103,7 +1103,7 @@ export async function exportDocumentToLuxuryWord(doc: ReportDocumentData): Promi
                 makePara(
                   [
                     makeRun(
-                      isAr ? 'بيانات الدفع والتحويل البنكي' : 'Bank Transfer & Payment Details',
+                      isAr ? 'بيانات التحويل البنكي' : 'Bank Transfer & Payment Details',
                       { size: 19, bold: true, color: INK.black }
                     ),
                     ...(headerMeta

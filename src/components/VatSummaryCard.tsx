@@ -82,7 +82,7 @@ export function VatSummaryCard({
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="t-section">{L('الملخص الضريبي — ضريبة القيمة المضافة', 'VAT summary')}</h2>
+          <h2 className="t-section">{L('الملخص الضريبي', 'VAT summary')}</h2>
           <div className="text-[11px] text-slate-500">
             {L('على أساس الاستحقاق مع تتبع سداد الإقرارات الربع سنوية', 'Accrual basis with quarterly ZATCA remittances')}
           </div>
@@ -118,7 +118,7 @@ export function VatSummaryCard({
             {settledAll
               ? L('الضريبة مسدّدة بالكامل للهيئة', 'VAT settled with ZATCA')
               : refundable
-              ? L('صافي ضريبة قابلة للاسترداد', 'Net VAT refundable')
+              ? L('ضريبة مستردة', 'Net VAT refundable')
               : L('المتبقي المستحق للهيئة', 'Remaining VAT payable')}
           </div>
           <div className={`mt-1 font-mono-num text-sm font-bold inline-flex items-center gap-1.5 ${settledAll || refundable ? 'text-emerald-800' : 'text-amber-900'}`}>
@@ -131,9 +131,9 @@ export function VatSummaryCard({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-2 text-xs">
         <div className="divide-y divide-slate-100">
           <Line label={L('على المستخلصات', 'On certificates')} value={vat.outputOnCertificates} />
-          {vat.outputOnAdvance > 0.005 && <Line label={L('على الدفعة المقدمة عند استلامها', 'On the advance when received')} value={vat.outputOnAdvance} />}
+          {vat.outputOnAdvance > 0.005 && <Line label={L('على الدفعة المقدمة', 'On the advance when received')} value={vat.outputOnAdvance} />}
           {vat.outputAdvanceRecovered > 0.005 && (
-            <Line label={L('ناقص: المسترد من الدفعة المقدمة في المستخلصات', 'Less: advance recovered in certificates')} value={vat.outputAdvanceRecovered} negative />
+            <Line label={L('ناقص: المسترد من الدفعة المقدمة', 'Less: advance recovered in certificates')} value={vat.outputAdvanceRecovered} negative />
           )}
           <Line label={L('ضريبة المخرجات', 'Output VAT')} value={vat.outputVat} strong />
         </div>
