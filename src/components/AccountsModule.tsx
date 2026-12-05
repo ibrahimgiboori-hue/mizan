@@ -923,7 +923,7 @@ export function AccountsModule({
               {L('ملخص التحصيل', 'Collection Summary')}
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">{L('قيمة الأعمال المنجزة', 'Value of Work Executed (Incl. VAT)')}</span>
+              <span className="text-slate-600">{L('قيمة الأعمال المنفذة', 'Value of Work Executed (Incl. VAT)')}</span>
               <span className="font-mono-num font-semibold text-slate-900">
                 {formatCurrency(
                   chosenPhaseInfo ? chosenPhaseInfo.grossInclVat : clientSummary.totalGrossInclVat,
@@ -962,7 +962,7 @@ export function AccountsModule({
                   value: sp.costs,
                   cls: 'text-slate-900',
                 },
-                { label: L('هامش قابل للتوزيع', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
+                { label: L('الهامش المتاح', 'Realized distributable profit'), value: sp.profit, cls: 'text-emerald-700' },
               ];
               return (
                 <div className="pt-3 mt-1 border-t-2 border-slate-200 space-y-2">
@@ -980,7 +980,7 @@ export function AccountsModule({
                           `Self-financing not yet recovered after this payment: ${formatCurrency(sp.after.selfFundedExclVat, currency)}.`
                         )
                       : L(
-                          `الرصيد بعد الدفعة: هامش قابل للتوزيع ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، ورصيد محجوز للالتزامات والتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. المبالغ قبل الضريبة.`,
+                          `الرصيد بعد الدفعة: الهامش المتاح ${formatCurrency(sp.after.profitAvailableExclVat, currency)}، والمحجوز للتكاليف ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. المبالغ قبل الضريبة.`,
                           `Balance after this payment: distributable profit ${formatCurrency(sp.after.profitAvailableExclVat, currency)}, reserved for obligations and costs ${formatCurrency(sp.after.keepForCostsExclVat, currency)}. Amounts before VAT.`
                         )}
                   </div>
@@ -1006,7 +1006,7 @@ export function AccountsModule({
                 className={INPUT_CLS}
               >
                 <option value="">
-                  {L('تحصيل عام', 'General Collection (Cumulative)')}
+                  {L('دفعة على الحساب', 'General Collection (Cumulative)')}
                 </option>
                 {selectableClientPhases.map((p) => (
                   <option key={p.phaseName} value={p.phaseName}>
@@ -1227,7 +1227,7 @@ export function AccountsModule({
                   <thead>
                     <tr className="bg-white border-b border-slate-200 text-[11px] font-semibold text-slate-500">
                       <th className="py-2 px-3 text-start">{L('البند', 'BOQ Item')}</th>
-                      <th className="py-2 px-3 text-end whitespace-nowrap">{L('المنجز', 'Executed')}</th>
+                      <th className="py-2 px-3 text-end whitespace-nowrap">{L('المنفذ', 'Executed')}</th>
                       <th className="py-2 px-3 text-end whitespace-nowrap">{L('المستحق', 'Earned')}</th>
                       <th className="py-2 px-3 text-end whitespace-nowrap">{L('المدفوع', 'Paid')}</th>
                       <th className="py-2 px-3 text-end whitespace-nowrap">{L('المتبقي', 'Remaining')}</th>
@@ -1835,7 +1835,7 @@ export function AccountsModule({
                     ? [
                         {
                           id: 'contractor-letter',
-                          label: L('إشعار استحقاق مقاول', 'Contractor Payable Notice'),
+                          label: L('مستخلص مقاول', 'Subcontractor Certificate'),
                           kind: 'letter' as const,
                           disabled: !elig.contractorStatement.available,
                           onSelect: () =>
@@ -1847,7 +1847,7 @@ export function AccountsModule({
                         },
                         {
                           id: 'supplier-letter',
-                          label: L('إشعار استحقاق مورد', 'Supplier Payable Notice'),
+                          label: L('كشف حساب مورد', 'Supplier Statement'),
                           kind: 'letter' as const,
                           disabled: !elig.supplierStatement.available,
                           onSelect: () =>
@@ -1891,7 +1891,7 @@ export function AccountsModule({
         tabs={[
           { id: 'subcontractors', label: t(lang, 'subcontractorsTab'), icon: HardHat, count: subcontractorAccounts.length },
           { id: 'suppliers', label: t(lang, 'suppliersTab'), icon: PackageCheck, count: supplierAccounts.length },
-          { id: 'client', label: L('المالك (التحصيلات)', 'Client Collections'), icon: Building2, count: clientReceipts.length },
+          { id: 'client', label: L('المالك', 'Client Collections'), icon: Building2, count: clientReceipts.length },
         ]}
         activeTab={accountType}
         onTabChange={(id) => {
@@ -1962,7 +1962,7 @@ export function AccountsModule({
         <LedgerStatStrip
           items={[
             {
-              label: L('قيمة الأعمال المنجزة', 'Value of Work Executed (Incl. VAT)'),
+              label: L('قيمة الأعمال المنفذة', 'Value of Work Executed (Incl. VAT)'),
               value: formatCurrency(clientSummary.totalGrossInclVat, currency),
               subValue: state.projectInfo.clientName || undefined,
             },
@@ -2206,7 +2206,7 @@ export function AccountsModule({
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>{L('إشعار استحقاق', 'Payable Notice')}</span>
+                    <span>{L('مستخلص مقاول', 'Payable Notice')}</span>
                   </button>
                 )}
                 <button
@@ -2266,7 +2266,7 @@ export function AccountsModule({
                   </h4>
                   <span className="text-xs font-mono-num text-slate-500">
                     {cSettlement.eligiblePhases.length} / {cSettlement.phases.length}{' '}
-                    {L('مرحلة مفتوحة', 'open')}
+                    {L('مستخلص مفتوح', 'open')}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
@@ -2359,7 +2359,7 @@ export function AccountsModule({
                                     }
                                     className="px-2.5 py-1 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-md"
                                   >
-                                    {L('إشعار استحقاق', 'Notice')}
+                                    {L('مستخلص مقاول', 'Notice')}
                                   </button>
                                 )}
                               </div>
@@ -2732,7 +2732,7 @@ export function AccountsModule({
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>{L('إشعار استحقاق', 'Payable Notice')}</span>
+                    <span>{L('مستخلص مقاول', 'Payable Notice')}</span>
                   </button>
                 )}
                 <button
@@ -3185,7 +3185,7 @@ export function AccountsModule({
                           {r.serialNo || '—'}
                         </td>
                         <td className="py-3 px-4 font-medium text-slate-900">
-                          {r.phaseName || L('تحصيل عام (تراكمي)', 'General (Cumulative)')}
+                          {r.phaseName || L('دفعة على الحساب', 'General (Cumulative)')}
                         </td>
                         <td className="py-3 px-4 text-end font-mono-num font-bold text-emerald-700 whitespace-nowrap">
                           {formatCurrency(r.amountInclVat, currency)}

@@ -427,7 +427,7 @@ export function AuditLogModule({
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
               <Printer className="w-3.5 h-3.5 text-teal-700" />
-              <span>{L('ورق المطبوعات', 'Letterhead paper')}</span>
+              <span>{L('الورق المروّس', 'Letterhead paper')}</span>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
@@ -561,7 +561,7 @@ export function AuditLogModule({
               </li>
               <li>
                 {L('المشاريع في النسخة', 'Projects in backup')}: <strong>{workspace.projects.length}</strong> ·{' '}
-                {L('دليل الشركاء', 'Partners')}: <strong>{workspace.partners.length}</strong>
+                {L('دليل الموردين والمقاولين', 'Partners')}: <strong>{workspace.partners.length}</strong>
               </li>
             </ul>
           </div>
@@ -599,7 +599,7 @@ export function AuditLogModule({
               {L('استعادة نسخة احتياطية', 'Restore Backup')}
             </button>
             <p className="text-[11px] text-slate-500 lg:w-72">
-              {L('تشمل جميع المشاريع واللقطات ودليل الشركاء.', 'Includes all projects, snapshots, and partners.')}
+              {L('تشمل جميع المشاريع واللقطات ودليل الموردين والمقاولين.', 'Includes all projects, snapshots, and partners.')}
             </p>
           </div>
         </div>

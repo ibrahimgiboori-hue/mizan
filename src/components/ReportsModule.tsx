@@ -134,7 +134,7 @@ export function ReportsModule({
     const map: Record<GeneratedReportKind, [string, string]> = {
       client_claim: ['مستخلص للمالك', 'Client IPC'],
       contractor_recovery_claim: ['مطالبة تعويض مقاول', 'Contractor Recovery'],
-      supplier_recovery_claim: ['مطالبة هالك مورد', 'Supplier Recovery'],
+      supplier_recovery_claim: ['مطالبة تالف مورد', 'Supplier Recovery'],
       contractor_statement: ['كشف حساب مقاول', 'Contractor Statement'],
       supplier_statement: ['كشف حساب مورد', 'Supplier Statement'],
       executive_summary: ['التقرير التنفيذي', 'Executive Summary'],
@@ -147,7 +147,7 @@ export function ReportsModule({
       supervisor_clearance: ['إخلاء طرف مشرف', 'Supervisor Clearance'],
       custody_settlement: ['تصفية عهدة', 'Custody Settlement'],
       procurement_request: ['طلب عرض سعر', 'RFQ'],
-      supply_order: ['أمر توريد', 'Supply Order'],
+      supply_order: ['أمر شراء', 'Purchase Order'],
       accounts_summary: ['ملخص الحسابات', 'Accounts Summary'],
     };
     return L(map[k][0], map[k][1]);
@@ -191,9 +191,9 @@ export function ReportsModule({
         }
         tabs={[
           { id: 'all', label: L('الكل', 'All') },
-          { id: 'receivable', label: L('مطالبات (لنا)', 'Claims (In)') },
-          { id: 'payable', label: L('استحقاقات (علينا)', 'Payables (Out)') },
-          { id: 'internal', label: L('تقارير داخلية', 'Internal') },
+          { id: 'receivable', label: L('المطالبات', 'Claims (In)') },
+          { id: 'payable', label: L('المستحقات', 'Payables (Out)') },
+          { id: 'internal', label: L('التقارير', 'Internal') },
         ]}
         activeTab={archiveDirection}
         onTabChange={(id) => setArchiveDirection(id as typeof archiveDirection)}
@@ -315,9 +315,9 @@ export function ReportsModule({
                       const dir = resolveDocDirection(doc);
                       const dirLabel =
                         dir === 'receivable'
-                          ? L('مطالبة مالية (لنا)', 'Claim (Receivable)')
+                          ? L('مطالبة مالية', 'Claim (Receivable)')
                           : dir === 'payable'
-                          ? L('إشعار استحقاق (علينا)', 'Payable Notice')
+                          ? L('مستخلص / كشف حساب', 'Payable Notice')
                           : L('تقرير داخلي', 'Internal Report');
                       return (
                         <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">

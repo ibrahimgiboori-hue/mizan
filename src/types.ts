@@ -205,14 +205,14 @@ export interface SupplyDelivery {
   paymentMethod: PaymentMethod;
   payments: PaymentInstallment[];
   notes: string;
-  /** Supply order this receipt was recorded against */
+  /** Purchase order this receipt was recorded against */
   orderId?: string;
   orderLineId?: string;
   /** Damaged quantity rejected at receipt (not charged; the supplier replaces it) */
   rejectedQty?: number;
 }
 
-/** One material line on a request for quotation or a supply order */
+/** One material line on a request for quotation or a purchase order */
 export interface ProcurementLine {
   id: string;
   boqItemId: string;
@@ -241,8 +241,8 @@ export interface ProcurementOrder {
 }
 
 /**
- * Request for quotation → supply order. The request keeps its number through every negotiation
- * round (only the date and revision change); it is awarded to one supplier as a supply order.
+ * Request for quotation → purchase order. The request keeps its number through every negotiation
+ * round (only the date and revision change); it is awarded to one supplier as a purchase order.
  */
 export interface ProcurementRequest {
   id: string;
@@ -373,19 +373,6 @@ export interface DirectExpense {
   notes: string;
 }
 
-/** Quarterly VAT remittance paid to (or refunded by) ZATCA. */
-export interface VatRemittance {
-  id: string;
-  serialNo?: string;
-  /** Quarter key matching VatPeriod.period, e.g. '2026-Q1' */
-  period: string;
-  date: string;
-  /** Positive = paid to ZATCA, negative = refund received from ZATCA */
-  amount: number;
-  reference?: string;
-  note?: string;
-}
-
 export type VariationOrderStatus = 'draft' | 'approved' | 'rejected';
 
 /** Formal change order adjusting contract scope / quantity and value. */
@@ -456,8 +443,6 @@ export interface ProjectState {
   pettyCashExpenses: PettyCashExpense[];
   /** Direct administrative / overhead expenses (salaries, office rent, utilities, gov fees) paid without a custody */
   directExpenses?: DirectExpense[];
-  /** Quarterly VAT remittances settled with ZATCA */
-  vatRemittances?: VatRemittance[];
   /** Contract variation orders (change orders) */
   variationOrders?: VariationOrder[];
   supervisors?: SiteSupervisor[];

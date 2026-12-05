@@ -199,7 +199,7 @@ describe('closing a project', () => {
         },
       },
     ];
-    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('أمر توريد');
+    expect(checkWorkflow(s, 'close_project').missing?.missingAr).toContain('أمر شراء');
     s.supplyDeliveries = [
       {
         id: 'd1',

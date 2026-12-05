@@ -203,7 +203,7 @@ export function SupplyModule({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Single Payment');
   const [initialPaidAmount, setInitialPaidAmount] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
-  /** Receipt against a supply order */
+  /** Receipt against a purchase order */
   const [receiptOrderId, setReceiptOrderId] = useState('');
   const [receiptLineId, setReceiptLineId] = useState('');
   const [rejectedQty, setRejectedQty] = useState('');
@@ -247,7 +247,7 @@ export function SupplyModule({
     setDeliveredQty(line && line.remainingQty > 0 ? String(line.remainingQty) : '');
   };
 
-  /** Receipts are recorded against an open supply order; with none for the material, start a request. */
+  /** Receipts are recorded against an open purchase order; with none for the material, start a request. */
   const openReceipt = (orderId?: string, lineId?: string, materialId?: string) => {
     let target = orderId;
     let targetLine = lineId;
@@ -256,7 +256,7 @@ export function SupplyModule({
       if (candidates.length === 0) {
         if (materialId) {
           toast(
-            L('لا يوجد أمر توريد مفتوح لهذه المادة. ابدأ بطلب عرض سعر.', 'There is no open supply order for this material. Start with a request.'),
+            L('لا يوجد أمر شراء مفتوح لهذه المادة. ابدأ بطلب عرض سعر.', 'There is no open purchase order for this material. Start with a request.'),
             { type: 'info' }
           );
           setActiveSection('orders');
@@ -387,7 +387,7 @@ export function SupplyModule({
       ? { ...state, supplyDeliveries: state.supplyDeliveries.filter((d) => d.id !== entry.id) }
       : state;
 
-    // Receipt against a supply order: material, price and supplier come from the order
+    // Receipt against a purchase order: material, price and supplier come from the order
     const orderReq = receiptOrderId ? (state.procurementRequests ?? []).find((r) => r.id === receiptOrderId) : undefined;
     const order = orderReq?.order;
     const orderMode = Boolean(order);
@@ -433,7 +433,7 @@ export function SupplyModule({
       p ? (p.budgetExclVat > 0 ? `${p.budgetUsedPct.toFixed(0)}%` : '—') : '';
     const supplyRows: PositionRow[] = beforePos
       ? [
-          { label: L('مرات التوريد', 'Deliveries'), now: String(beforePos.deliveries), after: afterPos ? String(afterPos.deliveries) : undefined },
+          { label: L('عدد التوريدات', 'Deliveries'), now: String(beforePos.deliveries), after: afterPos ? String(afterPos.deliveries) : undefined },
           {
             label: L('الكمية الموردة', 'Delivered'),
             now: qtyText(beforePos),
@@ -517,7 +517,7 @@ export function SupplyModule({
         if (qtyNum > lineRemaining + 0.0005) {
           setFormError(
             L(
-              `الكمية المقبولة أكبر من المتبقي في أمر التوريد (${fmtQty(lineRemaining)} ${unit}).`,
+              `الكمية المقبولة أكبر من المتبقي في أمر الشراء (${fmtQty(lineRemaining)} ${unit}).`,
               `Accepted quantity exceeds what remains on the order (${fmtQty(lineRemaining)} ${unit}).`
             )
           );
@@ -531,7 +531,7 @@ export function SupplyModule({
         state,
         deliveryDate,
         lang,
-        order ? { date: order.date, labelAr: 'تاريخ أمر التوريد', labelEn: 'the order date' } : undefined
+        order ? { date: order.date, labelAr: 'تاريخ أمر الشراء', labelEn: 'the order date' } : undefined
       );
       if (dErr) {
         setFormError(dErr);
@@ -631,7 +631,7 @@ export function SupplyModule({
         if (qtyNum >= lineRemaining - 0.0005) {
           const next = orderPos.lines.find((l) => l.line.id !== receiptLineId && l.remainingQty > 0.0005);
           if (!next) {
-            toast(`${notice} ${L(`اكتمل استلام أمر التوريد ${order.orderNo}.`, `Order ${order.orderNo} is fully received.`)}`);
+            toast(`${notice} ${L(`اكتمل استلام أمر الشراء ${order.orderNo}.`, `Order ${order.orderNo} is fully received.`)}`);
             setEntry(null);
             setSavedNotice(null);
             setActiveSection('orders');
@@ -685,7 +685,7 @@ export function SupplyModule({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={LABEL_CLS}>{L('أمر التوريد', 'Supply order')}</label>
+                  <label className={LABEL_CLS}>{L('أمر الشراء', 'Purchase order')}</label>
                   <select
                     value={receiptOrderId}
                     disabled={isEdit}
@@ -760,7 +760,7 @@ export function SupplyModule({
                 </div>
                 <div>
                   <label className={LABEL_CLS}>
-                    {L('التالف المرفوض', 'Rejected as damaged')} {unit ? `(${unit})` : ''}
+                    {L('الكمية المرفوضة', 'Rejected as damaged')} {unit ? `(${unit})` : ''}
                   </label>
                   <NumberInput
                     value={rejectedQty}
@@ -1366,7 +1366,7 @@ export function SupplyModule({
               lang={lang}
               title={L('ملخص المادة', 'Material summary')}
               rows={[
-                { label: L('مرات التوريد', 'Deliveries'), now: String(focusPos.deliveries) },
+                { label: L('عدد التوريدات', 'Deliveries'), now: String(focusPos.deliveries) },
                 {
                   label: L('الكمية الموردة', 'Delivered'),
                   now: L(
@@ -1584,7 +1584,7 @@ export function SupplyModule({
                         {
                           id: 'sup-stmt',
                           kind: 'letter' as const,
-                          label: L('إشعار استحقاق مورد', 'Supplier / Lessor Payable Notice'),
+                          label: L('كشف حساب مورد', 'Supplier Statement'),
                           disabled: !elig.supplierStatement.available,
                           onSelect: () => onOpenStudio({ kind: 'supplier_statement', sourceTab: 'supply' }),
                         },
@@ -1598,7 +1598,7 @@ export function SupplyModule({
         tabs={[
           {
             id: 'orders',
-            label: L('الطلبات والأوامر', 'Requests & Orders'),
+            label: L('المشتريات', 'Requests & Orders'),
             icon: ClipboardList,
             count: procurementPositions.filter((p) => p.stage === 'rfq' || isOrderOpen(p)).length || procurementPositions.length,
           },

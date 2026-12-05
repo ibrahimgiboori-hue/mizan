@@ -118,7 +118,7 @@ export function computeProgressImpactPreview(
     status = 'critical';
     warnings.push(
       lang === 'ar'
-        ? `المنجز التراكمي (${formatNumber(afterExecuted)} ${boq.unit}) يتجاوز كمية العقد (${formatNumber(boq.contractQty)} ${boq.unit}).`
+        ? `المنفذ التراكمي (${formatNumber(afterExecuted)} ${boq.unit}) يتجاوز كمية العقد (${formatNumber(boq.contractQty)} ${boq.unit}).`
         : `Cumulative executed (${formatNumber(afterExecuted)} ${boq.unit}) exceeds contract qty (${formatNumber(boq.contractQty)} ${boq.unit}).`
     );
   }
@@ -247,7 +247,7 @@ export function computeContractorPaymentImpactPreview(
       title: `${itemDesc}`,
       subtitle:
         lang === 'ar'
-          ? `${contractor} · المنجز: ${formatNumber(itemExecutedQty)} ${selectedBoq.unit} (${formatCurrency(itemEarnedIncl, currency)})`
+          ? `${contractor} · المنفذ: ${formatNumber(itemExecutedQty)} ${selectedBoq.unit} (${formatCurrency(itemEarnedIncl, currency)})`
           : `${contractor} · Executed: ${formatNumber(itemExecutedQty)} ${selectedBoq.unit} (${formatCurrency(itemEarnedIncl, currency)})`,
       status,
       warningMessage,
@@ -449,7 +449,7 @@ export function computeCustodyImpactPreview(
       : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'رصيد العهد النشط' : 'Active Custody',
+        label: lang === 'ar' ? 'رصيد العهد المفتوحة' : 'Active Custody',
         before: formatCurrency(beforeActiveRemaining, currency),
         after: formatCurrency(afterActiveRemaining, currency),
         deltaLabel: amount > 0 ? `+${formatCurrency(amount, currency)}` : undefined,

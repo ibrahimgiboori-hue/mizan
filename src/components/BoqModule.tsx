@@ -1192,7 +1192,7 @@ export function BoqModule({
                       <strong className="text-slate-900">{M(unitTotal)}</strong>
                     </span>
                     <span>
-                      {L3('من سعر المالك', 'of the owner rate')} {P(boqForm.sellRateExclVat)} ({pct.toFixed(0)}%)
+                      {L3('من سعر الوحدة', 'of the owner rate')} {P(boqForm.sellRateExclVat)} ({pct.toFixed(0)}%)
                     </span>
                   </div>
                 )}
@@ -2120,6 +2120,15 @@ export function BoqModule({
         }
         actions={
           <>
+            <HeaderAction
+              icon={UserCheck}
+              onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
+              label={
+                selectedIds.length > 0
+                  ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
+                  : t(lang, 'assignQuickBtn')
+              }
+            />
             {onSaveVariationOrder && (
               <HeaderAction
                 icon={FileDiff}
@@ -2133,15 +2142,6 @@ export function BoqModule({
                 }
               />
             )}
-            <HeaderAction
-              icon={UserCheck}
-              onClick={() => gate('assign_partners', () => openAssignModal(selectedIds))}
-              label={
-                selectedIds.length > 0
-                  ? `${t(lang, 'assignSelectedBtn')} (${selectedIds.length})`
-                  : t(lang, 'assignQuickBtn')
-              }
-            />
           </>
         }
         primary={<HeaderAction icon={Plus} tone="primary" onClick={openAddBoq} label={t(lang, 'addBoqItem')} />}
@@ -2279,8 +2279,8 @@ export function BoqModule({
                 <th className="py-3 px-3 text-start whitespace-nowrap">{t(lang, 'itemCode')}</th>
                 <th className="py-3 px-3 text-start">{t(lang, 'description')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'contractQty')}</th>
-                <th className="py-3 px-3 text-end whitespace-nowrap">{lang === 'ar' ? 'سعر المالك للوحدة' : 'Owner rate'}</th>
-                <th className="py-3 px-3 text-end whitespace-nowrap">{lang === 'ar' ? 'التكلفة المباشرة للوحدة' : 'Direct unit cost'}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{lang === 'ar' ? 'سعر الوحدة' : 'Owner rate'}</th>
+                <th className="py-3 px-3 text-end whitespace-nowrap">{lang === 'ar' ? 'تكلفة الوحدة' : 'Direct unit cost'}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap">{t(lang, 'expectedProfit')}</th>
                 <th className="py-3 px-3 text-end whitespace-nowrap sticky end-0 bg-slate-50">{t(lang, 'actions')}</th>
               </tr>

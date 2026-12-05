@@ -168,7 +168,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
     if (contract <= 0) return { note: undefined as string | undefined, tone: undefined as 'red' | 'amber' | 'green' | undefined };
     if (spentOrPriced <= 0.005) return { note: verb === 'priced' ? L('لم يُسعَّر بعد', 'Not priced yet') : L('لم يُصرف شيء بعد', 'Nothing spent yet'), tone: undefined };
     const budget = amount(budgetPct);
-    const label = verb === 'priced' ? L('المسعّر', 'Priced') : verb === 'actual' ? L('الفعلي', 'Actual') : L('المصروف', 'Spent');
+    const label = verb === 'priced' ? L('التقديري', 'Priced') : verb === 'actual' ? L('الفعلي', 'Actual') : L('المصروف', 'Spent');
     if (spentOrPriced > budget + 0.01)
       return { note: L(`${label} ${formatNumber(spentOrPriced)} — أعلى من الميزانية بـ ${formatNumber(spentOrPriced - budget)}`, `${label} ${formatNumber(spentOrPriced)} — ${formatNumber(spentOrPriced - budget)} over`), tone: 'amber' as const };
     return { note: L(`${label} ${formatNumber(spentOrPriced)} — المتبقي ${formatNumber(budget - spentOrPriced)}`, `${label} ${formatNumber(spentOrPriced)} — ${formatNumber(budget - spentOrPriced)} left`), tone: 'green' as const };

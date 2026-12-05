@@ -64,13 +64,13 @@ export function stageLabel(p: ProcurementPosition, lang: Language): string {
         ? 'عرض سعر'
         : 'Quotation';
     case 'ordered':
-      return ar ? 'أمر توريد · لم يُستلم' : 'Order · not received';
+      return ar ? 'أمر شراء · لم يُستلم' : 'Order · not received';
     case 'partial':
-      return ar ? `أمر توريد · مستلم ${p.receivedPct.toFixed(0)}%` : `Order · ${p.receivedPct.toFixed(0)}% received`;
+      return ar ? `أمر شراء · مستلم ${p.receivedPct.toFixed(0)}%` : `Order · ${p.receivedPct.toFixed(0)}% received`;
     case 'received':
       return ar ? 'مكتمل' : 'Complete';
     case 'closed':
-      return ar ? 'أُقفل جزئياً' : 'Closed short';
+      return ar ? 'أُغلق جزئياً' : 'Closed short';
     case 'cancelled':
       return ar ? 'ملغى' : 'Cancelled';
   }
@@ -208,7 +208,7 @@ export function ProcurementList({
                         className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
                       >
                         <FilePlus2 className="w-3.5 h-3.5" />
-                        {ar ? 'إصدار أمر توريد' : 'Issue order'}
+                        {ar ? 'إصدار أمر شراء' : 'Issue order'}
                       </button>
                     ) : p.stage === 'ordered' || p.stage === 'partial' ? (
                       <button
@@ -628,7 +628,7 @@ export function OrderForm({
   return (
     <FocusedEntryView
       lang={lang}
-      title={ar ? 'إصدار أمر توريد' : 'Issue supply order'}
+      title={ar ? 'إصدار أمر شراء' : 'Issue purchase order'}
       subtitle={ar ? `بناءً على الطلب ${request.requestNo}${request.revision ? ` · التعديل ${request.revision}` : ''}` : `From ${request.requestNo}`}
       onBack={onBack}
     >
@@ -639,7 +639,7 @@ export function OrderForm({
             <PartnerPicker state={state} lang={lang} role="supplier" value={supplier} onChange={setSupplier} onSavePartner={onSavePartner} required />
           </div>
           <div>
-            <label className={LABEL_CLS}>{ar ? 'تاريخ أمر التوريد' : 'Order date'}</label>
+            <label className={LABEL_CLS}>{ar ? 'تاريخ أمر الشراء' : 'Order date'}</label>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
           </div>
         </div>
@@ -730,7 +730,7 @@ export function ProcurementDetails({
     let chosen = todayLocal();
     const remaining = position.lines.filter((l) => l.remainingQty > 0.0005);
     const ok = await confirm({
-      title: ar ? `إقفال أمر التوريد ${order?.orderNo}؟` : `Close order ${order?.orderNo}?`,
+      title: ar ? `إغلاق أمر الشراء ${order?.orderNo}؟` : `Close order ${order?.orderNo}?`,
       message: (
         <div className="space-y-3">
           <p>
@@ -738,7 +738,7 @@ export function ProcurementDetails({
             {remaining.map((l) => `${l.materialName} ${fmtQty(l.remainingQty)} ${l.unit}`).join('، ')}
           </p>
           <label className="block">
-            <span className={LABEL_CLS}>{ar ? 'تاريخ الإقفال' : 'Closing date'}</span>
+            <span className={LABEL_CLS}>{ar ? 'تاريخ الإغلاق' : 'Closing date'}</span>
             <input type="date" defaultValue={chosen} max={todayLocal()} onChange={(e) => (chosen = e.target.value)} className={`${INPUT_CLS} font-mono-num`} />
           </label>
           <label className="block">
@@ -747,7 +747,7 @@ export function ProcurementDetails({
           </label>
         </div>
       ),
-      confirmLabel: ar ? 'إقفال الأمر' : 'Close order',
+      confirmLabel: ar ? 'إغلاق الأمر' : 'Close order',
     });
     if (ok) onCloseOrder(chosen, note.trim());
   };
@@ -774,10 +774,10 @@ export function ProcurementDetails({
         </>
       )}
       {order && (
-        <HeaderAction icon={Printer} label={ar ? 'طباعة أمر التوريد' : 'Print order'} onClick={onPrintOrder} />
+        <HeaderAction icon={Printer} label={ar ? 'طباعة أمر الشراء' : 'Print order'} onClick={onPrintOrder} />
       )}
       {isOpenOrder && receipts.length > 0 && (
-        <HeaderAction icon={XCircle} label={ar ? 'إقفال الأمر' : 'Close order'} onClick={askClose} />
+        <HeaderAction icon={XCircle} label={ar ? 'إغلاق الأمر' : 'Close order'} onClick={askClose} />
       )}
       {order && receipts.length === 0 && (
         <HeaderAction
@@ -786,7 +786,7 @@ export function ProcurementDetails({
           label={ar ? 'إلغاء الأمر' : 'Cancel order'}
           onClick={async () => {
             const ok = await confirm({
-              title: ar ? `إلغاء أمر التوريد ${order.orderNo}؟` : `Cancel ${order.orderNo}?`,
+              title: ar ? `إلغاء أمر الشراء ${order.orderNo}؟` : `Cancel ${order.orderNo}?`,
               message: ar ? `يعود الطلب ${r.requestNo} للتفاوض.` : `Request ${r.requestNo} goes back to negotiation.`,
               confirmLabel: ar ? 'إلغاء الأمر' : 'Cancel order',
               danger: true,
@@ -800,7 +800,7 @@ export function ProcurementDetails({
 
   const primary =
     position.stage === 'rfq' ? (
-      <HeaderAction icon={FilePlus2} tone="primary" label={ar ? 'إصدار أمر توريد' : 'Issue supply order'} onClick={onAward} />
+      <HeaderAction icon={FilePlus2} tone="primary" label={ar ? 'إصدار أمر شراء' : 'Issue purchase order'} onClick={onAward} />
     ) : isOpenOrder ? (
       <HeaderAction icon={PackageCheck} tone="primary" label={ar ? 'تسجيل استلام' : 'Record receipt'} onClick={() => onReceive()} />
     ) : undefined;
@@ -811,7 +811,7 @@ export function ProcurementDetails({
     <div className="space-y-5">
       <DetailsViewHeader
         lang={lang}
-        title={order ? `${ar ? 'أمر توريد' : 'Supply order'} ${order.orderNo}` : `${ar ? 'طلب عرض سعر' : 'Request'} ${r.requestNo}`}
+        title={order ? `${ar ? 'أمر شراء' : 'Purchase order'} ${order.orderNo}` : `${ar ? 'طلب عرض سعر' : 'Request'} ${r.requestNo}`}
         subtitle={
           order
             ? `${order.supplierName} · ${order.date} · ${ar ? 'الطلب' : 'Request'} ${r.requestNo}`
@@ -828,7 +828,7 @@ export function ProcurementDetails({
             ? [
                 { label: ar ? 'قيمة الأمر' : 'Order value incl. VAT', value: formatCurrency(position.valueInclVat, currency) },
                 {
-                  label: ar ? 'المستلم المقبول' : 'Accepted',
+                  label: ar ? 'الكمية المقبولة' : 'Accepted',
                   value: `${position.receivedPct.toFixed(0)}%`,
                   subValue: formatCurrency(position.acceptedValueInclVat, currency),
                   tone: position.stage === 'received' ? 'emerald' : 'default',
@@ -866,8 +866,8 @@ export function ProcurementDetails({
                 <th className={`${TH} text-end`}>{ar ? 'سعر الوحدة' : 'Unit price incl. VAT'}</th>
                 {order ? (
                   <>
-                    <th className={`${TH} text-end`}>{ar ? 'المستلم المقبول' : 'Accepted'}</th>
-                    <th className={`${TH} text-end`}>{ar ? 'التالف المرفوض' : 'Rejected'}</th>
+                    <th className={`${TH} text-end`}>{ar ? 'الكمية المقبولة' : 'Accepted'}</th>
+                    <th className={`${TH} text-end`}>{ar ? 'الكمية المرفوضة' : 'Rejected'}</th>
                     <th className={`${TH} text-end`}>{ar ? 'المتبقي' : 'Remaining'}</th>
                     <th className={`${TH} text-end no-print`} />
                   </>
@@ -939,7 +939,7 @@ export function ProcurementDetails({
           )}
           {order.closedDate && (
             <div>
-              <span className="font-semibold text-slate-700">{ar ? 'أُقفل بتاريخ ' : 'Closed on '}</span>
+              <span className="font-semibold text-slate-700">{ar ? 'أُغلق بتاريخ ' : 'Closed on '}</span>
               <span className="font-mono-num">{order.closedDate}</span>
               {order.closeNote ? ` — ${order.closeNote}` : ''}
             </div>

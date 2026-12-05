@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
-import { ActiveTab, AlertActionTarget, DocumentStudioRequest, Language, ProjectAlertCategory, ProjectInfo, ProjectState, VatRemittance } from '../types';
+import { ActiveTab, AlertActionTarget, DocumentStudioRequest, Language, ProjectAlertCategory, ProjectInfo, ProjectState } from '../types';
 import {
   computeAllBoqMetrics,
   computeBudgetControlSummary,
@@ -39,8 +39,6 @@ interface OverviewModuleProps {
   onOpenStudio: (req: DocumentStudioRequest) => void;
   onOpenBudgetPolicy?: () => void;
   onUpdateProjectInfo?: (info: ProjectInfo) => void;
-  onAddVatRemittance?: (remittance: Omit<VatRemittance, 'id'>) => void;
-  onDeleteVatRemittance?: (id: string) => void;
   /** Present only while the workspace holds the blank starter project */
   onCreateFirstProject?: () => void;
   onOpenDemo?: () => void;
@@ -55,8 +53,6 @@ export function OverviewModule({
   onOpenStudio,
   onOpenBudgetPolicy,
   onUpdateProjectInfo,
-  onAddVatRemittance,
-  onDeleteVatRemittance,
   onCreateFirstProject,
   onOpenDemo,
 }: OverviewModuleProps) {
@@ -214,7 +210,7 @@ export function OverviewModule({
             {
               id: 'owner-claim',
               kind: 'letter',
-              label: lang === 'ar' ? 'خطاب مستخلص للمالك' : 'Client Payment Certificate',
+              label: lang === 'ar' ? 'خطاب المستخلص' : 'Client Payment Certificate',
               disabled: !reportEligibility.clientClaim.available,
               onSelect: () => onOpenStudio({ kind: 'client_claim', sourceTab: 'overview' }),
             },
@@ -274,8 +270,7 @@ export function OverviewModule({
         const hasCashflow = budgetSummary.contractValueExclVat > 0 && cashFlow.daily.length > 0;
         const hasVat = vatSummary.outputVat > 0.005 || vatSummary.inputVat > 0.005;
         const hasBudget = budgetSummary.contractValueExclVat > 0;
-        const vatRem = vatSummary.netRemainingVat;
-        const vatSettled = Math.abs(vatRem) < 0.01 && Math.abs(vatSummary.netVat) > 0.01;
+        const vatNet = vatSummary.netVat;
         const budgetUsedPct = budgetSummary.maxCostAmountExclVat > 0
           ? round2((budgetSummary.actualTotalCostExclVat / budgetSummary.maxCostAmountExclVat) * 100)
           : 0;
@@ -298,10 +293,10 @@ export function OverviewModule({
             sub:
               lowestCash < -0.01
                 ? lang === 'ar'
-                  ? `أدنى سيولة: ${formatCurrency(lowestCash, currency)}`
+                  ? `أقل رصيد: ${formatCurrency(lowestCash, currency)}`
                   : `Lowest: ${formatCurrency(lowestCash, currency)}`
                 : lang === 'ar'
-                ? 'سيولة موجبة طوال المشروع'
+                ? 'رصيد موجب طوال المشروع'
                 : 'Positive liquidity throughout',
             tone: lowestCash < -0.01 ? 'amber' : 'emerald',
           },
@@ -309,22 +304,17 @@ export function OverviewModule({
             id: 'vat',
             show: hasVat,
             label: lang === 'ar' ? 'ضريبة القيمة المضافة' : 'VAT Position',
-            value: vatSettled
-              ? lang === 'ar' ? 'مسدّدة' : 'Settled'
-              : formatCurrency(Math.abs(vatRem), currency),
-            sub: vatSettled
-              ? lang === 'ar'
-                ? `سُدّد للهيئة: ${formatCurrency(vatSummary.totalRemittedVat, currency)}`
-                : `Remitted: ${formatCurrency(vatSummary.totalRemittedVat, currency)}`
-              : vatRem < -0.01
-              ? lang === 'ar' ? 'رصيد دائن قابل للاسترداد' : 'Refundable VAT credit'
-              : lang === 'ar' ? 'متبقي مستحق للهيئة' : 'Remaining payable to ZATCA',
-            tone: vatSettled || vatRem < -0.01 ? 'emerald' : 'amber',
+            value: formatCurrency(Math.abs(vatNet), currency),
+            sub:
+              vatNet < -0.01
+                ? lang === 'ar' ? 'ضريبة مستردة' : 'Refundable VAT'
+                : lang === 'ar' ? 'مستحقة للهيئة' : 'Payable to ZATCA',
+            tone: vatNet < -0.01 ? 'emerald' : 'amber',
           },
           {
             id: 'budget',
             show: hasBudget,
-            label: lang === 'ar' ? 'حدود الميزانية' : 'Budget Limits',
+            label: lang === 'ar' ? 'الميزانية' : 'Budget Limits',
             value: `${budgetUsedPct}%`,
             sub:
               budgetSummary.totalOverrunsExclVat > 0.01
@@ -332,7 +322,7 @@ export function OverviewModule({
                   ? `تجاوزات: ${formatCurrency(budgetSummary.totalOverrunsExclVat, currency)}`
                   : `Overruns: ${formatCurrency(budgetSummary.totalOverrunsExclVat, currency)}`
                 : lang === 'ar'
-                ? 'ضمن السقف المعتمد'
+                ? 'ضمن الميزانية'
                 : 'Within approved cap',
             tone: budgetSummary.totalOverrunsExclVat > 0.01 ? 'red' : 'emerald',
           },
@@ -393,13 +383,7 @@ export function OverviewModule({
               <CashFlowChart lang={lang} flow={cashFlow} />
             )}
             {activeDetailPanel === 'vat' && hasVat && (
-              <VatSummaryCard
-                lang={lang}
-                vat={vatSummary}
-                remittances={state.vatRemittances ?? []}
-                onAddRemittance={onAddVatRemittance}
-                onDeleteRemittance={onDeleteVatRemittance}
-              />
+              <VatSummaryCard lang={lang} vat={vatSummary} />
             )}
             {activeDetailPanel === 'budget' && hasBudget && (
               <BudgetLimitsChart lang={lang} budget={budgetSummary} />

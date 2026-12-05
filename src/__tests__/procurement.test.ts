@@ -182,7 +182,7 @@ describe('procurement documents', () => {
     const r = request();
     r.order = { orderNo: 'PO-2026-0107-0001', date: '2026-01-07', supplierName: 'مورد أ', terms: 'الدفع عند الاستلام', lines: r.lines.map((l) => ({ ...l, unitPriceExclVat: 3 })) };
     const doc = buildSupplyOrderDocument(s, 'ar', r);
-    expect(doc.title).toBe('أمر توريد');
+    expect(doc.title).toBe('أمر شراء');
     expect(doc.refNumber).toBe('PO-2026-0107-0001');
     expect(doc.subtitle).toContain('RFQ-2026-0105-0001');
     expect(doc.grandTotalValue).toBe(Math.round(1050 * 3 * 1.15 * 100) / 100);

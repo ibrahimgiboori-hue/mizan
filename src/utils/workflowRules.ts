@@ -148,7 +148,7 @@ export function evaluateStep(
         missingAr: 'لا يوجد بند طبيعته «توريد وتركيب».',
         missingEn: 'There is no "Supply & Install" item.',
         fix: state.boqItems[0]
-          ? { tab: 'boq', intent: 'edit_boq', boqItemId: state.boqItems[0].id, actionLabelAr: 'تعديل طبيعة البند', actionLabelEn: 'Edit item scope' }
+          ? { tab: 'boq', intent: 'edit_boq', boqItemId: state.boqItems[0].id, actionLabelAr: 'تعديل نوع البند', actionLabelEn: 'Edit item scope' }
           : { tab: 'boq', intent: 'add_boq', actionLabelAr: 'إضافة بند', actionLabelEn: 'Add item' },
       };
     }
@@ -198,13 +198,13 @@ export function evaluateStep(
         id,
         done: positions.some(isOrderOpen),
         missingAr: pendingRfq
-          ? 'لا يوجد أمر توريد مفتوح. اعتمد أحد طلبات عرض السعر وأصدر أمر التوريد.'
-          : 'لا يوجد أمر توريد مفتوح.',
+          ? 'لا يوجد أمر شراء مفتوح. اعتمد أحد طلبات عرض السعر وأصدر أمر الشراء.'
+          : 'لا يوجد أمر شراء مفتوح.',
         missingEn: pendingRfq
-          ? 'There is no open supply order. Award one of the requests as a supply order.'
-          : 'There is no open supply order.',
+          ? 'There is no open purchase order. Award one of the requests as a purchase order.'
+          : 'There is no open purchase order.',
         fix: pendingRfq
-          ? { tab: 'supply', intent: 'open_orders', actionLabelAr: 'إصدار أمر توريد', actionLabelEn: 'Issue supply order' }
+          ? { tab: 'supply', intent: 'open_orders', actionLabelAr: 'إصدار أمر شراء', actionLabelEn: 'Issue purchase order' }
           : { tab: 'supply', intent: 'new_request', actionLabelAr: 'طلب عرض سعر جديد', actionLabelEn: 'New request for quotation' },
       };
     }
@@ -317,14 +317,14 @@ function nextCloseCheck(state: ProjectState): WorkflowStepStatus | undefined {
       done: pendingReplacements === 0,
       missingAr: `يوجد ${pendingReplacements} مادة مرفوضة لم يُورَّد بديلها بعد.`,
       missingEn: `${pendingReplacements} rejected material line(s) are still awaiting replacement.`,
-      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'أوامر التوريد', actionLabelEn: 'Supply orders' },
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'أوامر الشراء', actionLabelEn: 'Purchase orders' },
     },
     {
       id: 'check',
       done: openOrders === 0,
-      missingAr: `يوجد ${openOrders} أمر توريد مفتوح لم يُغلق.`,
-      missingEn: `${openOrders} supply order(s) are still open.`,
-      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'أوامر التوريد', actionLabelEn: 'Supply orders' },
+      missingAr: `يوجد ${openOrders} أمر شراء مفتوح لم يُغلق.`,
+      missingEn: `${openOrders} purchase order(s) are still open.`,
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'أوامر الشراء', actionLabelEn: 'Purchase orders' },
     },
     {
       id: 'check',
@@ -456,9 +456,9 @@ export function checkDeletion(state: ProjectState, kind: DeletableKind, id: stri
     deps.push({
       id: 'check',
       done: inRequests === 0,
-      missingAr: `مواد البند واردة في ${inRequests} طلب عرض سعر أو أمر توريد. احذفها منه أولاً.`,
+      missingAr: `مواد البند واردة في ${inRequests} طلب عرض سعر أو أمر شراء. احذفها منه أولاً.`,
       missingEn: `The item's materials are on ${inRequests} request(s) or order(s). Remove them there first.`,
-      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'الطلبات والأوامر', actionLabelEn: 'Requests & orders' },
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'المشتريات', actionLabelEn: 'Requests & orders' },
     });
     deps.push({
       id: 'check',
@@ -483,9 +483,9 @@ export function checkDeletion(state: ProjectState, kind: DeletableKind, id: stri
     deps.push({
       id: 'check',
       done: inRequests === 0,
-      missingAr: `المادة واردة في ${inRequests} طلب عرض سعر أو أمر توريد. احذفها منه أولاً.`,
+      missingAr: `المادة واردة في ${inRequests} طلب عرض سعر أو أمر شراء. احذفها منه أولاً.`,
       missingEn: `The material is on ${inRequests} request(s) or order(s). Remove it there first.`,
-      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'الطلبات والأوامر', actionLabelEn: 'Requests & orders' },
+      fix: { tab: 'supply', intent: 'open_orders', actionLabelAr: 'المشتريات', actionLabelEn: 'Requests & orders' },
     });
   } else if (kind === 'delivery') {
     const n = state.supplyDeliveries.find((x) => x.id === id)?.payments.length ?? 0;

@@ -287,7 +287,7 @@ export function DocumentStudioModal({
           : eligibleSupplierRecovery[0]?.name || '';
       setSelectedParty(party);
       setIncludeVat(true);
-      setReasonTitle(L('مطالبة بقيمة هالك / فروقات مواد', 'Excess / Waste Material Refund'));
+      setReasonTitle(L('مطالبة بقيمة تالف / فروقات مواد', 'Excess / Waste Material Refund'));
       setClaimLines(buildAutoRecoveryLines('supplier_recovery_claim', party));
       setRefNumber(makeDocRef('REC', existingReports.length, existingRefs, today));
     } else if (request.kind === 'contractor_statement') {
@@ -712,11 +712,11 @@ export function DocumentStudioModal({
       : request.kind === 'contractor_recovery_claim'
       ? L('مطالبة تعويض من مقاول', 'Contractor Back-Charge Claim')
       : request.kind === 'supplier_recovery_claim'
-      ? L('مطالبة هالك من مورد', 'Supplier Waste / Refund Claim')
+      ? L('مطالبة تالف من مورد', 'Supplier Waste / Refund Claim')
       : request.kind === 'contractor_statement'
-      ? L('إشعار استحقاق مقاول', 'Subcontractor Payable Notice & Statement')
+      ? L('مستخلص مقاول', 'Subcontractor Certificate & Statement')
       : request.kind === 'supplier_statement'
-      ? L('إشعار استحقاق مورد', 'Supplier Payable Notice & Statement')
+      ? L('كشف حساب مورد', 'Supplier Statement')
       : request.document.title;
 
   return (
@@ -749,7 +749,7 @@ export function DocumentStudioModal({
               }`}
             >
               {letterheadMode && <Check className="w-3.5 h-3.5" />}
-              <span>{L('ورق المطبوعات', 'Letterhead paper')}</span>
+              <span>{L('الورق المروّس', 'Letterhead paper')}</span>
             </button>
             {isComposer && liveDocument && !isZeroFinancialDoc && (
               <button
@@ -1081,7 +1081,7 @@ export function DocumentStudioModal({
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>
                           {L(
-                            `جلب بنود الهالك (${suggestedWasteItems.length})`,
+                            `جلب بنود التالف (${suggestedWasteItems.length})`,
                             `Fill Waste Items (${suggestedWasteItems.length})`
                           )}
                         </span>
@@ -1119,7 +1119,7 @@ export function DocumentStudioModal({
                               placeholder={
                                 request.kind === 'contractor_recovery_claim'
                                   ? L('وصف التلف أو التعويض...', 'Damage / deduction description...')
-                                  : L('اسم المادة الهالكة أو التالفة...', 'Waste / defective material...')
+                                  : L('اسم المادة التالفة...', 'Waste / defective material...')
                               }
                               className={`${INPUT_CLS} text-xs bg-white`}
                             />
@@ -1624,7 +1624,7 @@ export function DocumentStudioModal({
                       {showScopeType && (
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            {L('طبيعة البند', 'Item Scope')}
+                            {L('نوع البند', 'Item Scope')}
                           </label>
                           <select
                             value={filterScopeType}

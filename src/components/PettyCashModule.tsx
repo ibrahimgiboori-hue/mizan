@@ -879,7 +879,7 @@ export function PettyCashModule({
       onAddDirectExpense?.(record);
       setSavedNotice(
         L(
-          `تم تسجيل "${record.description}" كمصروف مباشر بمبلغ ${formatCurrency(amounts.incl, currency)}.`,
+          `تم تسجيل "${record.description}" كمصروف إداري بمبلغ ${formatCurrency(amounts.incl, currency)}.`,
           `Recorded direct expense "${record.description}" (${formatCurrency(amounts.incl, currency)}).`
         )
       );
@@ -899,7 +899,7 @@ export function PettyCashModule({
       <FocusedEntryView
         lang={lang}
         isEdit={isEdit}
-        title={isEdit ? L('تعديل مصروف مباشر / إداري', 'Edit direct / admin expense') : L('تسجيل مصروف مباشر / إداري', 'Record direct / admin expense')}
+        title={isEdit ? L('تعديل مصروف إداري', 'Edit direct / admin expense') : L('تسجيل مصروف إداري', 'Record direct / admin expense')}
         subtitle={L('يُخصم مباشرة من خزينة المشروع دون الحاجة لعهدة مشرف', 'Paid directly from project cash without a supervisor custody')}
         onBack={close}
         savedNotice={savedNotice}
@@ -907,7 +907,7 @@ export function PettyCashModule({
         preview={
           <PositionCard
             lang={lang}
-            title={L('المصاريف الإدارية والمباشرة', 'Direct & Admin Expenses')}
+            title={L('المصروفات الإدارية', 'Direct & Admin Expenses')}
             rows={[
               {
                 label: L('عدد السندات', 'Entries'),
@@ -1043,30 +1043,25 @@ export function PettyCashModule({
     );
   }
 
-  const secondaryActions = (
+  // Workflow order: issue a custody, spend from it, then company-paid expenses; the supervisor list last
+  const headerActions = (
     <>
+      <HeaderAction icon={Plus} onClick={() => gate('issue_custody', openNewCustody)} label={t(lang, 'issueCustody')} />
+      <HeaderAction
+        icon={Plus}
+        tone="primary"
+        onClick={() => gate('add_expense', () => openNewExpense())}
+        label={t(lang, 'recordExpense')}
+      />
+      {onAddDirectExpense && (
+        <HeaderAction icon={Building2} onClick={openNewDirectExpense} label={L('مصروف إداري', 'Admin expense')} />
+      )}
       <HeaderAction
         icon={Users}
         onClick={() => setSupervisorsDrawerOpen(true)}
         label={`${L('المشرفون', 'Supervisors')} (${activeSupervisors.length})`}
       />
-      <HeaderAction icon={Plus} onClick={() => gate('issue_custody', openNewCustody)} label={t(lang, 'issueCustody')} />
-      {onAddDirectExpense && (
-        <HeaderAction
-          icon={Building2}
-          onClick={openNewDirectExpense}
-          label={L('مصروف مباشر / إداري', 'Direct / Admin Expense')}
-        />
-      )}
     </>
-  );
-  const recordExpenseAction = (
-    <HeaderAction
-      icon={Plus}
-      tone="primary"
-      onClick={() => gate('add_expense', () => openNewExpense())}
-      label={t(lang, 'recordExpense')}
-    />
   );
 
   const statusBadge = (c: PettyCashCustody) => {
@@ -1134,11 +1129,10 @@ export function PettyCashModule({
           onBack={() => onSubViewChange('home')}
           actions={
             <>
+              {headerActions}
               <ExportPrintButtons lang={lang} onExport={handleExport} />
-              {secondaryActions}
             </>
           }
-          primary={recordExpenseAction}
         />
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -1258,8 +1252,8 @@ export function PettyCashModule({
               className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
             >
               <option value="all">{L('كل المصروفات (عُهد ومباشرة)', 'All expenses (custody & direct)')}</option>
-              <option value="custody">{L('مصروفات العُهد فقط', 'Custody expenses only')}</option>
-              <option value="direct">{L('المصروفات المباشرة / الإدارية فقط', 'Direct / admin expenses only')}</option>
+              <option value="custody">{L('مصروفات العهد فقط', 'Custody expenses only')}</option>
+              <option value="direct">{L('المصروفات الإدارية فقط', 'Direct / admin expenses only')}</option>
             </select>
             {expenseSourceFilter !== 'direct' && (
               <select value={custodyFilter} onChange={(e) => setCustodyFilter(e.target.value)} className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
@@ -1336,7 +1330,7 @@ export function PettyCashModule({
                         </td>
                         <td className={`${TD} text-xs whitespace-nowrap`}>
                           {row.kind === 'direct' ? (
-                            <span className="font-semibold text-teal-800">{L('مصروف مباشر', 'Direct')}</span>
+                            <span className="font-semibold text-teal-800">{L('مصروف إداري', 'Direct')}</span>
                           ) : (
                             <span className="font-mono-num text-slate-700">{cust?.custodyRef ?? '—'}</span>
                           )}
@@ -1404,8 +1398,7 @@ export function PettyCashModule({
       <SectionHeader
         title={t(lang, 'pettyCashTitle')}
         meta={<ProjectMeta quotationRef={state.projectInfo.quotationRef} clientName={state.projectInfo.clientName} />}
-        actions={secondaryActions}
-        primary={recordExpenseAction}
+        actions={headerActions}
         reports={
         onCreateModuleReport && (
             <ModuleReportsMenu
@@ -1429,7 +1422,7 @@ export function PettyCashModule({
           { label: t(lang, 'activeCustodyBalance'), value: formatCurrency(summary.activeCustodyRemaining, currency), tone: 'teal' },
           { label: t(lang, 'spentAmount'), value: formatCurrency(summary.totalSpentInclVat, currency), subValue: `${t(lang, 'issuedAmount')}: ${formatCurrency(summary.totalIssuedInclVat, currency)}` },
           {
-            label: L('المصاريف الإدارية والمباشرة', 'Direct & Admin Expenses'),
+            label: L('المصروفات الإدارية', 'Direct & Admin Expenses'),
             value: formatCurrency(directSummary.totalInclVat, currency),
             subValue: directSummary.count > 0 ? L(`${directSummary.count} سند (رواتب / إيجارات / رسوم)`, `${directSummary.count} voucher(s)`) : L('بدون عهدة مشرف', 'No custody required'),
           },
@@ -1449,7 +1442,7 @@ export function PettyCashModule({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-slate-700">
                   {L(
-                    `الحد الآمن لعهد التسيير (${summary.capPct}% من ميزانية المشروع)`,
+                    `سقف العهد (${summary.capPct}% من ميزانية المشروع)`,
                     `Operating Petty Cash Safe Limit (${summary.capPct}% of Project Budget)`
                   )}
                 </span>
@@ -1489,7 +1482,7 @@ export function PettyCashModule({
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
           <span className="text-sm font-bold text-slate-900">
-            {L('المصاريف الإدارية والمباشرة', 'Direct & Admin Expenses')} ({directSummary.count})
+            {L('المصروفات الإدارية', 'Direct & Admin Expenses')} ({directSummary.count})
           </span>
           {onAddDirectExpense && (
             <button
@@ -1498,7 +1491,7 @@ export function PettyCashModule({
               className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
             >
               <Plus className="w-3.5 h-3.5" />
-              {L('إضافة مصروف مباشر', 'Add direct expense')}
+              {L('مصروف إداري جديد', 'Add direct expense')}
             </button>
           )}
         </div>

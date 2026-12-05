@@ -158,7 +158,7 @@ export function buildBoqItemBrief(
         ]
       : []),
     {
-      label: isAr ? 'الكمية × سعر المالك' : 'Contract qty × owner rate incl. VAT',
+      label: isAr ? 'الكمية × سعر الوحدة' : 'Contract qty × owner rate incl. VAT',
       value: `${formatNumber(item.contractQty)} ${item.unit} × ${formatUnitPrice(item.sellRateExclVat, vatRateB)} = ${formatCurrency(metric.totalSellInclVat, currency)}`,
     },
     {
@@ -202,7 +202,7 @@ export function buildBoqItemBrief(
         : 'emerald') as BriefValueTone,
     },
     {
-      label: isAr ? 'قيمة المنجز (للمالك)' : 'Executed Value (Client)',
+      label: isAr ? 'قيمة الأعمال المنفذة' : 'Executed Value (Client)',
       value: formatCurrency(clientPosition.executedGrossInclVat, currency),
     },
     {
@@ -231,13 +231,13 @@ export function buildBoqItemBrief(
         subValue: `${formatNumber(item.contractQty)} ${item.unit}`,
       },
       {
-        label: isAr ? 'التكلفة المباشرة المخططة' : 'Planned direct cost',
+        label: isAr ? 'التكلفة التقديرية' : 'Planned direct cost',
         value: formatCurrency(metric.totalDirectCostExclVat, currency),
         subValue: `${metric.costRatioPct.toFixed(1)}%`,
         tone: valueTone,
       },
       {
-        label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross profit',
+        label: isAr ? 'الهامش التقديري' : 'Planned gross profit',
         value: formatCurrency(metric.expectedProfitExclVat, currency),
         subValue: `${(100 - metric.costRatioPct).toFixed(1)}%`,
         tone: valueTone,

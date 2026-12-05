@@ -42,8 +42,8 @@ export const DEMOS: Record<DemoKey, DemoDefinition> = {
     id: QA1_DEMO_ID,
     titleAr: 'تجربة 1: ترميم وتأهيل فيلا الياسمين — الرياض (600 ألف)',
     titleEn: 'QA 1: Al Yasmin Villa Renovation — Riyadh (600K)',
-    descriptionAr: '600 ألف قبل الضريبة (690 ألف شامل): توريد وتركيب متكامل، موردان ومقاولان، عهدة مصفّاة، رواتب ومصاريف حكومية، وضريبة مسددة بالكامل (يناير – أبريل 2026).',
-    descriptionEn: '600K SAR excl. VAT (690K incl.): clean supply & install with 2 suppliers, 2 subcontractors, settled custody, salaries, gov fees, and settled VAT (Jan – Apr 2026).',
+    descriptionAr: '600 ألف قبل الضريبة (690 ألف شامل): توريد وتركيب متكامل، موردان ومقاولان، عهدة مصفّاة، ورواتب ومصاريف حكومية (يناير – أبريل 2026).',
+    descriptionEn: '600K SAR excl. VAT (690K incl.): clean supply & install with 2 suppliers, 2 subcontractors, settled custody, salaries and gov fees (Jan – Apr 2026).',
     load: async () => (await import('../data/demo-qa-1.json')).default as unknown as DemoFile,
   },
   qa2: {
@@ -82,8 +82,8 @@ export const DEMOS: Record<DemoKey, DemoDefinition> = {
     id: COMMERCIAL_20M_DEMO_ID,
     titleAr: 'مجمع النخيل التجاري والإداري — الرياض (20 مليون)',
     titleEn: 'Al Nakheel Commercial & Office Complex — Riyadh (20M)',
-    descriptionAr: '20 مليون ريال قبل الضريبة (23 مليون شامل): مشروع مكتمل ومُغلق بالكامل (يناير – ديسمبر 2026) يشمل أمر تغيير، رواتب ومصاريف إدارية، سداد ضريبة ربع سنوي، وعُهد ومعدات وموردين.',
-    descriptionEn: '20M SAR excl. VAT (23M incl.): fully completed & closed (Jan – Dec 2026) with variation order, admin/salary overhead, quarterly ZATCA VAT remittances, rentals, and settled custodies.',
+    descriptionAr: '20 مليون ريال قبل الضريبة (23 مليون شامل): مشروع مكتمل ومُغلق بالكامل (يناير – ديسمبر 2026) يشمل أمر تغيير، رواتب ومصاريف إدارية، وعُهد ومعدات وموردين.',
+    descriptionEn: '20M SAR excl. VAT (23M incl.): fully completed & closed (Jan – Dec 2026) with variation order, admin/salary overhead, rentals, and settled custodies.',
     load: async () => (await import('../data/demo-commercial-20m.json')).default as unknown as DemoFile,
   },
   simple: {

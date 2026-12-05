@@ -144,7 +144,7 @@ export function buildProcurementRequestDocument(
   };
 }
 
-/** Supply order (purchase order) issued to the awarded supplier. */
+/** Purchase order (purchase order) issued to the awarded supplier. */
 export function buildSupplyOrderDocument(state: ProjectState, lang: Language, request: ProcurementRequest): ReportDocumentData {
   const ar = isArOf(lang);
   const order = request.order!;
@@ -163,7 +163,7 @@ export function buildSupplyOrderDocument(state: ProjectState, lang: Language, re
       ? 'تُفحص المواد عند الاستلام، وتُرفض الكميات التالفة أو المخالفة للمواصفات ويلتزم المورد باستبدالها دون مقابل.'
       : 'Materials are inspected on receipt; damaged or non-conforming quantities are rejected and replaced by the supplier at no cost.',
     ar
-      ? 'يُذكر رقم أمر التوريد في سند التسليم والفاتورة الضريبية.'
+      ? 'يُذكر رقم أمر الشراء في سند التسليم والفاتورة الضريبية.'
       : 'Quote the order number on the delivery note and tax invoice.',
   ]
     .filter(Boolean)
@@ -178,7 +178,7 @@ export function buildSupplyOrderDocument(state: ProjectState, lang: Language, re
     financialDirection: 'payable',
     sourceTab: 'supply',
     issueDate: order.date,
-    title: ar ? 'أمر توريد' : 'Supply Order',
+    title: ar ? 'أمر شراء' : 'Purchase Order',
     subtitle: ar
       ? `${base.projectName} · بناءً على طلب عرض السعر ${request.requestNo}`
       : `${base.projectName} · Ref. request ${request.requestNo}`,
@@ -199,7 +199,7 @@ export function buildSupplyOrderDocument(state: ProjectState, lang: Language, re
       },
     ],
     grandTotalValue: incl,
-    grandTotalLabel: ar ? 'قيمة أمر التوريد شامل الضريبة' : 'Order value incl. VAT',
+    grandTotalLabel: ar ? 'قيمة أمر الشراء شامل الضريبة' : 'Order value incl. VAT',
     amountInWords: amountToWords(incl, base.currency, lang),
     notes,
     signatures: ar
@@ -238,7 +238,7 @@ export function buildCustodySettlementDocument(
   const carriedAmt = round2(custody.carriedForwardAmountInclVat ?? 0);
 
   const outcome = carried
-    ? { label: ar ? 'الرصيد المرحّل على ذمة المشرف' : 'Balance carried forward', value: carriedAmt }
+    ? { label: ar ? 'الرصيد المرحّل لذمة المشرف' : 'Balance carried forward', value: carriedAmt }
     : reimbursed > 0.005
     ? { label: ar ? 'المدفوع للمشرف (زيادة المصروف)' : 'Reimbursed to supervisor', value: reimbursed }
     : { label: ar ? 'المُعاد للخزينة' : 'Returned to treasury', value: returned };

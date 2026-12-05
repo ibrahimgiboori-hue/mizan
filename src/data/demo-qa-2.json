@@ -236,24 +236,6 @@
         "notes": ""
       }
     ],
-    "vatRemittances": [
-      {
-        "id": "vat-qa2-2026-Q1",
-        "period": "2026-Q1",
-        "date": "2026-04-20",
-        "amount": 13095,
-        "reference": "SADAD-QA2-2026-Q1",
-        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q1"
-      },
-      {
-        "id": "vat-qa2-2026-Q2",
-        "period": "2026-Q2",
-        "date": "2026-06-15",
-        "amount": 12255,
-        "reference": "SADAD-QA2-2026-Q2",
-        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q2"
-      }
-    ],
     "variationOrders": [],
     "supervisors": [
       {

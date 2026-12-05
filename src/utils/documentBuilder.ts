@@ -704,7 +704,7 @@ export function buildRecoveryClaimDocument(
       ? 'مطالبة مالية بتعويض خسائر / خصومات تنفيذ'
       : 'Back-Charge & Damages Compensation Claim'
     : isAr
-    ? 'مطالبة مالية بقيمة هالك / فروقات مواد موردة'
+    ? 'مطالبة مالية بقيمة تالف / فروقات مواد موردة'
     : 'Excess / Defective Material Refund Claim';
 
   const reasonLabel = opts.reasonTitle?.trim() || defaultReason;
@@ -824,7 +824,7 @@ export function buildRecoveryClaimDocument(
     ],
     tables,
     grandTotalValue: totalIncl,
-    grandTotalLabel: isAr ? 'صافي المطالبة المالية (لنا)' : 'Net Receivable Claim',
+    grandTotalLabel: isAr ? 'صافي المطالبة المالية' : 'Net Receivable Claim',
     amountInWords: amountToWords(totalIncl, currency, lang),
     notes: opts.notes?.trim() || undefined,
     signatures: defaultSignatures(lang, state),
@@ -965,7 +965,7 @@ export function buildContractorStatementDocument(
       const boq = p.boqItemId ? state.boqItems.find((b) => b.id === p.boqItemId) : undefined;
       const boqLabel = boq
         ? `${isAr ? boq.descriptionAr : boq.descriptionEn} (${boq.itemCode})`
-        : targetPhase || (isAr ? 'دفعة عامة' : 'General');
+        : targetPhase || (isAr ? 'دفعة على الحساب' : 'General');
       return {
         date: p.date,
         type: `${isAr ? 'دفعة منصرفة' : 'Payment'} (${formatInstallmentLabel(idx + 1, lang)})`,
@@ -993,10 +993,10 @@ export function buildContractorStatementDocument(
 
   const title = isAr
     ? targetPhase
-      ? `إشعار استحقاق (${installmentLabel} — ${targetPhase}) — ${name}`
+      ? `مستخلص مقاول (${installmentLabel} — ${targetPhase}) — ${name}`
       : isFollowUpInstallment
-      ? `إشعار استحقاق وكشف حساب مقاول (${installmentLabel}) — ${name}`
-      : `إشعار استحقاق وكشف حساب مقاول — ${name}`
+      ? `كشف حساب مقاول (${installmentLabel}) — ${name}`
+      : `كشف حساب مقاول — ${name}`
     : targetPhase
     ? `Payable Notice (${installmentLabel} — ${targetPhase}) — ${name}`
     : isFollowUpInstallment
@@ -1251,8 +1251,8 @@ export function buildSupplierStatementDocument(
 
   const title = isAr
     ? isFollowUpInstallment
-      ? `إشعار استحقاق وكشف حساب مورد / مؤجّر (${installmentLabel}) — ${name}`
-      : `إشعار استحقاق وكشف حساب مورد / مؤجّر — ${name}`
+      ? `كشف حساب مورد (${installmentLabel}) — ${name}`
+      : `كشف حساب مورد — ${name}`
     : isFollowUpInstallment
     ? `Payable Notice & Statement (${installmentLabel}) — ${name}`
     : `Payable Notice & Supplier / Lessor Statement — ${name}`;
@@ -1591,7 +1591,7 @@ function buildModuleReportDocumentRaw(
       materials: { ar: 'المواد والتوريدات', en: 'Materials & Supply' },
       labor: { ar: 'المصنعية والمقاولين', en: 'Labor & Subcontractors' },
       equipment: { ar: 'تأجير المعدات', en: 'Equipment Rentals' },
-      pettyCash: { ar: 'العهد التشغيلية', en: 'Operating Petty Cash' },
+      pettyCash: { ar: 'العهد', en: 'Operating Petty Cash' },
       overhead: { ar: 'المصاريف الإدارية والرواتب', en: 'Admin, Salaries & Overhead' },
       other: { ar: 'مصروفات أخرى / احتياطي', en: 'Other / Contingency' },
     };
@@ -1619,7 +1619,7 @@ function buildModuleReportDocumentRaw(
             key: 'reserved',
             label: isAr
               ? budget.isProjectClosed
-                ? 'الفائض المحرّر'
+                ? 'الوفر'
                 : 'المحجوز المتبقي'
               : budget.isProjectClosed
               ? 'Released Savings'
@@ -1658,7 +1658,7 @@ function buildModuleReportDocumentRaw(
           { key: 'desc', label: isAr ? 'الوصف' : 'Description', align: 'start' },
           { key: 'sell', label: isAr ? 'قيمة العقد' : 'Contract Value', align: 'end', format: 'currency' },
           { key: 'cost', label: isAr ? 'التكلفة المباشرة' : 'Direct Cost', align: 'end', format: 'currency' },
-          { key: 'profit', label: isAr ? 'فائض البند المباشر' : 'Item Direct Spread', align: 'end', format: 'currency' },
+          { key: 'profit', label: isAr ? 'وفر البند' : 'Item Direct Spread', align: 'end', format: 'currency' },
           { key: 'pct', label: isAr ? 'الإنجاز %' : 'Progress %', align: 'end', format: 'percent' },
         ],
         rows: boqMetrics.map((m) => ({
@@ -1681,7 +1681,7 @@ function buildModuleReportDocumentRaw(
 
     if (alerts.length > 0) {
       tables.push({
-        title: isAr ? 'التنبيهات والمخاطر التشغيلية النشطة' : 'Active Operational Risks & Alerts',
+        title: isAr ? 'التنبيهات' : 'Active Operational Risks & Alerts',
         columns: [
           { key: 'severity', label: isAr ? 'الأولوية' : 'Severity', align: 'center' },
           { key: 'ref', label: isAr ? 'المرجع' : 'Ref', align: 'start' },
@@ -1775,7 +1775,7 @@ function buildModuleReportDocumentRaw(
               ...(budget.isProjectClosed && budget.releasedSurplusExclVat > 0
                 ? [
                     {
-                      label: isAr ? 'فائض تكاليف محرّر' : 'Released Savings',
+                      label: isAr ? 'وفر التكاليف' : 'Released Savings',
                       value: `+${formatCurrency(budget.releasedSurplusExclVat, currency)}`,
                     },
                   ]
@@ -1830,7 +1830,7 @@ function buildModuleReportDocumentRaw(
             { key: 'desc', label: isAr ? 'الوصف' : 'Description', align: 'start' },
             { key: 'unit', label: isAr ? 'الوحدة' : 'Unit', align: 'center' },
             { key: 'qty', label: isAr ? 'الكمية' : 'Qty', align: 'end', format: 'number' },
-            { key: 'sellRate', label: isAr ? 'سعر المالك' : 'Owner rate', align: 'end', format: 'currency' },
+            { key: 'sellRate', label: isAr ? 'سعر الوحدة' : 'Owner rate', align: 'end', format: 'currency' },
             { key: 'unitCost', label: isAr ? 'تكلفة الوحدة' : 'Unit cost', align: 'end', format: 'currency' },
             { key: 'ratio', label: isAr ? 'التكلفة %' : 'Cost %', align: 'end', format: 'percent' },
             { key: 'totalSell', label: isAr ? 'إجمالي العقد' : 'Total', align: 'end', format: 'currency' },
@@ -1892,7 +1892,7 @@ function buildModuleReportDocumentRaw(
           tone: 'teal',
         },
         {
-          label: isAr ? 'الهامش الإجمالي المخطط' : 'Planned gross margin',
+          label: isAr ? 'الهامش التقديري' : 'Planned gross margin',
           value: formatCurrency(totalProfitExcl, currency),
           lines: [
             {
@@ -1905,7 +1905,7 @@ function buildModuleReportDocumentRaw(
       ],
       tables: [boqTable],
       grandTotalValue: totalProfitExcl,
-      grandTotalLabel: isAr ? 'مجموع الهامش الإجمالي المخطط' : 'Total planned gross margin',
+      grandTotalLabel: isAr ? 'إجمالي الهامش التقديري' : 'Total planned gross margin',
       signatures: defaultSignatures(lang),
     };
   }
@@ -2387,7 +2387,7 @@ function buildModuleReportDocumentRaw(
 
     if (scope !== 'direct' && filteredCustodies.length > 0) {
       tables.push({
-        title: isAr ? 'سجل العهد المصدرة' : 'Issued Custodies Ledger',
+        title: isAr ? 'سجل العهد' : 'Issued Custodies Ledger',
         columns: [
           { key: 'ref', label: isAr ? 'رقم العهدة' : 'Custody Ref', align: 'start' },
           { key: 'date', label: isAr ? 'التاريخ' : 'Date', align: 'start' },
@@ -2577,14 +2577,14 @@ function buildModuleReportDocumentRaw(
       createdAt: new Date().toISOString(),
       issueDate,
       lang,
-      title: isAr ? 'تقرير العهد والمصروفات المباشرة وتصفيات المشرفين' : 'Petty Cash, Direct Expenses & Clearances Report',
+      title: isAr ? 'تقرير العهد والمصروفات الإدارية وتصفيات المشرفين' : 'Petty Cash, Direct Expenses & Clearances Report',
       subtitle: `${projectName} · ${state.projectInfo.quotationRef}`,
       currency,
       projectName,
       quotationRef: state.projectInfo.quotationRef,
       senderName,
       kpis: [
-        { label: isAr ? 'إجمالي العهد المصدرة' : 'Total Issued', value: formatCurrency(totalIssuedFiltered, currency), tone: 'teal' },
+        { label: isAr ? 'إجمالي العهد' : 'Total Issued', value: formatCurrency(totalIssuedFiltered, currency), tone: 'teal' },
         { label: isAr ? 'مصروفات العهد' : 'Custody Expenses', value: formatCurrency(totalExpIncl, currency) },
         { label: isAr ? 'المصاريف المباشرة والإدارية' : 'Direct & Admin Expenses', value: formatCurrency(totalDirectIncl, currency) },
         { label: isAr ? 'الرصيد النشط / المرحّل' : 'Active / Carried Balance', value: formatCurrency(summary.activeCustodyRemaining, currency), tone: summary.isOverPhaseLimit ? 'red' : 'emerald' },
@@ -2597,7 +2597,7 @@ function buildModuleReportDocumentRaw(
             ? 'إجمالي المصروفات (العهد + المباشرة)'
             : 'Total Expenses (Custody + Direct)'
           : isAr
-          ? 'إجمالي العهد المصدرة'
+          ? 'إجمالي العهد'
           : 'Total Custodies Issued',
       signatures: defaultSignatures(lang),
     };
@@ -2791,7 +2791,7 @@ function buildModuleReportDocumentRaw(
 }
 
 // =============================================================================
-// 5. SUPERVISOR CLEARANCE CERTIFICATE (محضر تصفية مشرف وإخلاء طرف عهدة)
+// 5. SUPERVISOR CLEARANCE CERTIFICATE (محضر إخلاء طرف وإخلاء طرف عهدة)
 // =============================================================================
 
 export function buildSupervisorClearanceDocument(

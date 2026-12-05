@@ -540,24 +540,6 @@
         "notes": "خاضع لضريبة 15%"
       }
     ],
-    "vatRemittances": [
-      {
-        "id": "vat-qa4-2026-Q3",
-        "period": "2026-Q3",
-        "date": "2026-10-12",
-        "amount": 22200,
-        "reference": "SADAD-QA4-2026-Q3",
-        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q3"
-      },
-      {
-        "id": "vat-qa4-2026-Q4",
-        "period": "2026-Q4",
-        "date": "2026-10-20",
-        "amount": 16800,
-        "reference": "SADAD-QA4-2026-Q4",
-        "note": "سداد إقرار ضريبة القيمة المضافة للربع 2026-Q4"
-      }
-    ],
     "variationOrders": [],
     "supervisors": [
       {

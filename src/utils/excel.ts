@@ -24,7 +24,6 @@ import {
   SubcontractorPayment,
   SupplyDelivery,
   VariationOrder,
-  VatRemittance,
 } from '../types';
 import {
   computeAllBoqMetrics,
@@ -127,7 +126,6 @@ export function exportFullProjectWorkbook(
     { Field: 'projectStatus', Label: 'Project Status', Value: state.projectInfo.projectStatus ?? 'active' },
     { Field: 'budgetPolicyJson', Label: 'Budget Policy', Value: state.projectInfo.budgetPolicy ? JSON.stringify(state.projectInfo.budgetPolicy) : '' },
     { Field: 'contractTermsJson', Label: 'Contract Terms', Value: state.projectInfo.contractTerms ? JSON.stringify(state.projectInfo.contractTerms) : '' },
-    { Field: 'vatRemittancesJson', Label: 'VAT Remittances', Value: (state.vatRemittances ?? []).length > 0 ? JSON.stringify(state.vatRemittances) : '' },
     { Field: 'variationOrdersJson', Label: 'Variation Orders', Value: (state.variationOrders ?? []).length > 0 ? JSON.stringify(state.variationOrders) : '' },
     { Field: 'summary_totalSellExclVat', Label: 'Total Contract Value (Excl. VAT)', Value: totalSellExcl },
     { Field: 'summary_totalSellInclVat', Label: 'Total Contract Value (Incl. 15% VAT)', Value: totalSellIncl },
@@ -489,7 +487,7 @@ export function exportFullProjectWorkbook(
     '11_Client_Receipts'
   );
 
-  // Sheet 13: requests for quotation and supply orders (each kept whole as JSON so it round-trips)
+  // Sheet 13: requests for quotation and purchase orders (each kept whole as JSON so it round-trips)
   const sheet13Rows = (state.procurementRequests ?? []).map((r) => ({
     id: r.id,
     requestNo: r.requestNo,
@@ -612,7 +610,6 @@ export async function importFullProjectWorkbook(
     budgetPolicy: parseJsonField(infoMap.get('budgetPolicyJson')),
     contractTerms: parseJsonField(infoMap.get('contractTermsJson')),
   };
-  const vatRemittances: VatRemittance[] = parseJsonField<VatRemittance[]>(infoMap.get('vatRemittancesJson')) ?? [];
   const variationOrders: VariationOrder[] = parseJsonField<VariationOrder[]>(infoMap.get('variationOrdersJson')) ?? [];
 
   // Parse 2_BOQ_Master
@@ -917,7 +914,6 @@ export async function importFullProjectWorkbook(
       pettyCashCustodies,
       pettyCashExpenses,
       directExpenses,
-      vatRemittances,
       variationOrders,
       subcontractorPayments,
       clientReceipts,
@@ -965,7 +961,7 @@ export function exportCustomReport(
     const kDesc = lang === 'ar' ? 'الوصف' : 'Description';
     const kUnit = lang === 'ar' ? 'الوحدة' : 'Unit';
     const kQty = lang === 'ar' ? 'كمية العقد' : 'Contract Qty';
-    const kSell = lang === 'ar' ? 'سعر المالك' : 'Owner Rate Incl. VAT';
+    const kSell = lang === 'ar' ? 'سعر الوحدة' : 'Owner Rate Incl. VAT';
     const kUnitCost = lang === 'ar' ? 'تكلفة الوحدة' : 'Direct Unit Cost Incl. VAT';
     const vatX = state.projectInfo.vatRate ?? 0.15;
     const kRatio = lang === 'ar' ? 'نسبة التكلفة %' : 'Cost Ratio %';
@@ -1287,7 +1283,7 @@ export function exportCustomReport(
     [lang === 'ar' ? 'المشرف' : 'Supervisor']: c.supervisorName,
     [lang === 'ar' ? 'قيمة العهدة (شامل 15%)' : 'Issued (Incl. VAT)']: c.issuedAmountInclVat,
     [lang === 'ar' ? 'المصفى' : 'Settled']: c.settledAmountInclVat,
-    [lang === 'ar' ? 'المرحل على الذمة' : 'Carried Forward']: c.carriedForwardAmountInclVat,
+    [lang === 'ar' ? 'المرحّل لذمة المشرف' : 'Carried Forward']: c.carriedForwardAmountInclVat,
     [lang === 'ar' ? 'الحالة' : 'Status']: c.status,
   }));
 
@@ -1302,7 +1298,7 @@ export function exportCustomReport(
     {
       [lang === 'ar' ? 'البند' : 'Metric']:
         lang === 'ar'
-          ? 'إجمالي العهد المصدرة (شامل 15%)'
+          ? 'إجمالي العهد (شامل 15%)'
           : 'Total Issued Custody (Incl. 15% VAT)',
       [lang === 'ar' ? 'القيمة' : 'Amount']: summary.totalIssuedInclVat,
     },

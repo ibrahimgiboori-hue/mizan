@@ -626,7 +626,7 @@ export function SupervisorsManagerDrawer({
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
                           >
                             <UserMinus className="w-3.5 h-3.5" />
-                            <span>{L('تصفية مشرف', 'Clearance')}</span>
+                            <span>{L('إخلاء طرف', 'Clearance')}</span>
                           </button>
                         </div>
                       ) : (

@@ -2,7 +2,7 @@ import { ProcurementLine, ProcurementRequest, ProjectState } from '../types';
 import { computeMaterialPositions, lineAmounts, round2, VAT_RATE_DEFAULT } from './calculations';
 
 /**
- * Request for quotation → supply order → receipts.
+ * Request for quotation → purchase order → receipts.
  *  - rfq: still being priced / negotiated (same number, new date on each revision)
  *  - ordered: awarded to one supplier, nothing accepted yet
  *  - partial: part of the order accepted

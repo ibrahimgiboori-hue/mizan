@@ -1249,7 +1249,7 @@ export function computeProjectAlerts(
           m.riskLevel === 'loss'
             ? `Loss-Making BOQ Item: ${item.descriptionEn}`
             : `Low margin: ${item.descriptionEn}`,
-        detailAr: `التكلفة ${m.costRatioPct}% من سعر المالك — هامش البند ${round2(100 - m.costRatioPct)}% (${formatCurrency(m.expectedProfitExclVat, currency)}) مقابل المستهدف ${getEffectiveBudgetPolicy(state).minProfitPct}%`,
+        detailAr: `التكلفة ${m.costRatioPct}% من سعر الوحدة — هامش البند ${round2(100 - m.costRatioPct)}% (${formatCurrency(m.expectedProfitExclVat, currency)}) مقابل المستهدف ${getEffectiveBudgetPolicy(state).minProfitPct}%`,
         detailEn: `Cost is ${m.costRatioPct}% of the owner's rate — item margin ${round2(100 - m.costRatioPct)}% (${formatCurrency(m.expectedProfitExclVat, currency)}) vs ${getEffectiveBudgetPolicy(state).minProfitPct}% target`,
         metricBadgeAr: `${m.costRatioPct}% تكلفة`,
         metricBadgeEn: `${m.costRatioPct}% Cost`,
@@ -1607,7 +1607,7 @@ export function computeProjectAlerts(
           category: 'petty_cash',
           severity: 'warning',
           refCode: cust.custodyRef,
-          titleAr: `قرب نفاد العهدة النشطة (${cust.custodyRef})`,
+          titleAr: `قرب نفاد العهدة (${cust.custodyRef})`,
           titleEn: `Active Custody Low Balance (${cust.custodyRef})`,
           detailAr: `المتبقي لدى ${cust.supervisorName} هو ${formatCurrency(remaining, currency)} من أصل ${formatCurrency(cust.issuedAmountInclVat, currency)}`,
           detailEn: `${cust.supervisorName} has ${formatCurrency(remaining, currency)} left out of ${formatCurrency(cust.issuedAmountInclVat, currency)}`,
@@ -1628,7 +1628,7 @@ export function computeProjectAlerts(
           category: 'petty_cash',
           severity: 'warning',
           refCode: cust.custodyRef,
-          titleAr: `تأخر تصفية العهدة النشطة (${cust.custodyRef})`,
+          titleAr: `تأخر تصفية العهدة (${cust.custodyRef})`,
           titleEn: `Pending Custody Settlement (${cust.custodyRef})`,
           detailAr: `مفتوحة منذ ${cust.date} لدى ${cust.supervisorName} بدون تصفية أو إغلاق`,
           detailEn: `Open since ${cust.date} under ${cust.supervisorName} awaiting settlement`,
@@ -1722,7 +1722,7 @@ export function computeProjectAlerts(
       materials: { ar: 'المواد', en: 'Materials', tab: 'supply' },
       labor: { ar: 'المصنعية', en: 'Labor', tab: 'boq' },
       equipment: { ar: 'تأجير المعدات', en: 'Equipment Rentals', tab: 'supply' },
-      pettyCash: { ar: 'العهد التشغيلية', en: 'Petty Cash', tab: 'pettyCash' },
+      pettyCash: { ar: 'العهد', en: 'Petty Cash', tab: 'pettyCash' },
       overhead: { ar: 'المصاريف الإدارية والرواتب', en: 'Admin & Overhead', tab: 'pettyCash' },
       other: { ar: 'المصاريف الأخرى', en: 'Other Expenses', tab: 'pettyCash' },
     };

@@ -73,7 +73,6 @@ import {
   SupervisorClearancePayload,
   SupplyDelivery,
   VariationOrder,
-  VatRemittance,
   WorkspaceData,
   WorkspaceProject,
   ProcurementOrder,
@@ -210,7 +209,6 @@ function isUntouchedPlaceholder(p: WorkspaceProject): boolean {
       s.progressMeasurements.length === 0 &&
       s.pettyCashCustodies.length === 0 &&
       (s.directExpenses ?? []).length === 0 &&
-      (s.vatRemittances ?? []).length === 0 &&
       (s.variationOrders ?? []).length === 0 &&
       (s.clientReceipts ?? []).length === 0 &&
       (s.subcontractorPayments ?? []).length === 0 &&
@@ -1073,7 +1071,7 @@ function MainApp({
 
     appendLog(
       'supply',
-      `تسجيل استلام ${delivery.deliveredQty} ${mat?.unit ?? ''} من ${mat?.materialName ?? ''} عبر المورد ${delivery.supplierName} بتاريخ ${delivery.date}${orderNoOf(delivery) ? ` على أمر التوريد ${orderNoOf(delivery)}` : ''}${(delivery.rejectedQty ?? 0) > 0 ? ` — مرفوض تالف ${delivery.rejectedQty} ${mat?.unit ?? ''}` : ''}`,
+      `تسجيل استلام ${delivery.deliveredQty} ${mat?.unit ?? ''} من ${mat?.materialName ?? ''} عبر المورد ${delivery.supplierName} بتاريخ ${delivery.date}${orderNoOf(delivery) ? ` على أمر الشراء ${orderNoOf(delivery)}` : ''}${(delivery.rejectedQty ?? 0) > 0 ? ` — مرفوض تالف ${delivery.rejectedQty} ${mat?.unit ?? ''}` : ''}`,
       `Received ${delivery.deliveredQty} ${mat?.unit ?? ''} (${mat?.materialName ?? ''}) from ${delivery.supplierName} on ${delivery.date}${orderNoOf(delivery) ? ` against order ${orderNoOf(delivery)}` : ''}${(delivery.rejectedQty ?? 0) > 0 ? ` — ${delivery.rejectedQty} rejected as damaged` : ''}`,
       boq?.itemCode,
       formatCurrency(totalIncl, currency),
@@ -1129,7 +1127,7 @@ function MainApp({
     }
   };
 
-  // ---------------- Procurement: request for quotation → supply order ----------------
+  // ---------------- Procurement: request for quotation → purchase order ----------------
   const procurementRequests = projectState.procurementRequests ?? [];
   const setProcurement = (updater: (prev: ProcurementRequest[]) => ProcurementRequest[]) =>
     setProjectState((prev) => ({ ...prev, procurementRequests: updater(prev.procurementRequests ?? []) }));
@@ -1215,8 +1213,8 @@ function MainApp({
     setGeneratedReports((prev) => [doc, ...prev.filter((r) => r.id !== doc.id)]);
     appendLog(
       'supply',
-      `إصدار أمر توريد ${orderNo} للمورد ${order.supplierName} بناءً على الطلب ${req.requestNo}`,
-      `Issued supply order ${orderNo} to ${order.supplierName} from request ${req.requestNo}`,
+      `إصدار أمر شراء ${orderNo} للمورد ${order.supplierName} بناءً على الطلب ${req.requestNo}`,
+      `Issued purchase order ${orderNo} to ${order.supplierName} from request ${req.requestNo}`,
       req.requestNo,
       formatCurrency(round2(linesValueExcl(order.lines) * (1 + vatRate)), currency),
       orderNo
@@ -1240,11 +1238,11 @@ function MainApp({
     );
     appendLog(
       'supply',
-      `إقفال أمر التوريد ${req.order.orderNo} قبل اكتمال التوريد${note ? ` — ${note}` : ''}`,
-      `Closed supply order ${req.order.orderNo} before full delivery${note ? ` — ${note}` : ''}`,
+      `إغلاق أمر الشراء ${req.order.orderNo} قبل اكتمال التوريد${note ? ` — ${note}` : ''}`,
+      `Closed purchase order ${req.order.orderNo} before full delivery${note ? ` — ${note}` : ''}`,
       req.order.orderNo
     );
-    toast(L('تم إقفال أمر التوريد.', 'Supply order closed.'), { actionLabel: L('تراجع', 'Undo'), onAction: restore });
+    toast(L('تم إغلاق أمر الشراء.', 'Purchase order closed.'), { actionLabel: L('تراجع', 'Undo'), onAction: restore });
   };
 
   /** An order with no receipts goes back to the request stage. */
@@ -1257,11 +1255,11 @@ function MainApp({
     setGeneratedReports((prev) => prev.filter((r) => r.id !== `doc-po-${requestId}`));
     appendLog(
       'supply',
-      `إلغاء أمر التوريد ${req.order.orderNo} وإعادة الطلب ${req.requestNo} للتفاوض`,
-      `Cancelled supply order ${req.order.orderNo}; request ${req.requestNo} reopened`,
+      `إلغاء أمر الشراء ${req.order.orderNo} وإعادة الطلب ${req.requestNo} للتفاوض`,
+      `Cancelled purchase order ${req.order.orderNo}; request ${req.requestNo} reopened`,
       req.order.orderNo
     );
-    toast(L('تم إلغاء أمر التوريد.', 'Supply order cancelled.'), { actionLabel: L('تراجع', 'Undo'), onAction: restore });
+    toast(L('تم إلغاء أمر الشراء.', 'Purchase order cancelled.'), { actionLabel: L('تراجع', 'Undo'), onAction: restore });
   };
 
   const handleDeleteRequest = (requestId: string) => {
@@ -1856,7 +1854,7 @@ function MainApp({
     }));
     appendLog(
       'petty_cash',
-      `تسجيل مصروف مباشر / إداري "${expense.description}" بتاريخ ${expense.date}`,
+      `تسجيل مصروف إداري "${expense.description}" بتاريخ ${expense.date}`,
       `Recorded direct/admin expense "${expense.description}" on ${expense.date}`,
       expense.payee || expense.receiptRef || serial,
       formatCurrency(expenseInclVat(expense, vatRate), currency),
@@ -1871,7 +1869,7 @@ function MainApp({
     }));
     appendLog(
       'petty_cash',
-      `تعديل مصروف مباشر / إداري "${expense.description}"`,
+      `تعديل مصروف إداري "${expense.description}"`,
       `Edited direct/admin expense "${expense.description}"`,
       expense.payee || expense.serialNo,
       formatCurrency(expenseInclVat(expense, vatRate), currency)
@@ -1888,48 +1886,12 @@ function MainApp({
     }));
     appendLog(
       'petty_cash',
-      `حذف مصروف مباشر / إداري "${target.description}"`,
+      `حذف مصروف إداري "${target.description}"`,
       `Deleted direct/admin expense "${target.description}"`,
       target.payee || target.serialNo,
       formatCurrency(expenseInclVat(target, vatRate), currency)
     );
     deletedToast(L('تم حذف المصروف المباشر.', 'Direct expense deleted.'), restore);
-  };
-
-  const handleAddVatRemittance = (remittance: Omit<VatRemittance, 'id'>) => {
-    const created: VatRemittance = {
-      ...remittance,
-      id: `vat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    };
-    setProjectState((prev) => ({
-      ...prev,
-      vatRemittances: [...(prev.vatRemittances ?? []), created],
-    }));
-    appendLog(
-      'payment',
-      `تسجيل توريد ضريبة القيمة المضافة للهيئة للفترة ${created.period} بقيمة ${formatCurrency(created.amount, currency)}`,
-      `Recorded ZATCA VAT remittance for ${created.period} of ${formatCurrency(created.amount, currency)}`,
-      created.reference || created.period,
-      formatCurrency(created.amount, currency)
-    );
-  };
-
-  const handleDeleteVatRemittance = (id: string) => {
-    const target = (projectState.vatRemittances ?? []).find((r) => r.id === id);
-    if (!target) return;
-    const restore = captureUndo();
-    setProjectState((prev) => ({
-      ...prev,
-      vatRemittances: (prev.vatRemittances ?? []).filter((r) => r.id !== id),
-    }));
-    appendLog(
-      'payment',
-      `حذف سداد ضريبة للفترة ${target.period}`,
-      `Deleted VAT remittance for ${target.period}`,
-      target.reference || target.period,
-      formatCurrency(target.amount, currency)
-    );
-    deletedToast(L('تم حذف سداد الضريبة.', 'VAT payment deleted.'), restore);
   };
 
   const handleSaveVariationOrder = (vo: VariationOrder) => {
@@ -2040,7 +2002,7 @@ function MainApp({
     if (target) {
       appendLog(
         'petty_cash',
-        `حذف مصروف نثري "${target.description}"`,
+        `حذف مصروف عهدة "${target.description}"`,
         `Deleted petty cash expense "${target.description}"`,
         target.receiptRef || target.date
       );
@@ -2757,51 +2719,6 @@ function MainApp({
     }
   }, [L, navigate, setWs, toast]);
 
-  // One-time non-destructive seeding of the 5 QA managed projects so the user can inspect them immediately
-  useEffect(() => {
-    const SEED_KEY = 'arkan_qa5_seeded_v1';
-    try {
-      if (localStorage.getItem(SEED_KEY) === '1') return;
-      localStorage.setItem(SEED_KEY, '1');
-    } catch {
-      return;
-    }
-    let cancelled = false;
-    Promise.all(QA_DEMO_KEYS.map((k) => loadDemoProject(k)))
-      .then((loaded) => {
-        if (cancelled) return;
-        setWs((prev) => {
-          const existingIds = new Set(prev.projects.map((p) => p.id));
-          const toAdd = loaded.filter((item) => !existingIds.has(item.project.id));
-          if (toAdd.length === 0) return prev;
-          let partners = prev.partners;
-          for (const item of toAdd) {
-            partners = mergePartnerDirectories(partners, item.partners);
-          }
-          const onlyPlaceholder =
-            prev.projects.length === 1 && isUntouchedPlaceholder(prev.projects[0]);
-          const base = onlyPlaceholder ? [] : prev.projects;
-          const nextProjects = [...base, ...toAdd.map((item) => item.project)];
-          return {
-            ...prev,
-            partners,
-            projects: nextProjects,
-            activeId: onlyPlaceholder ? loaded[0].project.id : prev.activeId,
-          };
-        });
-      })
-      .catch(() => {
-        try {
-          localStorage.removeItem(SEED_KEY);
-        } catch {
-          // ignore
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [setWs]);
-
   const switchProject = (id: string) => {
     setWs((prev) => ({ ...prev, activeId: id }));
     setMobileNavOpen(false);
@@ -3132,8 +3049,6 @@ function MainApp({
               onOpenStudio={setStudioRequest}
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               onUpdateProjectInfo={handleUpdateProjectInfo}
-              onAddVatRemittance={handleAddVatRemittance}
-              onDeleteVatRemittance={handleDeleteVatRemittance}
               onCreateFirstProject={isUntouchedPlaceholder(activeProject) ? openNewProjectModal : undefined}
               onOpenDemo={() => void handleOpenDemoProject('commercial20m', false)}
             />

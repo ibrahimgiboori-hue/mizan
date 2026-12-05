@@ -305,7 +305,7 @@ export function EquipmentRentalsPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={LABEL_CLS}>{L('نظام التسعير', 'Billing Basis')}</label>
+              <label className={LABEL_CLS}>{L('طريقة التسعير', 'Billing Basis')}</label>
               <div className="inline-flex w-full p-1 bg-slate-100 border border-slate-200 rounded-lg">
                 <button
                   type="button"

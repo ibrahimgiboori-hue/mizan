@@ -567,13 +567,10 @@ export function computeProjectCashPosition(state: ProjectState): ProjectCashPosi
   const directExpensesOut = round2(
     (state.directExpenses ?? []).reduce((s, e) => s + expenseInclVat(e, vatRate), 0)
   );
-  const vatRemitted = round2(
-    (state.vatRemittances ?? []).reduce((s, r) => s + r.amount, 0)
-  );
 
   const cashInInclVat = round2(client.totalCollectedInclVat + terms.advanceReceivedInclVat);
   const cashOutInclVat = round2(
-    supplierPaid + contractorPaid + pettyIssued - pettyReturned + pettyReimbursed + directExpensesOut + vatRemitted
+    supplierPaid + contractorPaid + pettyIssued - pettyReturned + pettyReimbursed + directExpensesOut
   );
 
   const supplierDue = round2(
@@ -713,7 +710,6 @@ export function computeProjectCashAllocation(
     paidIncl += a.incl;
     paidExcl += a.excl;
   }
-  const vatRemittedInclVat = round2((state.vatRemittances ?? []).reduce((s, r) => s + r.amount, 0));
 
   const paidExclVat = round2(paidExcl);
   const paidInclVat = round2(paidIncl);
@@ -749,7 +745,7 @@ export function computeProjectCashAllocation(
     profitAvailableExclVat,
     keepForCostsExclVat,
     duesUncoveredExclVat,
-    vatDueInclVat: round2(receivedInclVat - receivedExclVat - (paidInclVat - paidExclVat) - vatRemittedInclVat),
+    vatDueInclVat: round2(receivedInclVat - receivedExclVat - (paidInclVat - paidExclVat)),
     advanceOutstandingExclVat,
     receivableExclVat: round2(client.totalRemainingExclVat),
     retentionReceivableExclVat: terms.retentionReleased ? 0 : round2(client.totalRetentionInclVat / (1 + vatRate)),
@@ -825,7 +821,6 @@ export function computeProjectCashFlow(state: ProjectState, today = todayLocal()
     add(settled, -(c.reimbursedAmountInclVat ?? 0));
   }
   for (const e of state.directExpenses ?? []) add(e.date, -expenseInclVat(e, vatRate));
-  for (const r of state.vatRemittances ?? []) add(r.date, -r.amount);
   events.sort((a, b) => a.date.localeCompare(b.date));
 
   const byMonth = new Map<string, { in: number; out: number }>();
@@ -923,12 +918,6 @@ export interface ProjectVatSummary {
   inputOnRentals: number;
   inputOnSubcontractors: number;
   inputOnExpenses: number;
-  /** VAT remitted to ZATCA per quarter (positive = paid, negative = refunded) */
-  remittedByPeriod: Record<string, number>;
-  /** Total VAT remitted to ZATCA */
-  totalRemittedVat: number;
-  /** Remaining VAT payable to ZATCA (netVat - totalRemittedVat) */
-  netRemainingVat: number;
 }
 
 export function computeProjectVatSummary(state: ProjectState, today = todayLocal()): ProjectVatSummary {
@@ -1008,15 +997,6 @@ export function computeProjectVatSummary(state: ProjectState, today = todayLocal
     addIn(e.date, tax);
   }
 
-  const remittedByPeriod: Record<string, number> = {};
-  let totalRemittedVat = 0;
-  for (const r of state.vatRemittances ?? []) {
-    const amt = round2(r.amount);
-    remittedByPeriod[r.period] = round2((remittedByPeriod[r.period] ?? 0) + amt);
-    totalRemittedVat += amt;
-  }
-  totalRemittedVat = round2(totalRemittedVat);
-
   const periods = [...book.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([period, b]) => ({ period, outputVat: round2(b.out), inputVat: round2(b.inp), netVat: round2(b.out - b.inp) }));
@@ -1035,8 +1015,5 @@ export function computeProjectVatSummary(state: ProjectState, today = todayLocal
     inputOnRentals: round2(inputOnRentals),
     inputOnSubcontractors: round2(inputOnSubcontractors),
     inputOnExpenses: round2(inputOnExpenses),
-    remittedByPeriod,
-    totalRemittedVat,
-    netRemainingVat: round2(netVat - totalRemittedVat),
   };
 }

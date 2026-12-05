@@ -631,21 +631,15 @@ describe('direct administrative overhead expenses & ZATCA VAT remittances', () =
     const vatBefore = computeProjectVatSummary(s, '2026-06-30');
     expect(vatBefore.inputOnExpenses).toBe(3000);
     expect(vatBefore.netVat).toBe(150000 - 3000);
-    expect(vatBefore.netRemainingVat).toBe(147000);
 
-    // Remit Q1 VAT to ZATCA
-    s.vatRemittances = [{ id: 'v1', period: '2026-Q1', date: '2026-04-15', amount: 147000, reference: 'SADAD-1', note: '' }];
-    const vatAfter = computeProjectVatSummary(s, '2026-06-30');
-    expect(vatAfter.totalRemittedVat).toBe(147000);
-    expect(vatAfter.netRemainingVat).toBe(0);
-
+    // VAT payments to ZATCA are not recorded: the net VAT stays in the project cash as a liability
     const pos = computeProjectCashPosition(s);
-    expect(pos.cashOutInclVat).toBe(73000 + 147000);
-    expect(pos.netCashInclVat).toBe(1150000 - 220000);
+    expect(pos.cashOutInclVat).toBe(73000);
+    expect(pos.netCashInclVat).toBe(1150000 - 73000);
     const flow = computeProjectCashFlow(s);
     expect(flow.months.at(-1)?.closingInclVat).toBe(pos.netCashInclVat);
     const alloc = computeProjectCashAllocation(s);
-    expect(alloc.vatDueInclVat).toBe(0);
+    expect(alloc.vatDueInclVat).toBe(147000);
   });
 
   it('suppresses operational alerts on completed projects while keeping unpaid financial alerts', () => {
@@ -679,14 +673,14 @@ describe('20M SAR completed demo project (Al Nakheel Complex)', () => {
     expect(budget.buckets.some((b) => b.key === 'overhead')).toBe(true);
 
     const vat = computeProjectVatSummary(s, '2026-12-05');
-    expect(vat.netRemainingVat).toBe(0);
 
     const pos = computeProjectCashPosition(s);
     const flow = computeProjectCashFlow(s);
     const alloc = computeProjectCashAllocation(s);
-    expect(pos.netCashInclVat).toBe(budget.projectedProfitExclVat);
+    // Cash on hand = profit + VAT still owed to ZATCA
+    expect(pos.netCashInclVat).toBeCloseTo(budget.projectedProfitExclVat + vat.netVat, 1);
     expect(flow.months.at(-1)?.closingInclVat).toBe(pos.netCashInclVat);
-    expect(alloc.vatDueInclVat).toBe(0);
+    expect(alloc.vatDueInclVat).toBeCloseTo(vat.netVat, 1);
     expect(alloc.duesExclVat).toBe(0);
   });
 });
@@ -709,15 +703,14 @@ describe('5 iterative QA projects (<= 1M SAR each) & pre-report filtering', () =
     expect(computeProjectAlerts(state, '2026-12-05')).toHaveLength(0);
 
     const vat = computeProjectVatSummary(state, '2026-12-05');
-    expect(Math.abs(vat.netRemainingVat)).toBeLessThanOrEqual(0.05);
 
     const budget = computeBudgetControlSummary(state);
     const pos = computeProjectCashPosition(state);
     const flow = computeProjectCashFlow(state);
     const alloc = computeProjectCashAllocation(state);
-    expect(Math.abs(pos.netCashInclVat - budget.projectedProfitExclVat)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(pos.netCashInclVat - budget.projectedProfitExclVat - vat.netVat)).toBeLessThanOrEqual(0.1);
     expect(Math.abs((flow.months.at(-1)?.closingInclVat ?? 0) - pos.netCashInclVat)).toBeLessThanOrEqual(0.1);
-    expect(Math.abs(alloc.vatDueInclVat)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(alloc.vatDueInclVat - vat.netVat)).toBeLessThanOrEqual(0.1);
     expect(Math.abs(alloc.duesExclVat)).toBeLessThanOrEqual(0.05);
 
     // Completed projects still allow generating executive_summary (with overhead!) and accounts_summary

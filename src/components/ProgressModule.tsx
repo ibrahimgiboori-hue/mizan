@@ -363,7 +363,7 @@ export function ProgressModule({
                 },
                 { label: L('المدفوع للمقاول', 'Paid to contractor'), now: formatNumber(subNow.totalPaidInclVat), tone: 'emerald' as const },
                 {
-                  label: L('المستحق صرفه الآن', 'Due now'),
+                  label: L('المستحق الآن', 'Due now'),
                   now: formatNumber(subNow.netBalanceInclVat),
                   after: subAfter ? formatNumber(subAfter.netBalanceInclVat) : undefined,
                   tone: ((subAfter ?? subNow).netBalanceInclVat > 0.01 ? 'red' : 'emerald') as PositionRow['tone'],
@@ -423,7 +423,7 @@ export function ProgressModule({
         id: editing?.id ?? `prog-${Date.now()}`,
         date,
         boqItemId,
-        phaseName: phaseName.trim() || L('بدون مرحلة', 'No phase'),
+        phaseName: phaseName.trim() || L('بدون مستخلص', 'No phase'),
         subcontractorName: subcontractorName.trim(),
         newlyExecutedQty: qtyNum,
         notes: notes.trim(),
@@ -497,7 +497,7 @@ export function ProgressModule({
                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 hover:bg-emerald-100/60 rounded-lg whitespace-nowrap"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  {L(`إشعار استحقاق ${lastSaved.contractor}`, `Payable notice: ${lastSaved.contractor}`)}
+                  {L(`مستخلص ${lastSaved.contractor}`, `Certificate: ${lastSaved.contractor}`)}
                 </button>
               )}
               <button
@@ -630,7 +630,7 @@ export function ProgressModule({
               />
               <p className="mt-1 text-[11px] text-slate-500">
                 {L(
-                  'قياسات المستخلص الواحد تُجمع في مستخلص للمالك، وإشعار استحقاق لكل مقاول.',
+                  'قياسات المستخلص الواحد تُجمع في مستخلص للمالك، ومستخلص لكل مقاول.',
                   'Entries under one certificate add up to one owner certificate and one payable notice per contractor.'
                 )}
               </p>
@@ -813,7 +813,7 @@ export function ProgressModule({
                 },
                 { label: L('عدد القياسات', 'Measurements'), now: String(focusItem.measurements) },
                 { label: L('المقاولون', 'Contractors'), now: focusItem.contractors.join('، ') || '—' },
-                { label: L('قيمة المنجز للمالك', 'Billable to client (incl. VAT)'), now: formatNumber(focusItem.billableInclVat) },
+                { label: L('قيمة الأعمال المنفذة', 'Billable to client (incl. VAT)'), now: formatNumber(focusItem.billableInclVat) },
                 { label: L('مستحقات المقاولين', 'Contractor dues (incl. VAT)'), now: formatNumber(focusItem.earnedInclVat) },
                 {
                   label: focusItem.laborBudgetExclVat > 0
@@ -840,7 +840,7 @@ export function ProgressModule({
                   : []),
                 { label: L('المدفوع', 'Paid'), now: formatNumber(focusContractor.ledger.totalPaidInclVat), tone: 'emerald' as const },
                 {
-                  label: L('المستحق صرفه الآن', 'Due now'),
+                  label: L('المستحق الآن', 'Due now'),
                   now: formatNumber(focusContractor.ledger.netBalanceInclVat),
                   tone: (focusContractor.ledger.netBalanceInclVat > 0.01 ? 'red' : 'emerald') as PositionRow['tone'],
                 },
@@ -964,17 +964,17 @@ export function ProgressModule({
             <>
               <HeaderAction
                 icon={FileText}
-                disabled={!reportElig.contractorStatement.available}
-                title={reportElig.contractorStatement.available ? undefined : L('لا توجد بيانات', 'No data currently available')}
-                onClick={() => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' })}
-                label={L('إشعار استحقاق مقاول', 'Contractor payable notice')}
-              />
-              <HeaderAction
-                icon={FileText}
                 disabled={!reportElig.clientClaim.available}
                 title={reportElig.clientClaim.available ? undefined : L('لا توجد بيانات', 'No data currently available')}
                 onClick={() => onOpenStudio({ kind: 'client_claim', sourceTab: 'progress' })}
                 label={L('مستخلص المالك', 'Owner certificate')}
+              />
+              <HeaderAction
+                icon={FileText}
+                disabled={!reportElig.contractorStatement.available}
+                title={reportElig.contractorStatement.available ? undefined : L('لا توجد بيانات', 'No data currently available')}
+                onClick={() => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' })}
+                label={L('مستخلص مقاول', 'Subcontractor certificate')}
               />
             </>
           )
@@ -997,7 +997,7 @@ export function ProgressModule({
                       {
                         id: 'prog-sub-stmt',
                         kind: 'letter' as const,
-                        label: L('إشعار استحقاق مقاول', 'Subcontractor payable notice'),
+                        label: L('مستخلص مقاول', 'Subcontractor certificate'),
                         disabled: !reportElig.contractorStatement.available,
                         onSelect: () => onOpenStudio({ kind: 'contractor_statement', sourceTab: 'progress' }),
                       },
@@ -1043,7 +1043,7 @@ export function ProgressModule({
             progressPct: overallCompletionPct,
           },
           {
-            label: L('قيمة المنجز للمالك', 'Billable to client'),
+            label: L('قيمة الأعمال المنفذة', 'Billable to client'),
             value: formatCurrency(round2(itemPositions.reduce((s, p) => s + p.billableInclVat, 0)), currency),
             subValue: L(
               `قبل الضريبة ${formatNumber(round2(itemPositions.reduce((s, p) => s + p.billableExclVat, 0)))}`,
@@ -1055,7 +1055,7 @@ export function ProgressModule({
             value: formatCurrency(totalPayableIncl, currency),
           },
           {
-            label: L('المستحق صرفه للمقاولين', 'Due to contractors now'),
+            label: L('المتبقي للمقاولين', 'Due to contractors now'),
             value: formatCurrency(round2(contractorPositions.reduce((s, c) => s + Math.max(0, c.ledger.netBalanceInclVat), 0)), currency),
             tone: contractorPositions.some((c) => c.ledger.netBalanceInclVat > 0.01) ? 'red' : 'emerald',
           },

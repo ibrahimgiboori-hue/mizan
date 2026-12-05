@@ -127,9 +127,10 @@ export function SectionHeader({
           </h1>
         </div>
         <div className="flex flex-wrap md:flex-nowrap items-center gap-x-5 gap-y-2 shrink-0 md:h-10">
+          {/* Reading order: the main action first, then the next steps, reports last */}
+          {primary && <div className="flex items-center">{primary}</div>}
           {actions}
-          <div className="min-w-[104px] flex items-center">{primary}</div>
-          <div className="min-w-[120px] flex items-center">{reports}</div>
+          {reports && <div className="min-w-[120px] flex items-center">{reports}</div>}
         </div>
       </div>
       <div className="h-11 border-b border-slate-200 flex items-end gap-7 overflow-x-auto">

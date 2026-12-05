@@ -64,7 +64,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
           items={[
             { label: ar ? 'فعلي' : 'Actual', swatch: <Box color={SPENT} /> },
             { label: ar ? 'تقديري حتى الإنجاز' : 'Estimate at completion', swatch: <Box color={EXPECTED} /> },
-            { label: ar ? 'الموازنة' : 'Budget', swatch: <span className="inline-block w-0.5 h-3 bg-slate-900" /> },
+            { label: ar ? 'الميزانية' : 'Budget', swatch: <span className="inline-block w-0.5 h-3 bg-slate-900" /> },
           ]}
         />
       </div>
@@ -79,7 +79,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
               ? `${label}: الفعلي ${formatNumber(r.actual, 0)} من المخصص ${formatNumber(r.cap, 0)}`
               : `${label}: spent ${formatNumber(r.actual, 0)} of the ${formatNumber(r.cap, 0)} allowance`
             : ar
-            ? `${label}: الفعلي ${formatNumber(r.actual, 0)} · التقديري ${formatNumber(r.forecast, 0)} · الموازنة ${formatNumber(r.cap, 0)}`
+            ? `${label}: الفعلي ${formatNumber(r.actual, 0)} · التقديري ${formatNumber(r.forecast, 0)} · الميزانية ${formatNumber(r.cap, 0)}`
             : `${label}: spent ${formatNumber(r.actual, 0)} · expected ${formatNumber(r.forecast, 0)} · limit ${formatNumber(r.cap, 0)}`;
           return (
             <div
@@ -105,7 +105,7 @@ export function BudgetLimitsChart({ lang, budget }: { lang: Language; budget: Pr
                 className={`text-xs font-mono-num text-end inline-flex items-center justify-end gap-1 ${
                   r.exceeded ? 'text-red-700 font-semibold' : r.abovePlan ? 'text-amber-700' : 'text-slate-600'
                 }`}
-                title={r.abovePlan ? (ar ? 'أعلى من المخطط، ويغطيه وفر في بند آخر' : 'Above plan, offset by savings elsewhere') : undefined}
+                title={r.abovePlan ? (ar ? 'أعلى من التقديري، ويغطيه وفر في بند آخر' : 'Above plan, offset by savings elsewhere') : undefined}
               >
                 {(r.exceeded || r.abovePlan) && <AlertTriangle className="w-3.5 h-3.5" />}
                 {r.cap > 0 ? `${(r.exceeded && Math.round(pctOfCap) <= 100 ? pctOfCap.toFixed(1) : pctOfCap.toFixed(0))}%` : '—'}

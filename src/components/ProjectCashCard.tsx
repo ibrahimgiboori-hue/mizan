@@ -77,14 +77,14 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="t-section">{L('المركز النقدي للمشروع', 'Project cash position')}</h2>
+        <h2 className="t-section">{L('الموقف المالي للمشروع', 'Project cash position')}</h2>
         <span className="text-[11px] text-slate-500">{L('المبالغ قبل الضريبة', 'Amounts before VAT')}</span>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* 1. Cost budget fills up with every cost; expected profit stays put inside it */}
         <div className="space-y-2.5">
-          <div className="t-sub">{L('الموازنة التقديرية للتكاليف', 'Estimated cost budget')}</div>
+          <div className="t-sub">{L('الميزانية التقديرية', 'Estimated cost budget')}</div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-slate-600">
               {L(`التكاليف الفعلية ${formatNumber(used)} من التكاليف التقديرية ${formatNumber(budget)}`, `Actual costs ${formatNumber(used)} of estimated ${formatNumber(budget)}`)}
@@ -102,7 +102,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
           <div className="text-[11px] text-slate-500 leading-relaxed">
             {overBudget
               ? L(
-                  `تجاوز الموازنة: ${formatNumber(used - budget)}`,
+                  `تجاوز الميزانية: ${formatNumber(used - budget)}`,
                   `Over budget: ${formatNumber(used - budget)}`
                 )
               : L(
@@ -141,7 +141,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
               <>
                 <Line
                   color={C_KEEP}
-                  label={L('محجوز للالتزامات', 'Reserved for obligations and costs')}
+                  label={L('التزامات قائمة', 'Reserved for obligations and costs')}
                   note={(() => {
                     const parts: string[] = [];
                     if (cash.duesExclVat > 0.005)
@@ -156,7 +156,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
                 />
                 <Line
                   color={C_PROFIT}
-                  label={L('هامش قابل للتوزيع', 'Realized distributable profit')}
+                  label={L('الهامش المتاح', 'Realized distributable profit')}
                   value={cash.profitAvailableExclVat}
                   tone="green"
                   strong
