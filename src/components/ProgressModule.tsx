@@ -63,6 +63,7 @@ import { ModuleReportsMenu } from './ui/ModuleReportsMenu';
 import { QuickBriefData, QuickBriefModal } from './ui/QuickBriefModal';
 import { buildProgressBrief } from '../utils/briefBuilders';
 import { NumberInput } from './ui/NumberInput';
+import { MeasurementSheet } from './MeasurementSheet';
 
 interface ProgressModuleProps {
   state: ProjectState;
@@ -208,6 +209,17 @@ export function ProgressModule({
   }, [state.progressMeasurements, settledClientPhases, lang]);
   /** The certificate and contractor of the entry just saved, for the next-step buttons. */
   const [lastSaved, setLastSaved] = useState<{ phase: string; contractor: string } | null>(null);
+  // The measurement sheet: all open items of one certificate in one save
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetSaved, setSheetSaved] = useState<{ notice: string; phase: string; contractors: string[] } | null>(null);
+  const openSheet = () => {
+    if (state.boqItems.length > 0 && openBoqItems.length === 0) {
+      toast(L('جميع بنود المشروع مكتملة التنفيذ (100%).', 'All project BOQ items are 100% completed.'), { type: 'info' });
+      return;
+    }
+    setSheetSaved(null);
+    setSheetOpen(true);
+  };
 
   const getOpenSplitsFor = (id: string, excludeMeasurementId?: string) => {
     const item = state.boqItems.find((b) => b.id === id);
@@ -301,6 +313,53 @@ export function ProgressModule({
     totalSell > 0
       ? round2(boqMetrics.reduce((s, m) => s + m.completionPct * m.totalSellExclVat, 0) / totalSell)
       : 0;
+
+  const docButton = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 hover:bg-emerald-100/60 rounded-lg whitespace-nowrap"
+    >
+      <FileText className="w-3.5 h-3.5" />
+      {label}
+    </button>
+  );
+
+  if (sheetOpen) {
+    return (
+      <MeasurementSheet
+        key={sheetSaved?.notice ?? 'sheet'}
+        lang={lang}
+        state={state}
+        defaultPhase={sheetSaved?.phase ?? lastPhase}
+        knownPhases={knownPhases}
+        onAddMeasurement={onAddMeasurement}
+        onBack={() => {
+          setSheetOpen(false);
+          setSheetSaved(null);
+        }}
+        onSaved={(notice, phase, contractors) => setSheetSaved({ notice, phase, contractors })}
+        savedNotice={sheetSaved?.notice}
+        onDismissSavedNotice={() => setSheetSaved(null)}
+        savedActions={
+          onOpenStudio && sheetSaved ? (
+            <>
+              {docButton(L(`مستخلص المالك — ${sheetSaved.phase}`, `Owner certificate — ${sheetSaved.phase}`), () =>
+                onOpenStudio({ kind: 'client_claim', presetPhase: sheetSaved.phase, sourceTab: 'progress' })
+              )}
+              {sheetSaved.contractors.map((c) => (
+                <React.Fragment key={c}>
+                  {docButton(L(`مستخلص المقاول — ${c}`, `Subcontractor certificate — ${c}`), () =>
+                    onOpenStudio({ kind: 'contractor_statement', presetParty: c, presetPhase: sheetSaved.phase, sourceTab: 'progress' })
+                  )}
+                </React.Fragment>
+              ))}
+            </>
+          ) : undefined
+        }
+      />
+    );
+  }
 
   // =====================================================================
   // ENTRY
@@ -627,12 +686,6 @@ export function ProgressModule({
                 onChange={(e) => setPhaseName(e.target.value)}
                 className={INPUT_CLS}
               />
-              <p className="mt-1 text-[11px] text-slate-500">
-                {L(
-                  'قياسات المستخلص الواحد تُجمع في مستخلص للمالك، ومستخلص لكل مقاول.',
-                  'Entries under one certificate add up to one owner certificate and one payable notice per contractor.'
-                )}
-              </p>
               <datalist id="mizan-phases">
                 {knownPhases.map((p) => (
                   <option key={p} value={p} />
@@ -683,7 +736,7 @@ export function ProgressModule({
     <HeaderAction
       icon={Plus}
       tone="primary"
-      onClick={() => gate('log_progress', () => openNewEntry())}
+      onClick={() => gate('log_progress', openSheet)}
       label={t(lang, 'logMeasurement')}
     />
   );
