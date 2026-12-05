@@ -758,7 +758,7 @@ export function DocumentStudioModal({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap"
               >
                 {savedId ? <Check className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-                <span>{savedId ? L('محفوظ بالأرشيف', 'Archived') : L('حفظ بالأرشيف', 'Save to Archive')}</span>
+                <span>{savedId ? L('محفوظ في الأرشيف', 'Archived') : L('حفظ في الأرشيف', 'Save to Archive')}</span>
               </button>
             )}
             <button
@@ -1184,7 +1184,7 @@ export function DocumentStudioModal({
                     <div>
                       <label className={LABEL_CLS}>
                         {request.kind === 'contractor_statement'
-                          ? L('المقاول المستحق للصرف', 'Payable Contractor')
+                          ? L('المقاول', 'Payable Contractor')
                           : L('المورد / المؤجّر', 'Payable Supplier / Lessor')}
                       </label>
                       <select

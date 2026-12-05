@@ -890,8 +890,8 @@ export function PettyCashModule({
     };
 
     const vatOptions: Array<{ id: ExpenseVatMode; ar: string; en: string }> = [
-      { id: 'none', ar: 'بدون ضريبة (رواتب / رسوم حكومية)', en: 'No VAT (salaries / gov fees)' },
-      { id: 'incl', ar: 'شامل الضريبة 15% (إيجار / فواتير)', en: 'Incl. 15% VAT (rent / bills)' },
+      { id: 'none', ar: 'غير خاضع للضريبة', en: 'No VAT (salaries / gov fees)' },
+      { id: 'incl', ar: 'شامل الضريبة', en: 'Incl. 15% VAT (rent / bills)' },
       ...(expVatMode === 'excl' ? [{ id: 'excl' as ExpenseVatMode, ar: 'قبل الضريبة (+15%)', en: 'Before VAT (+15%)' }] : []),
     ];
 
@@ -1251,7 +1251,7 @@ export function PettyCashModule({
               }}
               className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
             >
-              <option value="all">{L('كل المصروفات (عُهد ومباشرة)', 'All expenses (custody & direct)')}</option>
+              <option value="all">{L('كل المصروفات', 'All expenses (custody & direct)')}</option>
               <option value="custody">{L('مصروفات العهد فقط', 'Custody expenses only')}</option>
               <option value="direct">{L('المصروفات الإدارية فقط', 'Direct / admin expenses only')}</option>
             </select>
@@ -1424,10 +1424,10 @@ export function PettyCashModule({
           {
             label: L('المصروفات الإدارية', 'Direct & Admin Expenses'),
             value: formatCurrency(directSummary.totalInclVat, currency),
-            subValue: directSummary.count > 0 ? L(`${directSummary.count} سند (رواتب / إيجارات / رسوم)`, `${directSummary.count} voucher(s)`) : L('بدون عهدة مشرف', 'No custody required'),
+            subValue: directSummary.count > 0 ? L(`${directSummary.count} سند`, `${directSummary.count} voucher(s)`) : L('من حساب الشركة', 'Paid by the company'),
           },
           {
-            label: t(lang, 'statusCarriedForward'),
+            label: L('رصيد مرحّل', 'Carried forward'),
             value: formatCurrency(summary.totalCarriedForwardInclVat, currency),
             subValue:
               summary.totalOwedToSupervisorsInclVat > 0.01
@@ -1478,59 +1478,6 @@ export function PettyCashModule({
           </div>
         }
       />
-
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
-          <span className="text-sm font-bold text-slate-900">
-            {L('المصروفات الإدارية', 'Direct & Admin Expenses')} ({directSummary.count})
-          </span>
-          {onAddDirectExpense && (
-            <button
-              type="button"
-              onClick={openNewDirectExpense}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              {L('مصروف إداري جديد', 'Add direct expense')}
-            </button>
-          )}
-        </div>
-        {(state.directExpenses ?? []).length === 0 ? (
-          <div className="px-5 py-5 text-xs text-slate-500">
-            {L(
-              'سجّل رواتب المهندسين، رواتب المكتب، الإيجارات والفواتير، والرسوم الحكومية مباشرة من هنا.',
-              'Record engineers salaries, office staff payroll, rent/utilities, and government fees directly here.'
-            )}
-          </div>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {[...(state.directExpenses ?? [])]
-              .sort((a, b) => b.date.localeCompare(a.date))
-              .slice(0, 6)
-              .map((e) => {
-                const a = getExpenseAmounts(e, vatRate);
-                return (
-                  <li key={e.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900">{e.description}</div>
-                      <div className="text-xs text-slate-500 flex flex-wrap gap-x-2">
-                        <span className="font-mono-num">{e.date}</span>
-                        <span>· {localizeCategory(e.category, lang)}</span>
-                        {e.payee && <span>· {e.payee}</span>}
-                      </div>
-                    </div>
-                    <div className="text-end shrink-0">
-                      <div className="font-mono-num text-sm font-semibold text-slate-900">{formatCurrency(a.incl, currency)}</div>
-                      <div className="text-[11px] text-slate-500">
-                        {e.vatMode === 'none' ? L('بدون ضريبة', 'No VAT') : `${L('ضريبة', 'VAT')} ${formatCurrency(a.vat, currency)}`}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
-        )}
-      </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 text-sm font-bold text-slate-900">
@@ -1619,6 +1566,73 @@ export function PettyCashModule({
           </ul>
         </div>
       )}
+
+      {/* Company-paid (admin) expenses, after the custody cycle */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-slate-900">
+            {L('المصروفات الإدارية', 'Direct & Admin Expenses')} ({directSummary.count})
+          </span>
+          {onAddDirectExpense && (
+            <button
+              type="button"
+              onClick={openNewDirectExpense}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {L('مصروف إداري جديد', 'Add direct expense')}
+            </button>
+          )}
+        </div>
+        {(state.directExpenses ?? []).length === 0 ? (
+          <div className="px-5 py-5 text-xs text-slate-500">
+            {L(
+              'سجّل رواتب المهندسين، رواتب المكتب، الإيجارات والفواتير، والرسوم الحكومية مباشرة من هنا.',
+              'Record engineers salaries, office staff payroll, rent/utilities, and government fees directly here.'
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {[...(state.directExpenses ?? [])]
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 6)
+              .map((e) => {
+                const a = getExpenseAmounts(e, vatRate);
+                return (
+                  <li key={e.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900">{e.description}</div>
+                      <div className="text-xs text-slate-500 flex flex-wrap gap-x-2">
+                        <span className="font-mono-num">{e.date}</span>
+                        <span>· {localizeCategory(e.category, lang)}</span>
+                        {e.payee && <span>· {e.payee}</span>}
+                      </div>
+                    </div>
+                    <div className="text-end shrink-0">
+                      <div className="font-mono-num text-sm font-semibold text-slate-900">{formatCurrency(a.incl, currency)}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {e.vatMode === 'none' ? L('بدون ضريبة', 'No VAT') : `${L('ضريبة', 'VAT')} ${formatCurrency(a.vat, currency)}`}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        {directSummary.count > 6 && (
+          <button
+            type="button"
+            onClick={() => {
+              setCustodyFilter('');
+              setExpenseSourceFilter('direct');
+              onSubViewChange('details');
+            }}
+            className="w-full px-5 py-3 border-t border-slate-200 text-xs font-semibold text-teal-700 hover:text-teal-900 text-start"
+          >
+            {L(`عرض الكل (${directSummary.count})`, `View all (${directSummary.count})`)}
+          </button>
+        )}
+      </div>
 
       <ViewDetailsButton
         lang={lang}

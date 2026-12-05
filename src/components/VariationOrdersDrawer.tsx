@@ -1,7 +1,7 @@
 import { CheckCircle2, FileDiff, Plus, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { Language, ProjectState, VariationOrder, VariationOrderStatus } from '../types';
-import { computeAllBoqMetrics, formatCurrency, formatNumber, round2 } from '../utils/calculations';
+import { computeAllBoqMetrics, exclFromIncl, formatCurrency, formatNumber, lineAmounts, round2 } from '../utils/calculations';
 import { todayLocal } from '../utils/date';
 import { INPUT_CLS, LABEL_CLS, SlideDrawer } from './ui/ArchitecturalKit';
 import { NumberInput } from './ui/NumberInput';
@@ -39,7 +39,8 @@ export function VariationOrdersDrawer({
   const [status, setStatus] = useState<VariationOrderStatus>('approved');
   const [boqItemId, setBoqItemId] = useState('');
   const [deltaQty, setDeltaQty] = useState('');
-  const [amountExcl, setAmountExcl] = useState('');
+  // Entered VAT-inclusive like every other amount; the net is kept at full precision
+  const [amountIncl, setAmountIncl] = useState('');
   const [notes, setNotes] = useState('');
 
   const boqMetrics = useMemo(() => computeAllBoqMetrics(state), [state]);
@@ -67,7 +68,7 @@ export function VariationOrdersDrawer({
     setStatus('approved');
     setBoqItemId('');
     setDeltaQty('');
-    setAmountExcl('');
+    setAmountIncl('');
     setNotes('');
     setAdding(true);
   };
@@ -78,14 +79,15 @@ export function VariationOrdersDrawer({
     const boq = state.boqItems.find((b) => b.id === nextBoqId);
     const q = Number(nextQtyStr);
     if (boq && Number.isFinite(q) && q !== 0) {
-      setAmountExcl(String(round2(q * boq.sellRateExclVat)));
+      setAmountIncl(String(lineAmounts(q, boq.sellRateExclVat, vatRate).incl));
     }
   };
 
   const submitForm = (e: React.FormEvent) => {
     e.preventDefault();
-    const amt = round2(Number(amountExcl) || 0);
-    if (!title.trim() || Math.abs(amt) < 0.01) return;
+    const incl = round2(Number(amountIncl) || 0);
+    if (!title.trim() || Math.abs(incl) < 0.01) return;
+    const amt = exclFromIncl(incl, vatRate);
     const qty = Number(deltaQty);
     onSaveVariationOrder({
       id: `vo-${Date.now()}`,
@@ -118,26 +120,26 @@ export function VariationOrdersDrawer({
     <SlideDrawer
       open={open}
       onClose={onClose}
-      title={L('أوامر التغيير (تعديلات العقد)', 'Variation Orders (Change Orders)')}
-      subtitle={L('توثيق التعديلات المعتمدة على العقد وتطبيقها على جدول الكميات', 'Track approved contract changes and apply them to BOQ quantities')}
+      title={L('أوامر التغيير', 'Variation Orders')}
+      subtitle={L('المبالغ شاملة الضريبة', 'Amounts include VAT')}
       size="lg"
     >
       <div className="p-6 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-            <div className="text-slate-500">{L('العقد الأصلي (قبل الضريبة)', 'Original contract (excl. VAT)')}</div>
-            <div className="mt-1 font-mono-num text-sm font-bold text-slate-900">{formatCurrency(originalContractExcl, currency)}</div>
+            <div className="text-slate-500">{L('العقد الأصلي', 'Original contract')}</div>
+            <div className="mt-1 font-mono-num text-sm font-bold text-slate-900">{formatCurrency(round2(originalContractExcl * (1 + vatRate)), currency)}</div>
           </div>
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
             <div className="text-slate-500">{L('أوامر التغيير المعتمدة', 'Approved variations')}</div>
             <div className={`mt-1 font-mono-num text-sm font-bold ${approvedAllExcl >= 0 ? 'text-teal-800' : 'text-red-700'}`}>
               {approvedAllExcl > 0 ? '+' : ''}
-              {formatCurrency(approvedAllExcl, currency)}
+              {formatCurrency(round2(approvedAllExcl * (1 + vatRate)), currency)}
             </div>
           </div>
           <div className="p-3 bg-teal-50/60 border border-teal-200 rounded-lg">
-            <div className="text-teal-800">{L('قيمة العقد المعدّلة (قبل الضريبة)', 'Revised contract (excl. VAT)')}</div>
-            <div className="mt-1 font-mono-num text-sm font-bold text-teal-900">{formatCurrency(revisedContractExcl, currency)}</div>
+            <div className="text-teal-800">{L('قيمة العقد بعد التغيير', 'Revised contract')}</div>
+            <div className="mt-1 font-mono-num text-sm font-bold text-teal-900">{formatCurrency(round2(revisedContractExcl * (1 + vatRate)), currency)}</div>
           </div>
         </div>
 
@@ -219,19 +221,19 @@ export function VariationOrdersDrawer({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className={LABEL_CLS}>{L(`القيمة قبل الضريبة (${currency})`, `Value excl. VAT (${currency})`)}</label>
+                <label className={LABEL_CLS}>{L(`القيمة شاملة الضريبة (${currency})`, `Value incl. VAT (${currency})`)}</label>
                 <NumberInput
                   step="any"
                   inputMode="decimal"
-                  value={amountExcl}
-                  onChange={(e) => setAmountExcl(e.target.value)}
+                  value={amountIncl}
+                  onChange={(e) => setAmountIncl(e.target.value)}
                   placeholder="0"
                   className={`${INPUT_CLS} font-mono-num`}
                   required
                 />
-                {Number(amountExcl) !== 0 && (
+                {Number(amountIncl) !== 0 && (
                   <div className="mt-1 text-[11px] text-slate-500 font-mono-num">
-                    {L('شامل الضريبة', 'Incl. VAT')}: {formatCurrency(round2((Number(amountExcl) || 0) * (1 + vatRate)), currency)}
+                    {L('قبل الضريبة', 'Excl. VAT')}: {formatCurrency(round2(exclFromIncl(Number(amountIncl) || 0, vatRate)), currency)}
                   </div>
                 )}
               </div>
@@ -293,10 +295,10 @@ export function VariationOrdersDrawer({
                       <div className="text-end">
                         <div className="font-mono-num text-sm font-bold text-slate-900">
                           {vo.amountExclVat > 0 ? '+' : ''}
-                          {formatCurrency(vo.amountExclVat, currency)}
+                          {formatCurrency(round2(vo.amountExclVat * (1 + vatRate)), currency)}
                         </div>
                         <div className="font-mono-num text-[11px] text-slate-500">
-                          {L('شامل الضريبة', 'Incl.')} {formatCurrency(round2(vo.amountExclVat * (1 + vatRate)), currency)}
+                          {L('قبل الضريبة', 'Excl.')} {formatCurrency(round2(vo.amountExclVat), currency)}
                         </div>
                       </div>
 

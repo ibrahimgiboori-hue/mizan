@@ -2198,11 +2198,12 @@ export function BoqModule({
                 label: t(lang, 'estimatedDirectCost'),
                 value: formatCurrency(totalCostIncl, currency),
                 tone: costTone,
+                // Before-VAT cost shown so contract (before VAT) − cost = margin adds up on screen
                 subValue:
                   totalSellExcl > 0
                     ? lang === 'ar'
-                      ? `${costPct}% · الميزانية ${directBudgetPct}%`
-                      : `${costPct}% · materials and labor budget ${directBudgetPct}%`
+                      ? `قبل الضريبة ${formatNumber(totalCostExcl)} · ${costPct}% من ${directBudgetPct}%`
+                      : `Before VAT ${formatNumber(totalCostExcl)} · ${costPct}% of ${directBudgetPct}% budget`
                     : undefined,
               },
               {

@@ -219,12 +219,12 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
           <Row label={L('الهامش المستهدف', 'Target profit')} value={amount(profitPct)} percent={profitPct} onChange={setProfitPct} />
-          <Row label={L('سقف التكاليف', 'Cost ceiling')} value={amount(ceilingPct)} percent={ceilingPct} />
+          <Row label={L('ميزانية التكاليف', 'Cost ceiling')} value={amount(ceilingPct)} percent={ceilingPct} />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl px-4 divide-y divide-slate-100">
           <div className="pt-3 pb-1 text-xs font-semibold text-slate-500">
-            {L('توزيع سقف التكاليف', 'Splitting the cost ceiling (estimated budget)')}
+            {L('توزيع الميزانية', 'Splitting the cost ceiling (estimated budget)')}
           </div>
           <Row
             label={L('المواد', 'Materials')}
@@ -237,8 +237,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           />
           <Row label={L('المصنعية ومقاولو الباطن', 'Labor and subcontractors')} value={amount(laborPct)} percent={laborPct} onChange={setLaborPct} note={uLab.note} noteTone={uLab.tone} />
           <Row label={L('تأجير المعدات', 'Equipment rental')} value={amount(equipmentPct)} percent={equipmentPct} onChange={setEquipmentPct} note={uEq.note} noteTone={uEq.tone} />
-          <Row label={L('العُهد والمصروفات النثرية', 'Petty cash & site expenses')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} note={uPc.note} noteTone={uPc.tone} />
-          <Row label={L('المصاريف الإدارية والرواتب', 'Admin, salaries & overhead')} value={amount(overheadPct)} percent={overheadPct} onChange={setOverheadPct} note={uOh.note} noteTone={uOh.tone} />
+          <Row label={L('العهد والنثريات', 'Petty cash & site expenses')} value={amount(pettyPct)} percent={pettyPct} onChange={setPettyPct} note={uPc.note} noteTone={uPc.tone} />
+          <Row label={L('المصروفات الإدارية', 'Admin expenses')} value={amount(overheadPct)} percent={overheadPct} onChange={setOverheadPct} note={uOh.note} noteTone={uOh.tone} />
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
             <span className="text-sm text-slate-900">{L('إجمالي الموزّع', 'Total allocated')}</span>
             <span className={`font-mono-num text-sm ${overAllocated ? 'text-red-700' : 'text-slate-900'}`}>
@@ -248,7 +248,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="flex items-center justify-between gap-3 py-2.5 font-semibold">
             <div>
               <div className={`text-sm ${overAllocated ? 'text-red-700' : 'text-slate-900'}`}>
-                {overAllocated ? L('التوزيع يتجاوز سقف التكاليف', 'Allocation exceeds the cost ceiling') : L('غير موزّع', 'Unallocated')}
+                {overAllocated ? L('التوزيع يتجاوز ميزانية التكاليف', 'Allocation exceeds the cost ceiling') : L('غير موزّع', 'Unallocated')}
               </div>
               {!overAllocated && unallocatedPct > 0.005 && (
                 <div className="text-[11px] font-normal text-slate-500">{L('احتياطي', 'Reserve')}</div>
@@ -277,7 +277,7 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
           <div className="flex items-start gap-2 p-3 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             {L(
-              `مجموع الميزانيات يتجاوز سقف التكاليف بـ ${formatNumber(amount(-unallocatedPct))}.`,
+              `مجموع البنود يتجاوز ميزانية التكاليف بـ ${formatNumber(amount(-unallocatedPct))}.`,
               `The budgets exceed the cost ceiling by ${formatNumber(amount(-unallocatedPct))}.`
             )}
           </div>

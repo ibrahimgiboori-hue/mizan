@@ -275,7 +275,7 @@ export function buildCustodySettlementDocument(
           { key: 'desc', label: ar ? 'البيان' : 'Description', align: 'start' },
           { key: 'cat', label: ar ? 'الفئة' : 'Category', align: 'start' },
           { key: 'receipt', label: ar ? 'رقم الإيصال' : 'Receipt', align: 'start' },
-          { key: 'excl', label: ar ? 'بدون الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
+          { key: 'excl', label: ar ? 'قبل الضريبة' : 'Excl. VAT', align: 'end', format: 'currency' },
           { key: 'vat', label: ar ? 'الضريبة' : 'VAT', align: 'end', format: 'currency' },
           { key: 'incl', label: ar ? 'الإجمالي' : 'Total', align: 'end', format: 'currency' },
         ],

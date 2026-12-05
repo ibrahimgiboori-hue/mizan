@@ -828,7 +828,7 @@ export function ProcurementDetails({
             ? [
                 { label: ar ? 'قيمة الأمر' : 'Order value incl. VAT', value: formatCurrency(position.valueInclVat, currency) },
                 {
-                  label: ar ? 'الكمية المقبولة' : 'Accepted',
+                  label: ar ? 'نسبة الاستلام' : 'Received',
                   value: `${position.receivedPct.toFixed(0)}%`,
                   subValue: formatCurrency(position.acceptedValueInclVat, currency),
                   tone: position.stage === 'received' ? 'emerald' : 'default',

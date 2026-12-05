@@ -217,7 +217,7 @@ export function SupervisorsManagerDrawer({
     <SlideDrawer
       open={open}
       onClose={onClose}
-      title={L('مشرفو العهد', 'Site Supervisors & Clearance')}
+      title={L('المشرفون', 'Site Supervisors & Clearance')}
       size="lg"
     >
       <div className="p-6 space-y-5">

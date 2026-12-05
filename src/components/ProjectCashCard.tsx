@@ -166,7 +166,7 @@ export function ProjectCashCard({ lang, cash }: { lang: Language; cash: ProjectC
           </div>
           {(cash.receivableExclVat > 0.005 || cash.retentionReceivableExclVat > 0.005 || cash.retentionPayableExclVat > 0.005) && (
             <div className="pt-2">
-              <div className="text-[11px] font-semibold text-slate-600">{L('أرصدة غير نقدية', 'Balances not yet in cash')}</div>
+              <div className="text-[11px] font-semibold text-slate-600">{L('أرصدة مستحقة', 'Balances not yet in cash')}</div>
               <div className="divide-y divide-slate-100">
                 {cash.receivableExclVat > 0.005 && (
                   <Line label={L('مستخلصات غير محصّلة', 'Certified, not yet collected')} value={cash.receivableExclVat} />

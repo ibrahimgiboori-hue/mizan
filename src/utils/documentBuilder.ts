@@ -1065,7 +1065,7 @@ export function buildContractorStatementDocument(
         label: isAr ? 'إجمالي المستحق' : 'Total Earned',
         value: formatCurrency(totalEarnedIncl, currency),
         lines: [
-          { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalEarnedExcl, currency) },
+          { label: isAr ? 'قبل الضريبة' : 'Excl. VAT', value: formatCurrency(totalEarnedExcl, currency) },
         ],
         tone: 'teal',
       },
@@ -1372,7 +1372,7 @@ export function buildSupplierStatementDocument(
           ...(totalVat > 0
             ? [{ label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(totalVat, currency) }]
             : []),
-          { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalExcl, currency) },
+          { label: isAr ? 'قبل الضريبة' : 'Excl. VAT', value: formatCurrency(totalExcl, currency) },
         ],
         tone: 'teal',
       },
@@ -1727,7 +1727,7 @@ function buildModuleReportDocumentRaw(
                 value: formatCurrency(totalSellVat, currency),
               },
               {
-                label: isAr ? 'بدون الضريبة' : 'Excl. VAT',
+                label: isAr ? 'قبل الضريبة' : 'Excl. VAT',
                 value: formatCurrency(totalSellExcl, currency),
               },
             ],
@@ -1747,7 +1747,7 @@ function buildModuleReportDocumentRaw(
                 value: formatCurrency(forecastCostVat, currency),
               },
               {
-                label: isAr ? 'بدون الضريبة' : 'Excl. VAT',
+                label: isAr ? 'قبل الضريبة' : 'Excl. VAT',
                 value: formatCurrency(budget.forecastTotalCostExclVat, currency),
               },
             ],
@@ -1875,7 +1875,7 @@ function buildModuleReportDocumentRaw(
           value: formatCurrency(totalSellIncl, currency),
           lines: [
             { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(totalSellVat, currency) },
-            { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalSellExcl, currency) },
+            { label: isAr ? 'قبل الضريبة' : 'Excl. VAT', value: formatCurrency(totalSellExcl, currency) },
           ],
         },
         {
@@ -1883,7 +1883,7 @@ function buildModuleReportDocumentRaw(
           value: formatCurrency(totalCostIncl, currency),
           lines: [
             { label: isAr ? 'ضريبة القيمة المضافة' : 'VAT', value: formatCurrency(round2(totalCostIncl - totalCostExcl), currency) },
-            { label: isAr ? 'بدون الضريبة' : 'Excl. VAT', value: formatCurrency(totalCostExcl, currency) },
+            { label: isAr ? 'قبل الضريبة' : 'Excl. VAT', value: formatCurrency(totalCostExcl, currency) },
           ],
         },
         {

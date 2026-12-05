@@ -1908,7 +1908,7 @@ function MainApp({
       `حفظ أمر التغيير ${vo.voNo}: ${vo.title}`,
       `Saved variation order ${vo.voNo}: ${vo.title}`,
       vo.voNo,
-      formatCurrency(vo.amountExclVat, currency)
+      formatCurrency(round2(vo.amountExclVat * (1 + vatRate)), currency)
     );
   };
 
@@ -1925,7 +1925,7 @@ function MainApp({
       `حذف أمر التغيير ${target.voNo}`,
       `Deleted variation order ${target.voNo}`,
       target.voNo,
-      formatCurrency(target.amountExclVat, currency)
+      formatCurrency(round2(target.amountExclVat * (1 + vatRate)), currency)
     );
     deletedToast(L('تم حذف أمر التغيير.', 'Variation order deleted.'), restore);
   };
@@ -1953,10 +1953,10 @@ function MainApp({
     });
     appendLog(
       'boq',
-      `اعتماد وتطبيق أمر التغيير ${vo.voNo} على جدول الكميات (${formatCurrency(vo.amountExclVat, currency)} قبل الضريبة)`,
-      `Approved and applied variation order ${vo.voNo} to BOQ (${formatCurrency(vo.amountExclVat, currency)} excl. VAT)`,
+      `اعتماد وتطبيق أمر التغيير ${vo.voNo} على جدول الكميات (${formatCurrency(round2(vo.amountExclVat * (1 + vatRate)), currency)})`,
+      `Approved and applied variation order ${vo.voNo} to BOQ (${formatCurrency(round2(vo.amountExclVat * (1 + vatRate)), currency)})`,
       vo.voNo,
-      formatCurrency(vo.amountExclVat, currency)
+      formatCurrency(round2(vo.amountExclVat * (1 + vatRate)), currency)
     );
   };
 

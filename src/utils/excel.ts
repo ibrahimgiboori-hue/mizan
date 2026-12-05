@@ -1047,7 +1047,7 @@ export function exportCustomReport(
     const kExec = lang === 'ar' ? 'المنفذ' : 'Executed Qty';
     const kRem = lang === 'ar' ? 'المتبقي' : 'Remaining Qty';
     const kPct = lang === 'ar' ? 'الإنجاز %' : 'Completion %';
-    const kExcl = lang === 'ar' ? 'المستحق (بدون ضريبة)' : 'Payable Excl. VAT';
+    const kExcl = lang === 'ar' ? 'المستحق قبل الضريبة' : 'Payable Excl. VAT';
     const kIncl = lang === 'ar' ? 'المستحق (شامل 15%)' : 'Payable Incl. 15% VAT';
 
     const summaryRows: Record<string, unknown>[] = boqMetrics.map((m) => {
@@ -1166,7 +1166,7 @@ export function exportCustomReport(
     const kMat = lang === 'ar' ? 'المادة' : 'Material';
     const kSup = lang === 'ar' ? 'المورد' : 'Supplier';
     const kQty = lang === 'ar' ? 'الكمية' : 'Qty';
-    const kExcl = lang === 'ar' ? 'الصافي (بدون ضريبة)' : 'Excl. VAT';
+    const kExcl = lang === 'ar' ? 'قبل الضريبة' : 'Excl. VAT';
     const kIncl = lang === 'ar' ? 'الإجمالي (شامل 15%)' : 'Incl. 15% VAT';
     const kPaid = lang === 'ar' ? 'المدفوع' : 'Paid';
     const kRem = lang === 'ar' ? 'المتبقي' : 'Balance Due';
@@ -1246,7 +1246,7 @@ export function exportCustomReport(
   const kDesc = lang === 'ar' ? 'البيان' : 'Description';
   const kCat = lang === 'ar' ? 'التصنيف' : 'Category';
   const kReceipt = lang === 'ar' ? 'رقم الإيصال' : 'Receipt Ref';
-  const kExcl = lang === 'ar' ? 'الصافي (بدون ضريبة)' : 'Excl. VAT';
+  const kExcl = lang === 'ar' ? 'قبل الضريبة' : 'Excl. VAT';
   const kIncl = lang === 'ar' ? 'الإجمالي (شامل 15%)' : 'Incl. 15% VAT';
 
   const expenseRows: Record<string, unknown>[] = filteredExpenses.map((e) => {

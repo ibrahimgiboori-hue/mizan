@@ -2262,7 +2262,7 @@ export function AccountsModule({
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
                   <h4 className="t-sub">
-                    {L('استحقاق المستخلصات', 'Phase Payables & Installments')}
+                    {L('المستخلصات', 'Phase Payables & Installments')}
                   </h4>
                   <span className="text-xs font-mono-num text-slate-500">
                     {cSettlement.eligiblePhases.length} / {cSettlement.phases.length}{' '}

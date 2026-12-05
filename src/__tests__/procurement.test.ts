@@ -142,7 +142,7 @@ describe('request → order → receipts', () => {
     const r = request();
     const next = [{ ...r.lines[0], qty: 800, unitPriceExclVat: 2.9 }, r.lines[1]];
     const changes = revisionChanges(s, r.lines, next, 'ar');
-    expect(changes.some((c) => c.includes('الكمية 1000 ← 800'))).toBe(true);
+    expect(changes.some((c) => c.includes('الكمية 1,000 ← 800'))).toBe(true);
     expect(changes.some((c) => c.includes('السعر'))).toBe(true);
     expect(revisionChanges(s, r.lines, r.lines, 'ar')).toHaveLength(0);
   });

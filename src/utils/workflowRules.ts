@@ -261,7 +261,7 @@ export function evaluateStep(
       return {
         id,
         done: state.pettyCashCustodies.some((c) => c.status === 'Active'),
-        missingAr: 'لا توجد عهدة نشطة.',
+        missingAr: 'لا توجد عهدة مفتوحة.',
         missingEn: 'There is no active custody.',
         fix: { tab: 'pettyCash', intent: 'issue_custody', actionLabelAr: 'إصدار عهدة', actionLabelEn: 'Issue custody' },
       };

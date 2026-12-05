@@ -924,7 +924,7 @@ export function computeEquipmentRentalImpactPreview(
     warningMessage: warnings.length > 0 ? warnings.join(' ') : undefined,
     metrics: [
       {
-        label: lang === 'ar' ? 'استهلاك مخصص المعدات' : 'Equipment Budget Used',
+        label: lang === 'ar' ? 'المصروف من ميزانية المعدات' : 'Equipment Budget Used',
         before: formatCurrency(beforeEquipmentExcl, currency),
         after: formatCurrency(afterEquipmentExcl, currency),
         deltaLabel:

@@ -476,7 +476,7 @@ export function EquipmentRentalsPanel({
                   <th className={`${TH} text-start`}>{L('المعدة والمؤجّر', 'Equipment & Lessor')}</th>
                   <th className={`${TH} text-start`}>{L('الفترة', 'Period')}</th>
                   <th className={`${TH} text-end`}>{L('الأيام', 'Days')}</th>
-                  <th className={`${TH} text-end`}>{L('أجر اليوم', 'Daily rate incl. VAT')}</th>
+                  <th className={`${TH} text-end`}>{L('الإيجار اليومي', 'Daily rate incl. VAT')}</th>
                   <th className={`${TH} text-end`}>{L('المتراكم', 'Accrued')}</th>
                   <th className={`${TH} text-end`}>{L('المتبقي', 'Balance Due')}</th>
                   <th className={`${TH} text-end no-print`}>{t(lang, 'actions')}</th>

@@ -1,5 +1,5 @@
 import { ProcurementLine, ProcurementRequest, ProjectState } from '../types';
-import { computeMaterialPositions, lineAmounts, round2, VAT_RATE_DEFAULT } from './calculations';
+import { computeMaterialPositions, formatNumber, formatUnitPrice, lineAmounts, round2, VAT_RATE_DEFAULT } from './calculations';
 
 /**
  * Request for quotation → purchase order → receipts.
@@ -152,6 +152,10 @@ export function revisionChanges(
 ): string[] {
   const ar = lang === 'ar';
   const name = (l: ProcurementLine) => state.materialRecipes.find((m) => m.id === l.materialId)?.materialName ?? '—';
+  const vat = state.projectInfo.vatRate ?? VAT_RATE_DEFAULT;
+  // Prices are shown as the user typed them: VAT-inclusive, 2 decimals (4 only when needed)
+  const price = (p: number) => (p > 0 ? formatUnitPrice(p, vat) : '—');
+  const qty = (q: number) => formatNumber(q, Number.isInteger(q) ? 0 : 2);
   const out: string[] = [];
   for (const a of after) {
     const b = before.find((x) => x.materialId === a.materialId && x.boqItemId === a.boqItemId);
@@ -159,10 +163,10 @@ export function revisionChanges(
       out.push(ar ? `إضافة ${name(a)}` : `Added ${name(a)}`);
       continue;
     }
-    if (Math.abs(b.qty - a.qty) > EPS) out.push(ar ? `${name(a)}: الكمية ${b.qty} ← ${a.qty}` : `${name(a)}: qty ${b.qty} → ${a.qty}`);
+    if (Math.abs(b.qty - a.qty) > EPS) out.push(ar ? `${name(a)}: الكمية ${qty(b.qty)} ← ${qty(a.qty)}` : `${name(a)}: qty ${qty(b.qty)} → ${qty(a.qty)}`);
     const bp = b.unitPriceExclVat ?? 0;
     const ap = a.unitPriceExclVat ?? 0;
-    if (Math.abs(bp - ap) > EPS) out.push(ar ? `${name(a)}: السعر ${bp || '—'} ← ${ap || '—'}` : `${name(a)}: price ${bp || '—'} → ${ap || '—'}`);
+    if (Math.abs(bp - ap) > EPS) out.push(ar ? `${name(a)}: السعر ${price(bp)} ← ${price(ap)}` : `${name(a)}: price ${price(bp)} → ${price(ap)}`);
     if ((b.specs ?? '').trim() !== (a.specs ?? '').trim()) out.push(ar ? `${name(a)}: المواصفات` : `${name(a)}: specs`);
   }
   for (const b of before) {
