@@ -44,12 +44,18 @@ export function WorkflowGateProvider({
   children: React.ReactNode;
 }) {
   const [pending, setPending] = useState<{ result: WorkflowGateResult; proceed?: () => void } | null>(null);
+  // After approving the budget from a gate, the original action continues by itself
+  const [resume, setResume] = useState<{ action: WorkflowAction; proceed: () => void; opts?: { partnerName?: string } } | null>(null);
+  const [lastAction, setLastAction] = useState<{ action: WorkflowAction; opts?: { partnerName?: string } } | null>(null);
 
   const gate = useCallback<GateFn>(
     (action, proceed, opts) => {
       const result = checkWorkflow(state, action, opts);
       if (!result.missing) proceed();
-      else setPending({ result, proceed });
+      else {
+        setLastAction({ action, opts });
+        setPending({ result, proceed });
+      }
     },
     [state]
   );
@@ -80,6 +86,14 @@ export function WorkflowGateProvider({
     [state, onGoTo]
   );
 
+  useEffect(() => {
+    if (!resume) return;
+    if (checkWorkflow(state, resume.action, resume.opts).missing) return;
+    const next = resume.proceed;
+    setResume(null);
+    next();
+  }, [state, resume]);
+
   const missing = pending?.result.missing;
   return (
     <GateContext.Provider value={gate}>
@@ -92,7 +106,13 @@ export function WorkflowGateProvider({
               step={missing}
               continueLabel={lang === 'ar' ? pending.result.continueLabelAr : pending.result.continueLabelEn}
               onClose={() => setPending(null)}
-              onFix={() => goToStep(missing)}
+              onFix={() => {
+                // The budget opens over the current screen, so the action can resume once it is approved
+                if (missing.id === 'budget' && pending.proceed && lastAction) {
+                  setResume({ action: lastAction.action, proceed: pending.proceed, opts: lastAction.opts });
+                }
+                goToStep(missing);
+              }}
               onContinue={() => {
                 const p = pending.proceed;
                 setPending(null);

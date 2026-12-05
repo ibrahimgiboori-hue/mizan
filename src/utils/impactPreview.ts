@@ -609,7 +609,8 @@ function itemEconomicsPreview(
       const b1 = budgetAfter.buckets.find((b) => b.key === key);
       if (!b0 || !b1) continue;
       const planned = (b: typeof b1) => b.actualAmountExclVat + b.reservedRemainingExclVat;
-      if (Math.abs(planned(b1) - planned(b0)) < 0.005 && planned(b1) <= b1.capAmountExclVat + 0.01) continue;
+      // Only a real overrun is shown; a share covered by the other bucket is normal while items are being priced
+      if (!b1.isExceeded || Math.abs(planned(b1) - planned(b0)) < 0.005) continue;
       const over = planned(b1) - b1.capAmountExclVat;
       const name = key === 'materials' ? (ar ? 'المواد' : 'Materials') : ar ? 'المصنعية' : 'Labor';
       budgetLines.push({

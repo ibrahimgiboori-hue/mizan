@@ -1,17 +1,12 @@
 import {
-  Building2,
   ChevronDown,
   ChevronUp,
+  ClipboardPaste,
   Edit3,
-  Eye,
   FileDiff,
-  Percent,
   Plus,
-  Save,
   Search,
-  Settings2,
   Trash2,
-  User,
   UserCheck,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -26,7 +21,6 @@ import {
   PartnerEntityType,
   PartnerProfile,
   ProjectInfo,
-  ProjectMode,
   ProjectState,
   ScopeType,
   VariationOrder,
@@ -40,10 +34,11 @@ import {
   getLaborCeilingBreakdown,
   isLaborRateAuto,
   isLaborRateAwaitingMaterials,
-  nextBoqItemCode,
   round2,
   formatUnitPrice,
   lineAmounts,
+  exclFromIncl,
+  inclUnitPrice,
 } from '../utils/calculations';
 import {
   computeBoqItemImpactPreview,
@@ -51,9 +46,9 @@ import {
   computeMaterialRecipeImpactPreview,
 } from '../utils/impactPreview';
 import { getBoqUnitOptions, getMaterialUnitOptions } from '../utils/categories';
-import { findPartnerProfile, getKnownPartnerNames } from '../utils/partners';
-import { buildBoqItemBrief } from '../utils/briefBuilders';
+import { getKnownPartnerNames } from '../utils/partners';
 import { PartnerPicker } from './PartnerPicker';
+import { BoqPasteDrawer, BoqQuickAddRow } from './BoqQuickAdd';
 import { FocusedEntryView, HeaderAction, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
@@ -145,6 +140,9 @@ export function BoqModule({
   });
 
   const [boqModalOpen, setBoqModalOpen] = useState(false);
+  // New items are typed in the last table row (or pasted from Excel); the form is for editing and rate analysis
+  const [quickAddNonce, setQuickAddNonce] = useState(0);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [editingBoq, setEditingBoq] = useState<BoqItem | null>(null);
   const [boqForm, setBoqForm] = useState<Omit<BoqItem, 'id'>>(EMPTY_BOQ_ITEM);
 
@@ -279,7 +277,7 @@ export function BoqModule({
         single?.laborSubcontractorName && knownContractors.length > 0 ? 'existing' : 'new'
       );
       // An automatic rate is left blank so assigning a contractor does not fix it
-      setAssignLaborRate(single && !isLaborRateAuto(state, single) ? String(single.laborUnitRate) : '');
+      setAssignLaborRate(single && !isLaborRateAuto(state, single) ? String(inclUnitPrice(single.laborUnitRate, vatRate)) : '');
       const existingSplits = single?.laborSplits ?? [];
       setAssignUseSplits(existingSplits.length > 0);
       setAssignSplits(
@@ -309,6 +307,8 @@ export function BoqModule({
       setAssignSupplier('');
       setAssignSupMode(knownSuppliers.length > 0 ? 'existing' : 'new');
     }
+    setAssignSubMode('existing');
+    setAssignSupMode('existing');
     setAssignToMaterials(true);
     setAssignModalOpen(true);
   };
@@ -410,7 +410,7 @@ export function BoqModule({
       subcontractorName: resolvedSubName,
       laborUnitRate:
         !assignUseSplits && assignLaborRate.trim() !== ''
-          ? Math.max(0, Number(assignLaborRate) || 0)
+          ? exclFromIncl(Math.max(0, Number(assignLaborRate) || 0), vatRate)
           : undefined,
       laborSplits: isSingle && assignUseSplits && validSplits.length > 0 ? validSplits : undefined,
       clearSplits: isSingle && !assignUseSplits,
@@ -424,15 +424,9 @@ export function BoqModule({
   };
 
   const openAddBoq = () => {
-    setEditingBoq(null);
-    setBoqForm({
-      ...EMPTY_BOQ_ITEM,
-      itemCode: nextBoqItemCode(state.boqItems, state.companyProfile?.companyCode?.trim() || 'ARK'),
-      scopeType: state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : 'Supply & Install',
-      laborSplits: undefined,
-    });
-    setDraftMats([]);
-    setBoqModalOpen(true);
+    setBoqModalOpen(false);
+    setSearchQuery('');
+    setQuickAddNonce((n) => n + 1);
   };
 
   const openEditBoq = (item: BoqItem) => {
@@ -464,6 +458,11 @@ export function BoqModule({
           supplier: m.assignedSupplierName,
         }))
     );
+    // A supply-and-install item opens with an empty material line ready to type in
+    const hasMats = state.materialRecipes.some((m) => m.boqItemId === item.id);
+    if (!hasMats && item.scopeType !== 'Labor Only' && state.projectInfo.projectMode !== 'Labor Only') {
+      setDraftMats([{ id: `mat-${Date.now()}-1`, materialName: '', unit: '', totalQty: '', priceExcl: 0 }]);
+    }
     setBoqModalOpen(true);
   };
 
@@ -541,7 +540,11 @@ export function BoqModule({
     const nextItem: BoqItem = {
       id,
       ...boqForm,
-      descriptionEn: boqForm.descriptionEn.trim() || boqForm.descriptionAr,
+      // The English description follows the Arabic one unless it was set separately (Excel import)
+      descriptionEn:
+        !editingBoq || !boqForm.descriptionEn.trim() || editingBoq.descriptionEn === editingBoq.descriptionAr
+          ? boqForm.descriptionAr
+          : boqForm.descriptionEn,
       laborSplits: cleanSplits.length > 0 ? cleanSplits : undefined,
       laborSubcontractorName:
         cleanSplits.length > 0 ? cleanSplits[0].subcontractorName.trim() : boqForm.laborSubcontractorName,
@@ -732,7 +735,8 @@ export function BoqModule({
         preview={<ImpactPreviewCard preview={preview} lang={lang} />}
       >
         <form onSubmit={submitBoqForm} className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* The item as it appears in the contract: number, description, unit, quantity, rate */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'itemCode')}
@@ -745,31 +749,21 @@ export function BoqModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
               />
             </div>
-            <div>
+            <div className="sm:col-span-3">
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                {t(lang, 'scopeType')}
+                {lang === 'ar' ? 'الوصف' : 'Description'}
               </label>
-              <select
-                value={state.projectInfo.projectMode === 'Labor Only' ? 'Labor Only' : boqForm.scopeType}
-                disabled={state.projectInfo.projectMode === 'Labor Only'}
-                onChange={(e) =>
-                  setBoqForm({ ...boqForm, scopeType: e.target.value as ScopeType })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600"
-              >
-                {state.projectInfo.projectMode !== 'Labor Only' && (
-                  <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
-                )}
-                <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
-              </select>
-              {state.projectInfo.projectMode === 'Labor Only' && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {lang === 'ar'
-                    ? 'العقد مصنعية فقط — لا تُضاف مواد لهذا البند.'
-                    : 'Labor Only contract — no materials allowed.'}
-                </p>
-              )}
+              <input
+                type="text"
+                required
+                value={boqForm.descriptionAr}
+                onChange={(e) => setBoqForm({ ...boqForm, descriptionAr: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
             </div>
+          </div>
+
+          <div className={`grid grid-cols-1 gap-4 ${state.projectInfo.projectMode === 'Labor Only' ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'unit')}
@@ -780,7 +774,6 @@ export function BoqModule({
                 required
                 value={boqForm.unit}
                 onChange={(e) => setBoqForm({ ...boqForm, unit: e.target.value })}
-                placeholder={lang === 'ar' ? 'مثال: م²، م³، م.ط، عدد، مقطوعية' : 'e.g. m², m³, LM, No., LS'}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
               <datalist id="mizan-boq-units">
@@ -789,35 +782,6 @@ export function BoqModule({
                 ))}
               </datalist>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                {t(lang, 'descriptionAr')}
-              </label>
-              <input
-                type="text"
-                required
-                value={boqForm.descriptionAr}
-                onChange={(e) => setBoqForm({ ...boqForm, descriptionAr: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                {t(lang, 'descriptionEn')}
-              </label>
-              <input
-                type="text"
-                value={boqForm.descriptionEn}
-                onChange={(e) => setBoqForm({ ...boqForm, descriptionEn: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'contractQty')}
@@ -845,6 +809,21 @@ export function BoqModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
               />
             </div>
+            {state.projectInfo.projectMode !== 'Labor Only' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t(lang, 'scopeType')}
+                </label>
+                <select
+                  value={boqForm.scopeType}
+                  onChange={(e) => setBoqForm({ ...boqForm, scopeType: e.target.value as ScopeType })}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="Supply & Install">{t(lang, 'modeSupplyInstall')}</option>
+                  <option value="Labor Only">{t(lang, 'modeLaborOnly')}</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {budgetReady ? (
@@ -853,6 +832,116 @@ export function BoqModule({
             <h3 className="t-section">{lang === 'ar' ? 'تحليل سعر البند' : 'Rate analysis'}</h3>
             <p className="mt-0.5 text-[11px] text-slate-500">{lang === 'ar' ? 'الأسعار شاملة الضريبة' : 'Prices include VAT'}</p>
           </div>
+          {formHasMaterials && (() => {
+            const L3 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+            const knownNames = Array.from(new Set(state.materialRecipes.map((m) => m.materialName.trim()).filter(Boolean)));
+            const patchMat = (i: number, p: Partial<DraftMat>) =>
+              setDraftMats((prev) => prev.map((d, k) => (k === i ? { ...d, ...p } : d)));
+            return (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="t-sub">{L3('المواد', 'Materials')}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftMats((prev) => [
+                        ...prev,
+                        { id: `mat-${Date.now()}-${prev.length + 1}`, materialName: '', unit: '', totalQty: '', priceExcl: 0 },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{L3('إضافة مادة', 'Add material')}</span>
+                  </button>
+                </div>
+                <div className="max-w-md">
+                  <label className="block text-[11px] text-slate-500 mb-0.5">{t(lang, 'primarySupplier')}</label>
+                  <PartnerPicker
+                    state={state}
+                    lang={lang}
+                    role="supplier"
+                    value={boqForm.primarySupplierName}
+                    onChange={(val) => setBoqForm({ ...boqForm, primarySupplierName: val })}
+                    onSavePartner={onSavePartner}
+                  />
+                </div>
+                <datalist id="mizan-known-materials">
+                  {knownNames.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+                <datalist id="mizan-form-mat-units">
+                  {getMaterialUnitOptions(lang).map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+                {draftMats.length === 0 ? null : (
+                  <div className="space-y-2">
+                    {draftMats.map((d, i) => {
+                      const qty = Number(d.totalQty) || 0;
+                      const lineIncl = lineAmounts(qty, d.priceExcl, vatRate).incl;
+                      return (
+                        <div key={d.id} className="grid grid-cols-12 gap-2 items-end bg-white p-2 rounded-md border border-slate-200">
+                          <div className="col-span-12 sm:col-span-4">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('المادة', 'Material')}</label>
+                            <input
+                              type="text"
+                              list="mizan-known-materials"
+                              value={d.materialName}
+                              onChange={(e) => patchMat(i, { materialName: e.target.value })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الوحدة', 'Unit')}</label>
+                            <input
+                              type="text"
+                              list="mizan-form-mat-units"
+                              value={d.unit}
+                              onChange={(e) => patchMat(i, { unit: e.target.value })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الكمية', 'Qty for the item')}</label>
+                            <NumberInput
+                              value={d.totalQty}
+                              onChange={(e) => patchMat(i, { totalQty: e.target.value })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('سعر الوحدة', 'Unit price incl. VAT')}</label>
+                            <PriceInput
+                              vatRate={vatRate}
+                              valueExcl={d.priceExcl}
+                              onChangeExcl={(v) => patchMat(i, { priceExcl: v })}
+                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                            />
+                          </div>
+                          <div className="col-span-10 sm:col-span-1 text-[11px] font-mono-num text-slate-700 pb-1.5 whitespace-nowrap">
+                            {lineIncl > 0 ? formatNumber(lineIncl) : ''}
+                          </div>
+                          <div className="col-span-2 sm:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setDraftMats((prev) => prev.filter((_, k) => k !== i))}
+                              className="p-1 text-slate-400 hover:text-red-700"
+                              aria-label={t(lang, 'delete')}
+                              title={t(lang, 'delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           <div className="t-sub">{lang === 'ar' ? 'المصنعية' : 'Labor'}</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -869,6 +958,30 @@ export function BoqModule({
                 }
                 onSavePartner={onSavePartner}
               />
+              {!(boqForm.laborSplits && boqForm.laborSplits.length > 0) && (
+              <button
+                  type="button"
+                  onClick={() => {
+                    const current = boqForm.laborSplits ?? [];
+                    const allocSoFar = current.reduce((s, sp) => s + sp.allocatedQty, 0);
+                    const nextRow: LaborSplit = {
+                      id: `split-${Date.now()}-${current.length + 1}`,
+                      subcontractorName:
+                        current.length === 0 ? boqForm.laborSubcontractorName : '',
+                      allocatedQty:
+                        current.length === 0
+                          ? boqForm.contractQty
+                          : Math.max(0, round2(boqForm.contractQty - allocSoFar)),
+                      laborUnitRate: boqForm.laborUnitRate,
+                    };
+                    setBoqForm({ ...boqForm, laborSplits: [...current, nextRow] });
+                  }}
+                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t(lang, 'splitLaborTitle')}</span>
+                </button>
+              )}
             </div>
             <div>
               <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 mb-1">
@@ -924,34 +1037,13 @@ export function BoqModule({
             </div>
           </div>
 
-          {/* Multi-Contractor Split Section */}
+          {/* Several contractors on one item: shown once the first split row is added */}
+          {(boqForm.laborSplits?.length ?? 0) > 0 && (
           <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="t-sub">
                 {t(lang, 'splitLaborTitle')}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const current = boqForm.laborSplits ?? [];
-                  const allocSoFar = current.reduce((s, sp) => s + sp.allocatedQty, 0);
-                  const nextRow: LaborSplit = {
-                    id: `split-${Date.now()}-${current.length + 1}`,
-                    subcontractorName:
-                      current.length === 0 ? boqForm.laborSubcontractorName : '',
-                    allocatedQty:
-                      current.length === 0
-                        ? boqForm.contractQty
-                        : Math.max(0, round2(boqForm.contractQty - allocSoFar)),
-                    laborUnitRate: boqForm.laborUnitRate,
-                  };
-                  setBoqForm({ ...boqForm, laborSplits: [...current, nextRow] });
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t(lang, 'addSplitRow')}</span>
-              </button>
             </div>
 
             {boqForm.laborSplits && boqForm.laborSplits.length > 0 && (
@@ -1063,157 +1155,43 @@ export function BoqModule({
               </div>
             )}
           </div>
+          )}
 
-
-          {formHasMaterials && (() => {
-            const L3 = (ar: string, en: string) => (lang === 'ar' ? ar : en);
-            const unitMaterials = draftRecipes.reduce((sum, m) => sum + m.qtyPerBoqUnit * m.approvedUnitPriceExclVat, 0);
+          {/* Result of the analysis: unit cost against the contract rate */}
+          {(() => {
+            const unitMaterials = formHasMaterials ? draftRecipes.reduce((sum, m) => sum + m.qtyPerBoqUnit * m.approvedUnitPriceExclVat, 0) : 0;
             const unitLabor = boqForm.laborSplits && boqForm.laborSplits.length > 0 ? effectiveLaborRate : formLaborRate;
             const unitTotal = unitMaterials + unitLabor;
             const pct = boqForm.sellRateExclVat > 0 ? (unitTotal / boqForm.sellRateExclVat) * 100 : 0;
-            const knownNames = Array.from(new Set(state.materialRecipes.map((m) => m.materialName.trim()).filter(Boolean)));
-            const patchMat = (i: number, p: Partial<DraftMat>) =>
-              setDraftMats((prev) => prev.map((d, k) => (k === i ? { ...d, ...p } : d)));
+            if (!(boqForm.sellRateExclVat > 0) || unitTotal <= 0) return null;
             return (
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="t-sub">{L3('المواد', 'Materials')}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraftMats((prev) => [
-                        ...prev,
-                        { id: `mat-${Date.now()}-${prev.length + 1}`, materialName: '', unit: '', totalQty: '', priceExcl: 0 },
-                      ])
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{L3('إضافة مادة', 'Add material')}</span>
-                  </button>
-                </div>
-                <div className="max-w-md">
-                  <label className="block text-[11px] text-slate-500 mb-0.5">{t(lang, 'primarySupplier')}</label>
-                  <PartnerPicker
-                    state={state}
-                    lang={lang}
-                    role="supplier"
-                    value={boqForm.primarySupplierName}
-                    onChange={(val) => setBoqForm({ ...boqForm, primarySupplierName: val })}
-                    onSavePartner={onSavePartner}
-                  />
-                </div>
-                <datalist id="mizan-known-materials">
-                  {knownNames.map((n) => (
-                    <option key={n} value={n} />
-                  ))}
-                </datalist>
-                <datalist id="mizan-form-mat-units">
-                  {getMaterialUnitOptions(lang).map((u) => (
-                    <option key={u} value={u} />
-                  ))}
-                </datalist>
-                {draftMats.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    {L3(
-                      'أضف مواد البند: الاسم والوحدة والكمية وسعر الوحدة.',
-                      'Add the item materials: name, unit, quantity and unit price.'
-                    )}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {draftMats.map((d, i) => {
-                      const qty = Number(d.totalQty) || 0;
-                      const lineIncl = lineAmounts(qty, d.priceExcl, vatRate).incl;
-                      return (
-                        <div key={d.id} className="grid grid-cols-12 gap-2 items-end bg-white p-2 rounded-md border border-slate-200">
-                          <div className="col-span-12 sm:col-span-4">
-                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('المادة', 'Material')}</label>
-                            <input
-                              type="text"
-                              list="mizan-known-materials"
-                              value={d.materialName}
-                              onChange={(e) => patchMat(i, { materialName: e.target.value })}
-                              placeholder={L3('مثال: أسمنت', 'e.g. Cement')}
-                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
-                            />
-                          </div>
-                          <div className="col-span-4 sm:col-span-2">
-                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الوحدة', 'Unit')}</label>
-                            <input
-                              type="text"
-                              list="mizan-form-mat-units"
-                              value={d.unit}
-                              onChange={(e) => patchMat(i, { unit: e.target.value })}
-                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded"
-                            />
-                          </div>
-                          <div className="col-span-4 sm:col-span-2">
-                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('الكمية', 'Qty for the item')}</label>
-                            <NumberInput
-                              value={d.totalQty}
-                              onChange={(e) => patchMat(i, { totalQty: e.target.value })}
-                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
-                            />
-                          </div>
-                          <div className="col-span-4 sm:col-span-2">
-                            <label className="block text-[11px] text-slate-500 mb-0.5">{L3('سعر الوحدة', 'Unit price incl. VAT')}</label>
-                            <PriceInput
-                              vatRate={vatRate}
-                              valueExcl={d.priceExcl}
-                              onChangeExcl={(v) => patchMat(i, { priceExcl: v })}
-                              className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
-                            />
-                          </div>
-                          <div className="col-span-10 sm:col-span-1 text-[11px] font-mono-num text-slate-700 pb-1.5 whitespace-nowrap">
-                            {lineIncl > 0 ? formatNumber(lineIncl) : ''}
-                          </div>
-                          <div className="col-span-2 sm:col-span-1 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => setDraftMats((prev) => prev.filter((_, k) => k !== i))}
-                              className="p-1 text-slate-400 hover:text-red-700"
-                              aria-label={t(lang, 'delete')}
-                              title={t(lang, 'delete')}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                {boqForm.sellRateExclVat > 0 && (unitMaterials > 0 || unitLabor > 0) && (
-                  <div className="text-[11px] font-mono-num text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
-                    <span>
-                      {L3('تكلفة الوحدة', 'Unit cost incl. VAT')}:{' '}
-                      {L3('مواد', 'materials')} {M(unitMaterials)} + {L3('مصنعية', 'labor')} {M(unitLabor)} ={' '}
-                      <strong className="text-slate-900">{M(unitTotal)}</strong>
-                    </span>
-                    <span>
-                      {L3('من سعر الوحدة', 'of the owner rate')} {P(boqForm.sellRateExclVat)} ({pct.toFixed(0)}%)
-                    </span>
-                  </div>
-                )}
+              <div className="px-3.5 py-2.5 bg-white border border-slate-200 rounded-lg text-xs font-mono-num text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {lang === 'ar' ? 'تكلفة الوحدة' : 'Unit cost'}:{' '}
+                  {formHasMaterials && (
+                    <>
+                      {lang === 'ar' ? 'مواد' : 'materials'} {M(unitMaterials)} + {lang === 'ar' ? 'مصنعية' : 'labor'} {M(unitLabor)} ={' '}
+                    </>
+                  )}
+                  <strong className="text-slate-900">{M(unitTotal)}</strong>
+                </span>
+                <span>
+                  {lang === 'ar' ? 'من سعر الوحدة' : 'of the unit rate'} {P(boqForm.sellRateExclVat)} ({pct.toFixed(0)}%)
+                </span>
               </div>
             );
           })()}
             </>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs bg-slate-50 border border-slate-200 rounded-lg">
-              <span className="text-slate-700 leading-relaxed">
-                {lang === 'ar'
-                  ? 'تفصيص البند إلى مصنعية ومواد وإسناد المقاول والمورد يكون بعد اعتماد ميزانية المشروع.'
-                  : 'Breaking the item into labor and materials, and assigning contractors and suppliers, comes after the project budget is approved.'}
-              </span>
+              <span className="t-sub">{lang === 'ar' ? 'تحليل سعر البند' : 'Rate analysis'}</span>
               {onOpenBudgetPolicy && (
                 <button
                   type="button"
                   onClick={onOpenBudgetPolicy}
                   className="shrink-0 px-3 py-1.5 font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-md"
                 >
-                  {lang === 'ar' ? 'ضبط ميزانية المشروع' : 'Set the budget'}
+                  {lang === 'ar' ? 'اعتماد ميزانية المشروع' : 'Approve the budget'}
                 </button>
               )}
             </div>
@@ -1496,7 +1474,7 @@ export function BoqModule({
       boqItemIds: assignTargetIds,
       laborUnitRate:
         !assignUseSplits && assignLaborRate.trim() !== ''
-          ? Math.max(0, Number(assignLaborRate) || 0)
+          ? exclFromIncl(Math.max(0, Number(assignLaborRate) || 0), vatRate)
           : undefined,
       laborSplits:
         assignTargetIds.length === 1 && assignUseSplits ? assignSplits : undefined,
@@ -1542,206 +1520,38 @@ export function BoqModule({
 
             {!assignUseSplits || assignTargetIds.length > 1 ? (
               <>
-                <div className="inline-flex items-center p-0.5 bg-slate-200/80 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => setAssignSubMode('new')}
-                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                      assignSubMode === 'new'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    + {t(lang, 'addNewPartnerContractor')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAssignSubMode('existing')}
-                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                      assignSubMode === 'existing'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {t(lang, 'selectExistingPartner')} ({knownContractors.length})
-                  </button>
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">{t(lang, 'subcontractor')}</label>
+                  <PartnerPicker
+                    state={state}
+                    lang={lang}
+                    role="subcontractor"
+                    value={assignSubcontractor}
+                    onChange={setAssignSubcontractor}
+                    onSavePartner={onSavePartner}
+                    placeholder={t(lang, 'keepUnchanged')}
+                  />
                 </div>
 
-                {assignSubMode === 'new' ? (
-                  <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-600">
-                        {t(lang, 'entityTypeLabel')}
-                      </span>
-                      <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-md">
-                        <button
-                          type="button"
-                          onClick={() => setNewSubEntityType('individual')}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
-                            newSubEntityType === 'individual'
-                              ? 'bg-white text-slate-900 shadow-sm'
-                              : 'text-slate-600'
-                          }`}
-                        >
-                          <User className="w-3 h-3" />
-                          <span>{t(lang, 'entityIndividual')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setNewSubEntityType('company')}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
-                            newSubEntityType === 'company'
-                              ? 'bg-white text-slate-900 shadow-sm'
-                              : 'text-slate-600'
-                          }`}
-                        >
-                          <Building2 className="w-3 h-3" />
-                          <span>{t(lang, 'entityCompany')}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
-                        {newSubEntityType === 'individual'
-                          ? t(lang, 'partnerNameRequired')
-                          : t(lang, 'companyNameRequired')}
-                      </label>
-                      <input
-                        type="text"
-                        value={newSubName}
-                        onChange={(e) => setNewSubName(e.target.value)}
-                        placeholder={t(lang, 'keepUnchanged')}
-                        className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
-                      />
-                    </div>
-
-                    {newSubEntityType === 'individual' ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="block text-[11px] text-slate-500 mb-0.5">
-                            {t(lang, 'nationalIdOptional')}
-                          </label>
-                          <input
-                            type="text"
-                            value={newSubNationalId}
-                            onChange={(e) => setNewSubNationalId(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] text-slate-500 mb-0.5">
-                            {t(lang, 'mobileOptional')}
-                          </label>
-                          <input
-                            type="text"
-                            value={newSubMobile}
-                            onChange={(e) => setNewSubMobile(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div>
-                          <label className="block text-[11px] text-slate-500 mb-0.5">
-                            {t(lang, 'crNumberOptional')}
-                          </label>
-                          <input
-                            type="text"
-                            value={newSubCrNumber}
-                            onChange={(e) => setNewSubCrNumber(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] text-slate-500 mb-0.5">
-                            {t(lang, 'contactPersonNameOptional')}
-                          </label>
-                          <input
-                            type="text"
-                            value={newSubContactName}
-                            onChange={(e) => setNewSubContactName(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] text-slate-500 mb-0.5">
-                            {t(lang, 'contactPersonPhoneOptional')}
-                          </label>
-                          <input
-                            type="text"
-                            value={newSubContactPhone}
-                            onChange={(e) => setNewSubContactPhone(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      {t(lang, 'subcontractor')}
-                    </label>
-                    <select
-                      value={assignSubcontractor}
-                      onChange={(e) => setAssignSubcontractor(e.target.value)}
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
-                    >
-                      <option value="">{t(lang, 'keepUnchanged')}</option>
-                      {knownContractors.map((c) => {
-                        const prof = findPartnerProfile(state, 'subcontractor', c);
-                        const suffix = prof
-                          ? ` (${
-                              prof.entityType === 'individual'
-                                ? t(lang, 'entityIndividual')
-                                : lang === 'ar'
-                                ? 'منشأة'
-                                : 'Company'
-                            })`
-                          : '';
-                        return (
-                          <option key={c} value={c}>
-                            {c}
-                            {suffix}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                )}
-
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">
-                    {t(lang, 'updateLaborRateOptional')}
-                  </label>
+                  <label className="block text-xs text-slate-600 mb-1">{t(lang, 'laborUnitRate')}</label>
                   <NumberInput
                     step="0.01"
                     min="0"
                     value={assignLaborRate}
                     onChange={(e) => setAssignLaborRate(e.target.value)}
-                    placeholder={t(lang, 'keepUnchanged')}
+                    placeholder={
+                      assignTargetIds.some((id) => {
+                        const b = state.boqItems.find((x) => x.id === id);
+                        return !!b && isLaborRateAuto(state, b);
+                      })
+                        ? lang === 'ar'
+                          ? 'تلقائي'
+                          : 'Auto'
+                        : t(lang, 'keepUnchanged')
+                    }
                     className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
                   />
-                  {(() => {
-                    const autoItems = assignTargetIds
-                      .map((id) => state.boqItems.find((b) => b.id === id))
-                      .filter((b): b is BoqItem => !!b && isLaborRateAuto(state, b));
-                    if (autoItems.length === 0 || assignLaborRate.trim() !== '') return null;
-                    const waiting = autoItems.some((b) => isLaborRateAwaitingMaterials(state, b));
-                    return (
-                      <div className={`mt-1 text-[11px] ${waiting ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
-                        {lang === 'ar'
-                          ? waiting
-                            ? 'اتركه فارغاً للتسعير التلقائي.'
-                            : 'اتركه فارغاً للتسعير التلقائي.'
-                          : waiting
-                          ? 'Leave blank for automatic pricing.'
-                          : 'Leave blank for automatic pricing.'}
-                      </div>
-                    );
-                  })()}
                 </div>
               </>
             ) : (
@@ -1902,175 +1712,15 @@ export function BoqModule({
               {t(lang, 'assignMaterialsSection')}
             </div>
 
-            <div className="inline-flex items-center p-0.5 bg-slate-200/80 rounded-lg">
-              <button
-                type="button"
-                onClick={() => setAssignSupMode('new')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                  assignSupMode === 'new'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                + {t(lang, 'addNewPartnerSupplier')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAssignSupMode('existing')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                  assignSupMode === 'existing'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t(lang, 'selectExistingPartner')} ({knownSuppliers.length})
-              </button>
-            </div>
-
-            {assignSupMode === 'new' ? (
-              <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-600">
-                    {t(lang, 'entityTypeLabel')}
-                  </span>
-                  <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-md">
-                    <button
-                      type="button"
-                      onClick={() => setNewSupEntityType('individual')}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
-                        newSupEntityType === 'individual'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      <User className="w-3 h-3" />
-                      <span>{t(lang, 'entityIndividual')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNewSupEntityType('company')}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
-                        newSupEntityType === 'company'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      <Building2 className="w-3 h-3" />
-                      <span>{t(lang, 'entityCompany')}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
-                    {newSupEntityType === 'individual'
-                      ? t(lang, 'partnerNameRequired')
-                      : t(lang, 'companyNameRequired')}
-                  </label>
-                  <input
-                    type="text"
-                    value={newSupName}
-                    onChange={(e) => setNewSupName(e.target.value)}
-                    placeholder={t(lang, 'keepUnchanged')}
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                {newSupEntityType === 'individual' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
-                        {t(lang, 'nationalIdOptional')}
-                      </label>
-                      <input
-                        type="text"
-                        value={newSupNationalId}
-                        onChange={(e) => setNewSupNationalId(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
-                        {t(lang, 'mobileOptional')}
-                      </label>
-                      <input
-                        type="text"
-                        value={newSupMobile}
-                        onChange={(e) => setNewSupMobile(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
-                        {t(lang, 'crNumberOptional')}
-                      </label>
-                      <input
-                        type="text"
-                        value={newSupCrNumber}
-                        onChange={(e) => setNewSupCrNumber(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
-                        {t(lang, 'contactPersonNameOptional')}
-                      </label>
-                      <input
-                        type="text"
-                        value={newSupContactName}
-                        onChange={(e) => setNewSupContactName(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
-                        {t(lang, 'contactPersonPhoneOptional')}
-                      </label>
-                      <input
-                        type="text"
-                        value={newSupContactPhone}
-                        onChange={(e) => setNewSupContactPhone(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md font-mono-num"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div>
-                <label className="block text-xs text-slate-600 mb-1">
-                  {t(lang, 'supplier')}
-                </label>
-                <select
-                  value={assignSupplier}
-                  onChange={(e) => setAssignSupplier(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
-                >
-                  <option value="">{t(lang, 'keepUnchanged')}</option>
-                  {knownSuppliers.map((s) => {
-                    const prof = findPartnerProfile(state, 'supplier', s);
-                    const suffix = prof
-                      ? ` (${
-                          prof.entityType === 'individual'
-                            ? t(lang, 'entityIndividual')
-                            : lang === 'ar'
-                            ? 'منشأة'
-                            : 'Company'
-                        })`
-                      : '';
-                    return (
-                      <option key={s} value={s}>
-                        {s}
-                        {suffix}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            )}
+            <PartnerPicker
+              state={state}
+              lang={lang}
+              role="supplier"
+              value={assignSupplier}
+              onChange={setAssignSupplier}
+              onSavePartner={onSavePartner}
+              placeholder={t(lang, 'keepUnchanged')}
+            />
 
             <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
               <input
@@ -2232,9 +1882,16 @@ export function BoqModule({
                 className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
-            <span className="text-xs text-slate-500">
-              {lang === 'ar' ? 'الأسعار شاملة الضريبة' : 'Prices include VAT'}
-            </span>
+            <div className="flex items-center gap-5">
+              <HeaderAction
+                icon={ClipboardPaste}
+                onClick={() => setPasteOpen(true)}
+                label={lang === 'ar' ? 'لصق من إكسل' : 'Paste from Excel'}
+              />
+              <span className="text-xs text-slate-500">
+                {lang === 'ar' ? 'الأسعار شاملة الضريبة' : 'Prices include VAT'}
+              </span>
+            </div>
           </div>
 
           {selectedIds.length > 0 && (
@@ -2288,11 +1945,13 @@ export function BoqModule({
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filteredMetrics.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-xs text-slate-500">
-                    {t(lang, 'noData')}
-                  </td>
-                </tr>
+                state.boqItems.length > 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-8 text-center text-xs text-slate-500">
+                      {t(lang, 'noData')}
+                    </td>
+                  </tr>
+                ) : null
               ) : (
                 filteredMetrics.map((m) => {
                   const item = m.boqItem;
@@ -2300,6 +1959,9 @@ export function BoqModule({
                   const isChecked = selectedIds.includes(item.id);
                   const isLaborOnly =
                     state.projectInfo.projectMode === 'Labor Only' || item.scopeType === 'Labor Only';
+                  // Not analysed yet: no contractor and no materials, so the cost is only the budget estimate
+                  const analysed =
+                    !!item.laborSubcontractorName.trim() || (item.laborSplits?.length ?? 0) > 0 || m.materials.length > 0;
 
                   return (
                     <React.Fragment key={item.id}>
@@ -2318,6 +1980,9 @@ export function BoqModule({
                           />
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
+                          {m.materials.length === 0 && !isExpanded ? (
+                            <span className="text-slate-300">—</span>
+                          ) : (
                           <button
                             onClick={() => toggleExpand(item.id)}
                             className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
@@ -2335,6 +2000,7 @@ export function BoqModule({
                               {isLaborOnly ? '0' : m.materials.length}
                             </span>
                           </button>
+                          )}
                         </td>
                         <td className="py-3 px-3 font-mono-num font-semibold text-slate-900 whitespace-nowrap">
                           {item.itemCode}
@@ -2351,8 +2017,9 @@ export function BoqModule({
                           {P(item.sellRateExclVat)}
                         </td>
                         {(() => {
-                          const valueTone =
-                            m.riskLevel === 'loss'
+                          const valueTone = !analysed
+                            ? 'text-slate-400'
+                            : m.riskLevel === 'loss'
                               ? 'text-red-700'
                               : m.riskLevel === 'high' || m.riskLevel === 'medium'
                               ? 'text-violet-700'
@@ -2361,10 +2028,22 @@ export function BoqModule({
                             <>
                               <td className={`py-3 px-3 text-end font-mono-num font-semibold whitespace-nowrap ${valueTone}`}>
                                 {M(m.totalDirectUnitCost)}
-                                <span className="ms-1.5 text-[11px] font-medium">
-                                  ({m.costRatioPct.toFixed(0)}%)
-                                </span>
-                                {isLaborRateAwaitingMaterials(state, item) && (
+                                {analysed && (
+                                  <span className="ms-1.5 text-[11px] font-medium">
+                                    ({m.costRatioPct.toFixed(0)}%)
+                                  </span>
+                                )}
+                                {!analysed ? (
+                                  <div>
+                                    <button
+                                      type="button"
+                                      onClick={() => gate('assign_partners', () => openEditBoq(item))}
+                                      className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+                                    >
+                                      {lang === 'ar' ? 'تحليل السعر' : 'Rate analysis'}
+                                    </button>
+                                  </div>
+                                ) : isLaborRateAwaitingMaterials(state, item) && (
                                   <div
                                     className="text-[10px] font-semibold text-amber-700"
                                     title={
@@ -2388,25 +2067,9 @@ export function BoqModule({
                         <td className={`py-3 px-3 text-end whitespace-nowrap sticky end-0 ${isChecked ? 'bg-teal-50' : 'bg-white'}`}>
                           <div className="inline-flex items-center gap-1">
                             <button
-                              type="button"
-                              onClick={() => setBriefData(buildBoqItemBrief(state, m, lang))}
-                              title={lang === 'ar' ? 'ملخص البند' : 'Item Brief'}
-                              aria-label={lang === 'ar' ? 'ملخص البند' : 'Item Brief'}
-                              className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => gate('assign_partners', () => openAssignModal([item.id]))}
-                              title={t(lang, 'assignModalTitle')}
-                              className="p-1.5 text-teal-700 hover:bg-teal-50 rounded-md transition-colors"
-                              aria-label={t(lang, 'assignModalTitle')}
-                            >
-                              <UserCheck className="w-4 h-4" />
-                            </button>
-                            <button
                               onClick={() => openEditBoq(item)}
                               className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-slate-100 rounded-md transition-colors"
+                              title={t(lang, 'editBoqItem')}
                               aria-label={t(lang, 'editBoqItem')}
                             >
                               <Edit3 className="w-4 h-4" />
@@ -2449,14 +2112,11 @@ export function BoqModule({
                                 <span className="font-mono-num text-teal-700">{item.itemCode}</span>
                               </div>
                               {!isLaborOnly && (
-                                <button
-                                  type="button"
-                                  onClick={() => gate('add_material', () => openAddMaterialDrawer(item.id))}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md transition-colors whitespace-nowrap shrink-0"
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                  <span>{t(lang, 'addMaterial')}</span>
-                                </button>
+                                <HeaderAction
+                                  icon={Edit3}
+                                  onClick={() => gate('add_material', () => openEditBoq(item))}
+                                  label={lang === 'ar' ? 'تعديل المواد' : 'Edit materials'}
+                                />
                               )}
                             </div>
 
@@ -2478,13 +2138,12 @@ export function BoqModule({
                                       <th className="py-2.5 px-3 text-end">
                                         {lang === 'ar' ? 'إجمالي التكلفة' : 'Total Cost'}
                                       </th>
-                                      <th className="py-2.5 px-3 text-end">{t(lang, 'actions')}</th>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-slate-100">
                                     {m.materials.length === 0 ? (
                                       <tr>
-                                        <td colSpan={6} className="py-6 text-center text-slate-500">
+                                        <td colSpan={5} className="py-6 text-center text-slate-500">
                                           {lang === 'ar'
                                             ? 'لا توجد مواد مسجلة لهذا البند بعد.'
                                             : 'No recipe materials added for this item yet.'}
@@ -2525,42 +2184,6 @@ export function BoqModule({
                                             <td className="py-2.5 px-3 text-end font-mono-num font-semibold text-slate-900">
                                               {formatCurrency(totalCost, currency)}
                                             </td>
-                                            <td className="py-2.5 px-3 text-end">
-                                              <div className="inline-flex items-center gap-1">
-                                                <button
-                                                  type="button"
-                                                  onClick={() => openEditMaterialDrawer(mat)}
-                                                  className="p-1.5 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded transition-colors"
-                                                  title={t(lang, 'editMaterialTitle')}
-                                                  aria-label={t(lang, 'editMaterialTitle')}
-                                                >
-                                                  <Edit3 className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
-                                                  type="button"
-                                                  onClick={async () => {
-                                                    if (isDeleteBlocked('material', mat.id)) return;
-                                                    const nDel = state.supplyDeliveries.filter((d) => d.materialId === mat.id).length;
-                                                    const ok = await confirm({
-                                                      title: lang === 'ar' ? `حذف المادة "${mat.materialName}"؟` : `Delete "${mat.materialName}"?`,
-                                                      message:
-                                                        nDel > 0
-                                                          ? lang === 'ar'
-                                                            ? `عليها ${nDel} توريد مسجل وسيُحذف معها. يمكنك التراجع خلال ثوانٍ.`
-                                                            : `${nDel} deliveries will be removed too. Undo is available briefly.`
-                                                          : undefined,
-                                                      confirmLabel: lang === 'ar' ? 'حذف' : 'Delete',
-                                                      danger: true,
-                                                    });
-                                                    if (ok) onDeleteMaterial(mat.id);
-                                                  }}
-                                                  className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
-                                                  aria-label={t(lang, 'delete')}
-                                                >
-                                                  <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
-                                              </div>
-                                            </td>
                                           </tr>
                                         );
                                       })
@@ -2577,10 +2200,29 @@ export function BoqModule({
                 })
               )}
             </tbody>
+            <tfoot>
+              <BoqQuickAddRow
+                state={state}
+                lang={lang}
+                focusNonce={quickAddNonce}
+                leadingCols={2}
+                onAdd={(item) => onSaveBoqItem(item)}
+              />
+            </tfoot>
           </table>
         </div>
       </div>
 
+      <BoqPasteDrawer
+        open={pasteOpen}
+        state={state}
+        lang={lang}
+        onClose={() => setPasteOpen(false)}
+        onAddMany={(items) => {
+          for (const it of items) onSaveBoqItem(it);
+          toast(lang === 'ar' ? `أُضيف ${items.length} بند.` : `${items.length} items added.`);
+        }}
+      />
       <QuickBriefModal data={briefData} lang={lang} onClose={() => setBriefData(null)} />
       {onSaveVariationOrder && onDeleteVariationOrder && onApplyVariationOrder && (
         <VariationOrdersDrawer

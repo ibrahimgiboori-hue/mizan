@@ -166,7 +166,8 @@ export function BudgetPolicyModal({ open, state, lang, onClose, onSavePolicy }: 
   const labActual = actualOf('labor');
   const usage = (spentOrPriced: number, budgetPct: number, verb: 'priced' | 'spent' | 'actual') => {
     if (contract <= 0) return { note: undefined as string | undefined, tone: undefined as 'red' | 'amber' | 'green' | undefined };
-    if (spentOrPriced <= 0.005) return { note: verb === 'priced' ? L('لم يُسعَّر بعد', 'Not priced yet') : L('لم يُصرف شيء بعد', 'Nothing spent yet'), tone: undefined };
+    // Nothing priced or spent yet: no note, the line shows only its budget
+    if (spentOrPriced <= 0.005) return { note: undefined, tone: undefined };
     const budget = amount(budgetPct);
     const label = verb === 'priced' ? L('التقديري', 'Priced') : verb === 'actual' ? L('الفعلي', 'Actual') : L('المصروف', 'Spent');
     if (spentOrPriced > budget + 0.01)

@@ -44,6 +44,8 @@ export function PartnerPicker({
   const [contactPersonName, setContactPersonName] = useState('');
   const [contactPersonPhone, setContactPersonPhone] = useState('');
   const [nameError, setNameError] = useState(false);
+  // Only the name is needed to continue; the rest can be completed later
+  const [showMore, setShowMore] = useState(false);
 
   const knownNames = useMemo(() => {
     const list = getKnownPartnerNames(state, role);
@@ -194,22 +196,28 @@ export function PartnerPicker({
                 setName(e.target.value);
                 if (e.target.value.trim()) setNameError(false);
               }}
-              placeholder={
-                entityType === 'individual'
-                  ? lang === 'ar'
-                    ? 'الاسم الثلاثي أو الكامل...'
-                    : 'Full name...'
-                  : lang === 'ar'
-                  ? 'اسم المؤسسة أو الشركة...'
-                  : 'Establishment / company name...'
-              }
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSaveNew();
+                }
+              }}
               className={`w-full px-2.5 py-1.5 text-xs bg-white border rounded-md focus:outline-none focus:ring-1 focus:ring-teal-600 ${
                 nameError ? 'border-red-500' : 'border-slate-300'
               }`}
             />
           </div>
 
-          {entityType === 'individual' ? (
+          {!showMore ? (
+            <button
+              type="button"
+              onClick={() => setShowMore(true)}
+              className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+            >
+              {lang === 'ar' ? 'بيانات إضافية' : 'More details'}
+            </button>
+          ) : entityType === 'individual' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-[11px] text-slate-500 mb-0.5">
