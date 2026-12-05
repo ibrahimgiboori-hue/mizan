@@ -51,7 +51,7 @@ import {
   computeSupplierPaymentImpactPreview,
 } from '../utils/impactPreview';
 import { findPartnerProfile, formatPartnerSummary, getProjectPartnerNames } from '../utils/partners';
-import { FocusedEntryView, INPUT_CLS, LABEL_CLS, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
+import { FocusedEntryView, HeaderAction, INPUT_CLS, LABEL_CLS, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { FieldError } from './ui/DataBits';
 import { useFeedback } from './ui/Feedback';
 import { dateProblem } from '../utils/workflowRules';
@@ -438,6 +438,8 @@ export function AccountsModule({
     [supplierAccounts]
   );
 
+  // A payment goes against a certificate; splitting it over items is optional
+  const [showItemSplit, setShowItemSplit] = useState(false);
   const openSubPaymentModal = (contractorName: string, suggestedBalance = 0, presetPhase = '') =>
     gate('pay_contractor', () => openSubPaymentModalNow(contractorName, suggestedBalance, presetPhase), {
       partnerName: contractorName,
@@ -456,11 +458,11 @@ export function AccountsModule({
       presetPhase &&
       contractorSettlement.eligiblePhases.some((ph) => ph.phaseName === presetPhase)
         ? presetPhase
-        : contractorSettlement.eligiblePhases.length === 1
-        ? contractorSettlement.eligiblePhases[0].phaseName
-        : '';
+        : contractorSettlement.eligiblePhases[0]?.phaseName ?? '';
     setSubPayPhase(chosenPhase);
-    setSubPayBoqId(firstPendingItem?.boqItemId ?? '');
+    void firstPendingItem;
+    setSubPayBoqId('');
+    setShowItemSplit(false);
     setSubPayDate(todayLocal());
     const phaseMatch = chosenPhase
       ? contractorSettlement.eligiblePhases.find((ph) => ph.phaseName === chosenPhase)
@@ -485,6 +487,7 @@ export function AccountsModule({
     setSubPayContractor(p.subcontractorName);
     setSubPayPhase(p.phaseName ?? '');
     setSubPayBoqId(p.boqItemId ?? '');
+    setShowItemSplit(Boolean(p.boqItemId));
     setSubPayDate(p.date);
     setSubPayAmount(p.amountInclVat);
     setSubPayNote(p.note);
@@ -1155,12 +1158,17 @@ export function AccountsModule({
                 onChange={(e) => {
                   const next = e.target.value;
                   setSubPayContractor(next);
-                  setSubPayPhase('');
                   setSubPayBoqId('');
                   // The amount must follow the chosen contractor, never keep the previous one's balance
                   if (!isEdit) {
+                    const first = computeContractorSettlementSummary(state, next).eligiblePhases[0];
                     const acc = subcontractorAccounts.find((a) => a.name === next);
-                    setSubPayAmount(acc && acc.netBalanceDueInclVat > 0.01 ? round2(acc.netBalanceDueInclVat) : 0);
+                    setSubPayPhase(first?.phaseName ?? '');
+                    setSubPayAmount(
+                      first ? first.remainingInclVat : acc && acc.netBalanceDueInclVat > 0.01 ? round2(acc.netBalanceDueInclVat) : 0
+                    );
+                  } else {
+                    setSubPayPhase('');
                   }
                 }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
@@ -1189,7 +1197,7 @@ export function AccountsModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 <option value="">
-                  {L('كل المستخلصات', 'All certificates (general)')}
+                  {L('دفعة على الحساب', 'Payment on account')}
                 </option>
                 {selectableContractorPhases.map((ph) => (
                   <option key={ph.phaseName} value={ph.phaseName}>
@@ -1204,8 +1212,18 @@ export function AccountsModule({
             </div>
           </div>
 
+          {!showItemSplit && selectableAssignedItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowItemSplit(true)}
+              className="text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+            >
+              {L('توزيع على بند', 'Allocate to an item')}
+            </button>
+          )}
+
           {/* Interactive BOQ Reconciliation Table (Pending Items Only for New Payments) */}
-          {selectableAssignedItems.length > 0 && (
+          {showItemSplit && selectableAssignedItems.length > 0 && (
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
               <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between gap-2">
                 <div className="t-sub">
@@ -1325,6 +1343,7 @@ export function AccountsModule({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono-num"
               />
             </div>
+            {showItemSplit && (
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 {t(lang, 'boqItem')}
@@ -1360,6 +1379,7 @@ export function AccountsModule({
                 )}
               </select>
             </div>
+            )}
           </div>
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
@@ -1569,13 +1589,13 @@ export function AccountsModule({
     return (
       <FocusedEntryView
         lang={lang}
-        title={L('دفعة على الحساب', 'Payment on account')}
+        title={L('دفعة مورد', 'Supplier payment')}
         subtitle={lumpSupplier}
         onBack={() => setLumpSupplier(null)}
         preview={
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-3 bg-slate-100/60 border-b border-slate-200 text-xs font-bold text-slate-700">
-              {L('توزيع الدفعة على الفواتير والمعدات المفتوحة (الأقدم أولاً)', 'Allocation over open invoices & rentals (oldest first)')}
+              {L('توزيع الدفعة', 'Allocation (oldest first)')}
             </div>
             <ul className="divide-y divide-slate-100 text-xs">
               {plan.map(({ item, part }) => (
@@ -1596,9 +1616,23 @@ export function AccountsModule({
         }
       >
         <form onSubmit={submitLump} className="p-6 space-y-5" noValidate>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
-            {L('إجمالي المتبقي للمورد / المؤجّر', 'Total owed')}: <strong className="font-mono-num">{formatCurrency(totalOpen, currency)}</strong> ·{' '}
-            {open.length} {L('بند مفتوح', 'open items')}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div>
+              <label className={LABEL_CLS}>{L('المورد', 'Supplier')}</label>
+              <select value={lumpSupplier ?? ''} onChange={(e) => setLumpSupplier(e.target.value)} className={INPUT_CLS}>
+                {supplierAccounts
+                  .filter((a) => a.netBalanceDueInclVat > 0.005 || a.name === lumpSupplier)
+                  .map((a) => (
+                    <option key={a.name} value={a.name}>
+                      {a.name} ({L('متبقي', 'Due')}: {formatCurrency(a.netBalanceDueInclVat, currency)})
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="text-xs text-slate-700 sm:pb-2.5">
+              {L('المتبقي للمورد', 'Total owed')}: <strong className="font-mono-num">{formatCurrency(totalOpen, currency)}</strong> ·{' '}
+              {open.length} {L('فاتورة', 'open items')}
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -1811,6 +1845,36 @@ export function AccountsModule({
             </span>
           </>
         }
+        primary={(() => {
+          // The main action follows the tab: pay a contractor, pay a supplier, or collect from the owner
+          if (accountType === 'subcontractors') {
+            const first = subcontractorAccounts.find((a) => a.netBalanceDueInclVat > 0.01) ?? subcontractorAccounts[0];
+            return first ? (
+              <HeaderAction icon={Plus} tone="primary" onClick={() => openSubPaymentModal(first.name)} label={t(lang, 'recordContractorPayment')} />
+            ) : undefined;
+          }
+          if (accountType === 'suppliers') {
+            const first = supplierAccounts.find((a) => a.netBalanceDueInclVat > 0.005);
+            return first ? (
+              <HeaderAction
+                icon={Plus}
+                tone="primary"
+                onClick={() => {
+                  setLumpSupplier(first.name);
+                  setLumpDate(todayLocal());
+                  setLumpAmount('');
+                  setLumpNote('');
+                  setFormError(null);
+                  setSavedNotice(null);
+                }}
+                label={L('دفعة مورد', 'Supplier payment')}
+              />
+            ) : undefined;
+          }
+          return clientSummary.totalRemainingInclVat > 0.01 ? (
+            <HeaderAction icon={Plus} tone="primary" onClick={() => openNewClientReceipt()} label={L('تسجيل تحصيل', 'Record collection')} />
+          ) : undefined;
+        })()}
         reports={
         (onCreateModuleReport || onOpenStudio) && (() => {
             const elig = computeReportEligibility(state);
@@ -2020,26 +2084,6 @@ export function AccountsModule({
                 className="w-full ps-9 pe-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
-            {(() => {
-              const firstOpenContractor =
-                subcontractorAccounts.find((a) => a.netBalanceDueInclVat > 0.01) ?? subcontractorAccounts[0];
-              if (!firstOpenContractor) return null;
-              return (
-                <button
-                  type="button"
-                  onClick={() =>
-                    openSubPaymentModal(
-                      firstOpenContractor.name,
-                      firstOpenContractor.netBalanceDueInclVat
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap self-start"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t(lang, 'recordContractorPayment')}</span>
-                </button>
-              );
-            })()}
           </div>
 
           <div className="overflow-x-auto">
@@ -3020,16 +3064,6 @@ export function AccountsModule({
               <h4 className="t-sub">
                 {L('المستخلصات والتحصيل', 'Client Claim Phases & Collection Status')}
               </h4>
-              {clientSummary.totalRemainingInclVat > 0.01 && (
-                <button
-                  type="button"
-                  onClick={() => openNewClientReceipt()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{L('تسجيل تحصيل', 'Record Client Collection')}</span>
-                </button>
-              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
