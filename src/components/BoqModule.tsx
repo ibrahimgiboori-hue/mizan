@@ -1,4 +1,5 @@
 import {
+  Calculator,
   ChevronDown,
   ChevronUp,
   ClipboardPaste,
@@ -49,6 +50,7 @@ import { getBoqUnitOptions, getMaterialUnitOptions } from '../utils/categories';
 import { getKnownPartnerNames } from '../utils/partners';
 import { PartnerPicker } from './PartnerPicker';
 import { BoqPasteDrawer, BoqQuickAddRow } from './BoqQuickAdd';
+import { CostPricingDrawer, CostPricingPayload } from './CostPricingDrawer';
 import { FocusedEntryView, HeaderAction, LedgerStatStrip, SectionHeader } from './ui/ArchitecturalKit';
 import { useFeedback } from './ui/Feedback';
 import { useDeleteGuard, useWorkflowGate } from './ui/WorkflowGate';
@@ -70,6 +72,7 @@ interface BoqModuleProps {
   onSaveMaterial: (mat: MaterialRecipeItem) => void;
   onDeleteMaterial: (id: string) => void;
   onSavePartner: (partner: PartnerProfile) => void;
+  onSaveCosts: (payload: CostPricingPayload) => void;
   onBulkAssign: (payload: {
     boqItemIds: string[];
     subcontractorName?: string;
@@ -117,6 +120,7 @@ export function BoqModule({
   onDeleteMaterial,
   onSavePartner,
   onBulkAssign,
+  onSaveCosts,
   onCreateModuleReport,
   onOpenBudgetPolicy,
   onSaveVariationOrder,
@@ -143,6 +147,7 @@ export function BoqModule({
   // New items are typed in the last table row (or pasted from Excel); the form is for editing and rate analysis
   const [quickAddNonce, setQuickAddNonce] = useState(0);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
   const [editingBoq, setEditingBoq] = useState<BoqItem | null>(null);
   const [boqForm, setBoqForm] = useState<Omit<BoqItem, 'id'>>(EMPTY_BOQ_ITEM);
 
@@ -1886,6 +1891,11 @@ export function BoqModule({
                 onClick={() => setPasteOpen(true)}
                 label={lang === 'ar' ? 'لصق من إكسل' : 'Paste from Excel'}
               />
+              <HeaderAction
+                icon={Calculator}
+                onClick={() => gate('add_material', () => setCostOpen(true))}
+                label={lang === 'ar' ? 'تسعير التكلفة' : 'Cost pricing'}
+              />
               <span className="text-xs text-slate-500">
                 {lang === 'ar' ? 'الأسعار شاملة الضريبة' : 'Prices include VAT'}
               </span>
@@ -2009,7 +2019,7 @@ export function BoqModule({
                           </div>
                         </td>
                         <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
-                          {formatNumber(item.contractQty, 0)} {item.unit}
+                          {formatNumber(item.contractQty, Number.isInteger(item.contractQty) ? 0 : 2)} {item.unit}
                         </td>
                         <td className="py-3 px-3 text-end font-mono-num whitespace-nowrap">
                           {P(item.sellRateExclVat)}
@@ -2211,6 +2221,7 @@ export function BoqModule({
         </div>
       </div>
 
+      <CostPricingDrawer open={costOpen} state={state} lang={lang} onClose={() => setCostOpen(false)} onSave={onSaveCosts} />
       <BoqPasteDrawer
         open={pasteOpen}
         state={state}

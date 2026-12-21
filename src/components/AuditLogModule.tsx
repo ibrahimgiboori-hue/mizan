@@ -58,6 +58,7 @@ interface AuditLogModuleProps {
   saveStatusText: string;
   onDownloadBackup: () => void;
   onRestoreBackup: (ws: WorkspaceData) => void;
+  onAddProjects: (ws: WorkspaceData) => void;
   demos?: Array<{ key: string; title: string; description: string; exists: boolean }>;
   onOpenDemo?: (key: string) => void;
   onResetDemo?: (key: string) => void;
@@ -82,6 +83,7 @@ export function AuditLogModule({
   saveStatusText,
   onDownloadBackup,
   onRestoreBackup,
+  onAddProjects,
   demos = [],
   onOpenDemo,
   onResetDemo,
@@ -593,6 +595,26 @@ export function AuditLogModule({
               <Upload className="w-4 h-4" />
               {L('استعادة نسخة احتياطية', 'Restore Backup')}
             </button>
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg w-full lg:w-72 cursor-pointer">
+              <Upload className="w-4 h-4" />
+              {L('إضافة مشروع من ملف', 'Add project from file')}
+              <input
+                type="file"
+                accept=".json,application/json"
+                data-add-project=""
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    onAddProjects(await parseBackupFile(file));
+                  } catch {
+                    toast(L('ملف المشروع غير صالح.', 'Invalid project file.'), { type: 'error' });
+                  }
+                }}
+              />
+            </label>
             <p className="text-[11px] text-slate-500 lg:w-72">
               {L('تشمل جميع المشاريع واللقطات ودليل الموردين والمقاولين.', 'Includes all projects, snapshots, and partners.')}
             </p>
