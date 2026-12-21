@@ -868,6 +868,26 @@ function MainApp({
     }
   };
 
+  const handleSaveCosts = ({ items, materials }: { items: BoqItem[]; materials: MaterialRecipeItem[] }) => {
+    if (items.length === 0 && materials.length === 0) return;
+    const itemById = new Map(items.map((b) => [b.id, b]));
+    const matById = new Map(materials.map((m) => [m.id, m]));
+    setProjectState((prev) => ({
+      ...prev,
+      boqItems: prev.boqItems.map((b) => itemById.get(b.id) ?? b),
+      materialRecipes: [
+        ...prev.materialRecipes.map((m) => matById.get(m.id) ?? m),
+        ...materials.filter((m) => !prev.materialRecipes.some((x) => x.id === m.id)),
+      ],
+    }));
+    appendLog(
+      'boq',
+      `تسعير التكلفة: مواد ${materials.length} بند، مصنعية ${items.length} بند`,
+      `Cost pricing: materials on ${materials.length} items, labor on ${items.length} items`
+    );
+    toast(L('تم حفظ أسعار التكلفة.', 'Cost prices saved.'));
+  };
+
   const handleSavePartner = (partner: PartnerProfile) => {
     const trimmed = partner.name.trim();
     if (!trimmed) return;
@@ -2553,6 +2573,23 @@ function MainApp({
     toast(L('تمت استعادة البيانات من النسخة الاحتياطية.', 'Backup restored.'));
   };
 
+  /** Adds the file's projects beside the current ones; an existing project is never overwritten. */
+  const handleAddProjects = (incoming: WorkspaceData) => {
+    const have = new Set(ws.projects.map((p) => p.id));
+    const added = incoming.projects.filter((p) => !have.has(p.id));
+    if (added.length === 0) {
+      toast(L('المشروع موجود مسبقاً.', 'The project already exists.'));
+      return;
+    }
+    setWs((prev) => ({
+      ...prev,
+      projects: [...prev.projects.filter((p) => !isUntouchedPlaceholder(p)), ...added],
+      activeId: added[0].id,
+    }));
+    navigate('boq');
+    toast(L('تمت إضافة المشروع.', 'Project added.'));
+  };
+
   const daysSinceBackup = ws.lastBackupAt
     ? Math.floor((Date.now() - Date.parse(ws.lastBackupAt)) / 86400000)
     : null;
@@ -3072,6 +3109,7 @@ function MainApp({
               onDeleteMaterial={handleDeleteMaterial}
               onSavePartner={handleSavePartner}
               onBulkAssign={handleBulkAssign}
+              onSaveCosts={handleSaveCosts}
               onCreateModuleReport={handleCreateModuleReport}
               onOpenBudgetPolicy={() => setBudgetPolicyOpen(true)}
               onSaveVariationOrder={handleSaveVariationOrder}
@@ -3223,6 +3261,7 @@ function MainApp({
               }
               onDownloadBackup={handleDownloadBackup}
               onRestoreBackup={handleRestoreBackup}
+              onAddProjects={handleAddProjects}
               demos={DEMO_KEYS.map((key) => ({
                 key,
                 title: lang === 'ar' ? DEMOS[key].titleAr : DEMOS[key].titleEn,
